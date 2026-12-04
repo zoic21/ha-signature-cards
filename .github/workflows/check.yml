@@ -27,7 +27,19 @@ jobs:
       - id: package
         run: node -p '"version=" + require("./package.json").version' >> "$GITHUB_OUTPUT"
 
-  hacs:
+  hacs_package:
+    name: HACS custom repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: plugin
+          # GitHub's About fields affect discovery in the default catalogue.
+          # The full check below reports them independently of installation.
+          ignore: description topics
+
+  hacs_catalogue:
+    name: HACS default catalogue
     runs-on: ubuntu-latest
     steps:
       - uses: hacs/action@main
@@ -36,7 +48,7 @@ jobs:
 
   release:
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-    needs: [test, hacs]
+    needs: [test, hacs_package]
     runs-on: ubuntu-latest
     concurrency:
       group: release-${{ needs.test.outputs.version }}

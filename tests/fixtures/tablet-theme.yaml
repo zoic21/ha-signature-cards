@@ -1,0 +1,6 @@
+# Même espacement vertical pour le tableau de bord témoin et sa variante carrousel.
+QA tablette:
+  vertical-stack-card-gap: 4px
+  modes:
+    light: {}
+    dark: {}

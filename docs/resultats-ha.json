@@ -1,0 +1,123 @@
+{
+  "runtime": {
+    "ha": "2026.12.0",
+    "bubble": "3.4.3",
+    "alert_manager": "2.8.2",
+    "sha256": "0239f69e317911f6de2404ee7e4977666c5f54c5c1e3f9462f06243fc8f4937c"
+  },
+  "gallery-dark": {
+    "ok": true,
+    "detail": "captured"
+  },
+  "bubble-parity": {
+    "ok": true,
+    "detail": {
+      "compact_px": [
+        56,
+        56
+      ],
+      "square_px": [
+        120,
+        120
+      ],
+      "state": "21.3 °C",
+      "secondary": "48 %",
+      "members": 3
+    }
+  },
+  "number-actions": {
+    "ok": true,
+    "detail": "Bubble 40 → 45, Signature 45 → 40 via services HA"
+  },
+  "real-alert-lifecycle": {
+    "ok": true,
+    "detail": [
+      "pending",
+      "active",
+      "resolved"
+    ]
+  },
+  "real-media-actions": {
+    "ok": true,
+    "detail": "power off, visibility 3→2→3, playing→paused→playing, volume 41→42 %, empty→3"
+  },
+  "more-info": {
+    "ok": true,
+    "detail": "native HA more-info dialog"
+  },
+  "comparison-browser": {
+    "pageerrors": [],
+    "errors": [],
+    "failed": [],
+    "websocket-errors": [
+      {
+        "type": "bubble_card_tools/list_modules",
+        "code": "unknown_command"
+      },
+      {
+        "type": "config/entity_registry/get",
+        "code": "not_found"
+      }
+    ],
+    "details": []
+  },
+  "gallery-light": {
+    "ok": true,
+    "detail": "captured"
+  },
+  "real-ha-pack-policy": {
+    "ok": true,
+    "detail": "pack opt-in seul visible, défaut et entité exclue sans badge dans les deux rendus"
+  },
+  "tablet-bubble-1024": {
+    "ok": true,
+    "detail": {
+      "scrolling": [],
+      "last": 765.1875,
+      "viewport": 768,
+      "row": 56
+    }
+  },
+  "tablet-dashboard-1024": {
+    "ok": true,
+    "detail": {
+      "scrolling": [],
+      "last": 761.1875,
+      "viewport": 768,
+      "row": 52
+    }
+  },
+  "activities-390": {
+    "ok": true,
+    "detail": {
+      "cardHeight": 52,
+      "railWidth": 390,
+      "scrollWidth": 1118,
+      "firstWidth": 368,
+      "button": 44,
+      "documentOverflow": false
+    }
+  },
+  "activities-1024": {
+    "ok": true,
+    "detail": {
+      "cardHeight": 52,
+      "railWidth": 1024,
+      "scrollWidth": 1024,
+      "firstWidth": 336.65625,
+      "button": 44,
+      "documentOverflow": false
+    }
+  },
+  "activities-1440": {
+    "ok": true,
+    "detail": {
+      "cardHeight": 52,
+      "railWidth": 1440,
+      "scrollWidth": 1440,
+      "firstWidth": 475.328125,
+      "button": 44,
+      "documentOverflow": false
+    }
+  }
+}

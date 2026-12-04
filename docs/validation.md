@@ -2,6 +2,24 @@
 
 Les exemples de ce dépôt utilisent des helpers et trois lecteurs multimédias fictifs. La vue de comparaison affecte les mêmes entités aux cartes Bubble et aux cartes Signature. Les actions modifient ces helpers, ce qui permet de vérifier les commandes jusque dans le backend.
 
+## Résultats de la V1
+
+Essais du 4 décembre 2026 dans une instance dédiée de **Home Assistant Core 2026.12.0**, frontend **20261125.4**, avec **Bubble Card 3.4.3** et l’intégration **Alert Manager 2.8.2**. Les distributions Bubble utilisées sont Compact 1.7.0, Square 2.1.0, Group 1.2.0 et le module de badges Alert Manager 3.8.0. Le fichier testé est identique au bundle de la V1.
+
+| Contrôle | Résultat dans Home Assistant |
+|---|---|
+| Compact et Square | Même température, même unité, même humidité et mêmes hauteurs que les témoins, respectivement 56 et 120 px. La précision du secondaire suit la préférence Home Assistant, par exemple 48,0 % contre 48 % dans le témoin. |
+| Commandes | Niveau 40 → 45 → 40 via les deux interfaces. Extinction de la télévision, disparition et réapparition de l’activité, pause et reprise, volume réel de 41 à 42 %. La tuile ouvre aussi le dialogue de détails natif. |
+| Badges | Sur une alerte provenant du secondaire, les deux rendus passent par « en attente », « active » et « résolue ». Une alerte de pack apparaît uniquement après activation du pack. L’entité exclue garde son affichage habituel. |
+| Activités | Une rangée de 52 px et des commandes de 44 px aux largeurs de 390, 1024 et 1440 px. À 390 px, les trois appareils défilent horizontalement. À 1024 et 1440 px, ils sont visibles ensemble. |
+| Tableau de bord en 1024 × 768 | Sur les vues jumelles, la dernière tuile finit à 761,2 px avec Signature et à 765,2 px avec Bubble. Aucune des deux pages ne défile verticalement. Les deux utilisent le même espacement vertical de 4 px. |
+| Éditeur | Les quatre formulaires natifs s’affichent. Les cinq changements effectués sont émis chacun une fois. Les options YAML avancées sont conservées. |
+| Navigateur | Les 13 scénarios passent sous Chromium. Aucune exception JavaScript ni erreur HTTP sur la vue de comparaison. Le journal conserve deux réponses WebSocket attendues du banc, une extension Bubble facultative absente et un capteur de test absent du registre. |
+
+La comparaison utilise les modes clair et sombre et des dimensions de navigateur simulées. L’essai physique dans Safari ou sur un iPad reste à effectuer. Le temps de chargement global du tableau de bord n’a pas été mesuré.
+
+[Comparaison sombre](images/comparaison-sombre.png) · [Comparaison claire](images/comparaison-clair.png) · [Alerte sur le secondaire](images/comparaison-alerte.png) · [Vue tablette Signature](images/tablette-1024.png) · [Même vue avec Bubble](images/tablette-bubble-1024.png) · [Relevé des 13 scénarios et empreinte du bundle](resultats-ha.json)
+
 ## Reproduire le tableau de bord
 
 1. Dans une instance de test, activez les packages Home Assistant et copiez [entities.yaml](../tests/fixtures/entities.yaml) sous `config/packages/signature_qa.yaml`. Les helpers de volume, de niveau et d’humidité ont des valeurs initiales connues.
@@ -22,6 +40,8 @@ lovelace:
       show_in_sidebar: true
 ```
 
+Pour les deux vues tablette, copiez aussi [tablet-theme.yaml](../tests/fixtures/tablet-theme.yaml) dans votre répertoire de thèmes, chargez ce répertoire via `frontend.themes` et rechargez les thèmes. Les vues `/signature-qa/tablette` et `/signature-qa/tablette-bubble` sélectionnent le thème « QA tablette ».
+
 ## Manipulations à reproduire
 
 | Essai | Manipulation et résultat attendu |
@@ -34,4 +54,6 @@ lovelace:
 
 ## Contrôles de développement
 
-Depuis la racine du dépôt, `npm ci` installe le compilateur verrouillé, `npm test` lance les tests unitaires et `npm run check` vérifie que le JavaScript distribué correspond aux sources. Après modification des sources, `npm run build` regénère le fichier utilisé par Home Assistant.
+Depuis la racine du dépôt, `npm ci` installe le compilateur verrouillé, `npm test` lance les tests unitaires et `npm run check` vérifie que le JavaScript distribué correspond aux sources. Après modification des sources, `npm run build` régénère le fichier utilisé par Home Assistant.
+
+Les tests de navigateur dans [tests/browser](../tests/browser) couvrent en complément 36 comparaisons Compact, 64 combinaisons de rendu Square et les interactions du carrousel à huit largeurs. Les commentaires en tête de chaque script précisent les variables de chemin vers le dépôt Bubble de référence et le navigateur.
