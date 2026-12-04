@@ -1,0 +1,297 @@
+import { bindActions, collectEntityIds, createArtwork, makeAlertBadge } from './common.js';
+import { applyAlertTint } from './alerts.js';
+import { applyIndicatorStyle, resolveAccent } from './appearance.js';
+import { readSecondary, stateParts } from './value.js';
+import { matchesVisibility } from './visibility.js';
+
+// A fixed tile keeps the same value baseline when the detail or the artwork disappears.
+const css = `
+:host { display:block; min-width:0; height:100% }
+* { box-sizing:border-box }
+ha-card {
+  --square-surface:var(--signature-card-background,var(--ha-card-background,var(--card-background-color,#fff)));
+  display:block; position:relative; isolation:isolate; height:100%; min-height:120px;
+  background:var(--square-surface); color:var(--primary-text-color);
+  border:1px solid var(--signature-card-border-color,color-mix(in srgb,var(--primary-text-color) 5%,transparent));
+  border-radius:var(--signature-card-border-radius,22px);
+  box-shadow:var(--signature-card-box-shadow,var(--ha-card-box-shadow,0 2px 10px rgb(0 0 0 / .035)));
+  font-family:var(--signature-font-family,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif);
+}
+ha-card.tint { background:color-mix(in srgb,var(--dp-accent) 16%,var(--square-surface)) }
+button { margin:0; padding:0; border:0; font:inherit; color:inherit; background:none; cursor:pointer; text-align:start; touch-action:manipulation }
+button:focus-visible { outline:2px solid var(--primary-color,#03a9f4); outline-offset:-2px }
+.surface { position:absolute; inset:0; width:100%; height:100%; border-radius:inherit }
+@media (hover:hover) { .square:not(.no-hover) .surface:hover { background:color-mix(in srgb,currentColor calc(var(--signature-card-hover-opacity,.04) * 100%),transparent) } }
+.body { position:absolute; inset:9px; display:grid; min-width:0; pointer-events:none; grid-template-columns:36px minmax(0,1fr);
+  grid-template-rows:36px minmax(0,1fr) max(16px,calc(var(--signature-caption-font-size,12px) * 1.2)); gap:3px 10px }
+.no-icon .body { inset-inline:11px }
+.main-icon { grid-area:1/1; display:grid; position:relative; place-items:center; width:36px; height:36px;
+  border-radius:var(--signature-icon-border-radius,12px); --mdc-icon-size:22px; --ha-icon-display:inline-flex }
+.main-icon > img { width:100%; height:100%; object-fit:cover; border-radius:inherit }
+.title { grid-area:1/2; align-self:center; letter-spacing:-.2px; font-size:calc(var(--signature-caption-font-size,12px) + 1px); font-weight:var(--signature-font-weight-medium,500); line-height:20px }
+.no-icon .title { grid-column:1/-1; align-self:start }
+.title,.value,.secondary { min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.value { grid-area:2/1/3/-1; align-self:center; justify-self:start; width:fit-content; font-size:var(--signature-value-font-size,28px);
+  font-weight:var(--signature-font-weight-medium,500); font-variant-numeric:tabular-nums; letter-spacing:-.7px; line-height:1.1 }
+.unit { margin-inline-start:4px; font-size:var(--signature-value-unit-font-size,16px); font-weight:var(--signature-font-weight-normal,400); letter-spacing:0; color:var(--secondary-text-color) }
+.unit:empty { display:none }
+.footer { grid-area:3/1/4/-1; display:flex; align-items:center; justify-content:space-between; min-width:0; gap:4px }
+.secondary { flex:1 1 auto; font-size:var(--signature-caption-font-size,12px); color:var(--secondary-text-color);
+  font-weight:var(--signature-font-weight-normal,400); line-height:max(16px,calc(var(--signature-caption-font-size,12px) * 1.2)) }
+.secondary strong { font-weight:var(--signature-font-weight-semibold,600); color:var(--primary-text-color) }
+.body button { pointer-events:auto }
+.center-value .value { grid-row:2/4 }
+.multiline :is(.value,.secondary) { white-space:pre-line; overflow-wrap:anywhere }
+.illustrated .body { grid-template-columns:minmax(0,max-content) minmax(0,1fr); column-gap:0 }
+.illustrated .title { grid-area:1/1; }
+.illustrated:not(.no-icon) .title { padding-inline-start:46px }
+.illustrated .value { grid-area:2/1 }
+.art { grid-area:1/2/3/3; justify-self:end; align-self:start; width:min(var(--signature-illustration-size,80px),100%); max-height:100%; aspect-ratio:1; position:relative; display:grid; place-items:center }
+.art > :first-child { display:block; height:100%; width:100%; max-height:100%; max-width:100%; object-fit:contain }
+.alert { position:absolute; inset-block-start:5px; inset-inline-end:5px; z-index:2; pointer-events:none }
+.alert.on-icon { inset-inline-start:45px; inset-inline-end:auto; inset-block-start:10px }
+.buttons { display:flex; align-items:center; gap:4px; max-width:100%; min-width:0; pointer-events:auto; margin-inline-start:auto }
+.has-buttons:has(.measure) .title { padding-inline-end:36px }
+.buttons:not(.measure):not(.corner) { overflow-x:auto; scrollbar-width:none }
+.buttons::-webkit-scrollbar { display:none }
+.sub { position:relative; flex:none; display:inline-flex; gap:4px; align-items:center; justify-content:center; padding:0 7px; min-width:28px; height:28px;
+  border-radius:var(--signature-control-border-radius,14px); font-size:var(--signature-caption-font-size,12px); --mdc-icon-size:16px }
+.sub ha-state-icon { display:inline-flex }
+.sub.switch { width:48px; height:28px; background:var(--divider-color) }
+.sub.switch::after { content:""; position:absolute; inset-block-start:3px; inset-inline-start:3px; width:22px; height:22px; border-radius:50%; background:var(--primary-background-color,#fff) }
+.sub.switch[aria-checked=true]::after { inset-inline-start:23px }
+.corner { position:absolute; inset:auto 0 0 auto }
+.corner .sub { width:24px; min-width:24px; height:24px; padding:0; border-radius:50% }
+.has-corner .secondary { max-width:calc(100% - 32px) }
+.measure { display:contents }
+.measure .sub[data-position="1"] { position:absolute; inset-inline-end:0; inset-block-start:0; width:34px; min-width:34px; height:34px; padding:0; border-radius:50%; --mdc-icon-size:20px }
+.measure .sub[data-position="2"] { position:absolute; inset-inline-end:-5px; inset-block-end:-6px; height:24px; background:transparent!important; box-shadow:none!important }
+.measure .sub:not([data-position="1"],[data-position="2"]) { position:relative; grid-row:3; justify-self:end }
+.reserve-detail .body { padding-bottom:17px }
+.auto { min-height:0; height:100% }
+.auto .body { position:relative; inset:auto; padding:9px; grid-template-rows:36px auto auto }
+.auto.no-icon .body { padding-inline:11px }
+.auto .body:has(.secondary[hidden]):has(.buttons[hidden]) { grid-template-rows:36px auto }
+[hidden] { display:none!important }
+`;
+
+const views = new WeakMap();
+
+function node(tag, className) {
+  const element = document.createElement(tag);
+  element.className = className;
+  if (tag === 'button') element.type = 'button';
+  return element;
+}
+
+function viewFor(root) {
+  const previous = views.get(root);
+  if (previous?.card.parentNode === root) return previous;
+  const style = document.createElement('style');
+  style.textContent = css;
+  const card = node('ha-card', 'square');
+  const surface = node('button', 'surface');
+  const body = node('div', 'body');
+  const icon = node('span', 'main-icon');
+  const title = node('div', 'title');
+  const value = node('button', 'value');
+  const number = node('span', 'number');
+  const unit = node('span', 'unit');
+  value.append(number, unit);
+  const secondary = node('button', 'secondary');
+  const art = node('span', 'art');
+  art.setAttribute('aria-hidden', 'true');
+  const footer = node('div', 'footer');
+  const buttons = node('div', 'buttons');
+  const alert = node('span', 'alert');
+  footer.append(secondary,buttons);
+  body.append(icon, title, value, art, footer);
+  card.append(surface, body, alert);
+  root.replaceChildren(style, card);
+  const result = {card, body, surface, icon, title, value, number, unit, secondary, art, buttons, alert, subViews:new Map()};
+  views.set(root, result);
+  return result;
+}
+
+function text(element, value) {
+  const next = value == null ? '' : String(value);
+  if (element.textContent !== next) element.textContent = next;
+}
+
+function secondaryText(element, value, bold) {
+  if (element._signatureText === value && element._signatureBold === bold) return;
+  element._signatureText = value;
+  element._signatureBold = bold;
+  const parts = bold ? String(value).split(/(\*\*[^*\n]+\*\*)/g) : [String(value)];
+  const result = parts.map((part, i) => {
+    if (i % 2 === 0) return document.createTextNode(part);
+    const strong = document.createElement('strong');
+    strong.textContent = part.slice(2, -2);
+    return strong;
+  });
+  element.replaceChildren(...result);
+}
+
+function setArtwork(wrapper, hass, entity, config) {
+  // Update stateful HA icons on the existing element. Do not reload the same artwork on each state change.
+  const key = JSON.stringify([entity, config.icon, config.image, config.illustration, hass.themes?.darkMode, hass.states?.[entity]?.attributes?.entity_picture, hass.states?.[entity]?.attributes?.icon, !!hass.states?.[entity]]);
+  if (wrapper._signatureArt !== key) {
+    wrapper.replaceChildren(createArtwork(hass, entity, config));
+    wrapper._signatureArt = key;
+  }
+  const image = wrapper.firstElementChild;
+  if (image?.localName === 'ha-state-icon') {
+    image.hass = hass;
+    image.stateObj = hass.states?.[entity];
+  }
+  return image;
+}
+
+export function squareSubButtons(config) {
+  const fields = config.sub_buttons;
+  if (!Array.isArray(fields)) return [];
+  return fields.map((item, index) => {
+    const button = typeof item === 'string' ? {entity:item} : item;
+    if (!button || typeof button !== 'object') return null;
+    const styles = config.sub_button_styles || {};
+    const style = styles[button.css_class] ?? styles[index + 1] ?? {};
+    return {...style,...button, entity:button.entity || config.entity, index};
+  }).filter(Boolean);
+}
+
+export function squareCornerBadge(config, buttons) {
+  if (config.auto_height || config.controls === 'measure' || buttons.length !== 1) return false;
+  const [button] = buttons;
+  const displaysName = button.show_name === true || (button.name && button.show_name !== false);
+  return button.type === 'badge' && !displaysName && !button.show_state && !button.show_attribute && !button.attribute;
+}
+
+function actionsFor(button) {
+  if (button.type === 'switch' && !button.tap_action) return {...button,tap_action:{action:'toggle'}};
+  return button;
+}
+
+function updateSubButtons(view, root, config, hass) {
+  const { buttons, card, subViews } = view;
+  const all = squareSubButtons(config);
+  const visible = all.filter((button) => matchesVisibility(hass, button.visibility ?? button.conditions, button.entity));
+  const indices = new Set(visible.map((button) => button.index));
+  for (const [index, sub] of subViews) {
+    if (!indices.has(index)) { sub.element.remove(); subViews.delete(index); }
+  }
+  let previous = null;
+  for (const button of visible) {
+    let sub = subViews.get(button.index);
+    if (!sub) {
+      const element = node('button','sub');
+      const icon = node('span','sub-icon');
+      const label = node('span','sub-label');
+      const badge = node('span','sub-alert');
+      element.append(icon, label, badge);
+      sub = {element, icon, label, badge};
+      subViews.set(button.index,sub);
+    }
+    const {element,icon,label,badge} = sub;
+    element.dataset.position = String(button.index + 1);
+    if (element.previousElementSibling !== previous || element.parentNode !== buttons) {
+      buttons.insertBefore(element, previous ? previous.nextElementSibling : buttons.firstElementChild);
+    }
+    previous = element;
+    const state = hass.states?.[button.entity];
+    const isSwitch = button.type === 'switch';
+    const name = button.name ?? state?.attributes?.friendly_name ?? button.entity ?? '';
+    const display = [];
+    if (button.show_name === true || (button.name && button.show_name !== false)) display.push(name);
+    if (button.show_state || button.attribute || button.show_attribute) {
+      display.push(stateParts(hass,button.entity,button.attribute).text);
+    }
+    const labelText = display.join(' · ');
+    text(label,labelText);
+    label.hidden = !labelText || isSwitch;
+    element.setAttribute('aria-label', [name,...display.filter((part) => part !== name)].filter(Boolean).join(' · '));
+    element.title = element.getAttribute('aria-label');
+    element.classList.toggle('switch', isSwitch);
+    if (isSwitch) {
+      element.setAttribute('role','switch');
+      element.setAttribute('aria-checked',['on','locked','open'].includes(state?.state) ? 'true' : 'false');
+    } else {
+      element.removeAttribute('role');
+      element.removeAttribute('aria-checked');
+    }
+    icon.hidden = button.show_icon === false || isSwitch;
+    if (!icon.hidden) setArtwork(icon,hass,button.entity,{icon:button.icon});
+    applyIndicatorStyle(element,{...button,color:button.color ?? config.color},hass,button.entity);
+    const alert = makeAlertBadge(hass,config,button.entity ? [button.entity] : []);
+    badge.replaceChildren(...(alert ? [alert] : []));
+    bindActions(element,hass,root.host,button.entity,actionsFor(button));
+  }
+  buttons.hidden = visible.length === 0;
+  const measure = config.controls === 'measure';
+  const corner = squareCornerBadge(config, all);
+  buttons.classList.toggle('measure',measure);
+  buttons.classList.toggle('corner',corner);
+  card.classList.toggle('has-buttons',visible.length > 0);
+  card.classList.toggle('has-corner',corner && visible.length > 0);
+  card.classList.toggle('reserve-detail',measure && config.reserve_measure_detail === true);
+}
+
+const details = {tap_action:{action:'more-info'}};
+
+export function renderSquare(root, config, hass) {
+  const v = viewFor(root);
+  const {card, surface, icon, title, value, number, unit, secondary, art, alert} = v;
+  const id = config.entity;
+  const entity = hass.states?.[id];
+  const name = config.name ?? entity?.attributes?.friendly_name ?? id ?? '';
+  const secondaryValue = readSecondary(hass,config.secondary,id);
+  const hasSecondary = secondaryValue.text.trim() !== '';
+  const mainValue = config.state == null ? stateParts(hass,id,config.attribute) : {value:String(config.state),unit:'',text:String(config.state)};
+  const units = config.unit ?? mainValue.unit;
+  const illustration = config.illustration || config.image;
+  let illustrated = false;
+  if (illustration) {
+    const result = setArtwork(art,hass,id,config);
+    illustrated = !!result && (result.localName === 'img' || !!result.querySelector('img'));
+  }
+  art.hidden = !illustrated;
+  // A standalone image already identifies the tile. Explicit show_icon retains both.
+  icon.hidden = config.show_icon === false || (config.show_icon !== true && !!illustration);
+  if (!icon.hidden) {
+    setArtwork(icon,hass,id,{icon:config.icon});
+    applyIndicatorStyle(icon,config,hass,id);
+  }
+  card.classList.toggle('no-icon',icon.hidden);
+  card.classList.toggle('illustrated',illustrated);
+  card.classList.toggle('auto',config.auto_height === true);
+  card.classList.toggle('no-hover',config.hover === false);
+  card.classList.toggle('multiline',config.multiline === true);
+  card.classList.toggle('tint',String(config.color_background).toLowerCase() === 'true');
+  card.classList.toggle('center-value',config.center_value_without_secondary === true && !hasSecondary && !config.auto_height && !illustrated && config.controls !== 'measure');
+  card.style.setProperty('--dp-accent',resolveAccent(config.color));
+  const border = resolveAccent(config.border_color,'');
+  card.style.boxShadow = border ? 'inset 0 0 0 2px ' + border : '';
+  text(title,name);
+  title.hidden = config.show_name === false;
+  title.title = name;
+  text(number,mainValue.value);
+  text(unit,units);
+  value.hidden = config.show_state === false || mainValue.value === '';
+  value.title = [mainValue.value,units].filter(Boolean).join(' ');
+  value.setAttribute('aria-label',[name,value.title].filter(Boolean).join(' · '));
+  bindActions(value,hass,root.host,id,details);
+  secondary.hidden = !hasSecondary;
+  secondaryText(secondary,secondaryValue.text,config.secondary_bold === true);
+  secondary.title = secondaryValue.text;
+  // A plain detail lets taps fall through to the tile. A linked detail opens its own entity.
+  secondary.disabled = !secondaryValue.entity;
+  secondary.style.pointerEvents = secondaryValue.entity ? '' : 'none';
+  if (secondaryValue.entity) bindActions(secondary,hass,root.host,secondaryValue.entity,details);
+  surface.setAttribute('aria-label',name);
+  bindActions(surface,hass,root.host,id,config);
+  updateSubButtons(v,root,config,hass);
+  const ids = collectEntityIds(config);
+  const marker = makeAlertBadge(hass,config,ids);
+  alert.classList.toggle('on-icon',!icon.hidden);
+  alert.replaceChildren(...(marker ? [marker] : []));
+  applyAlertTint(card,hass,config,ids);
+}

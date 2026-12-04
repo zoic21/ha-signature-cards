@@ -1,0 +1,200 @@
+# Configurer les cartes Signature
+
+Dans l’éditeur du tableau de bord, ajoutez **Signature** et choisissez une présentation. Les trois utilisent `type: custom:signature-card`. Les exemples contiennent des entités fictives à remplacer par les vôtres.
+
+| Présentation | Usage | Encombrement proposé dans une vue Sections |
+|---|---|---|
+| `compact` | Ligne d’état, mesure, interrupteur ou consigne | 12 colonnes, 1 rangée. La ligne standard mesure 56 px et peut grandir si les commandes se replient. |
+| `square` | Mesure principale avec légende, illustration et commandes facultatives | 6 colonnes, 2 rangées. Hauteur minimale de 120 px en mode standard. |
+| `activities` | Plusieurs équipements avec une commande directe par activité | 12 colonnes, 1 rangée. Le carrousel occupe 52 px. |
+
+À 220 px de large ou moins, une Compact avec commandes numériques, climatiques, de volet ou de média donne la priorité au nom et aux commandes. Si aucun sous-bouton ni badge n’est visible, l’illustration principale s’efface.
+
+## Compact
+
+Cette carte affiche la puissance d’une pompe. La jauge représente sa part de la puissance totale. Un appui sur la petite valeur ouvre les détails du capteur et le commutateur commande la pompe.
+
+```yaml
+type: custom:signature-card
+layout: compact
+entity: sensor.example_pump_power
+name: Pompe
+icon: mdi:water-pump
+color: blue
+compact_mode: value
+value_style: button
+fill:
+  reference_entity: sensor.example_total_power
+sub_buttons:
+  - entity: switch.example_pump
+    type: switch
+```
+
+| Réglage | Effet |
+|---|---|
+| `compact_mode: default` ou `value` | Place l’état sous le nom ou la valeur à droite. `name_lines: 2` autorise deux lignes pour le titre en mode valeur. |
+| `value_style: button`, `value_background: false` | Rend la mesure cliquable et permet de retirer son fond. La valeur centrale d’une commande numérique ouvre déjà les détails. |
+| `fill.max` ou `fill.reference_entity` | Borne fixe positive ou capteur de référence dans la même unité. La référence a priorité. Une valeur indisponible ou des unités différentes masquent la jauge. Les extrémités visuelles sont limitées à 0 et 100 %. |
+| `controls: auto` | Sélectionne les commandes du domaine. Un interrupteur obtient une bascule, un `number` ou `input_number` un réglage −/+, un volet ses commandes de mouvement, un thermostat sa consigne simple, un lecteur ses commandes média et un sélecteur sa liste. Les commandes média et volets dépendent des capacités déclarées. |
+| `controls: none` | Affiche l’équipement en lecture seule pour les commandes intégrées. Les actions de surface et les sous-boutons configurés restent disponibles. |
+| `sub_buttons` | Liste de sous-boutons avec `entity`, `name`, `icon`, `show_icon`, `show_name`, `show_state`, `attribute`, actions ou `visibility`. `type: switch` crée une bascule. `type: mode_badge` place l’initiale du mode sur l’icône principale visible. |
+| `sub_button_styles` | Associe un style à la `css_class` ou au numéro du sous-bouton, en commençant à 1. `flat_button_padding` règle le retrait des boutons sans fond. `sub_buttons_position: end` place le groupe après les commandes du domaine. |
+
+Les limites et le pas d’une commande numérique proviennent de l’entité. Après un changement, le contrôle attend la nouvelle valeur ou cinq secondes avant d’accepter un nouvel ajustement. Les réglages de température à deux consignes et l’inclinaison des lames ne disposent pas de commandes dédiées dans cette version. Vous pouvez les ouvrir via `more-info` lorsque l’intégration les expose.
+
+## Square
+
+Cette tuile présente une température et permet d’ouvrir les détails du capteur d’humidité en touchant sa légende. `image` accepte une URL ou un chemin `/local/…` correspondant à votre dossier `www` dans Home Assistant.
+
+```yaml
+type: custom:signature-card
+layout: square
+entity: sensor.example_temperature
+name: Intérieur
+image: /local/illustrations/house.webp
+secondary:
+  entity: sensor.example_humidity
+  name: Humidité
+```
+
+La valeur utilise le format local de Home Assistant, avec une unité distincte. `attribute` lit un attribut de l’entité principale et `unit` permet de préciser l’unité affichée. `show_icon: true` conserve une icône à côté du nom avec une illustration. `auto_height: true` adapte la hauteur au contenu. `center_value_without_secondary: true` centre davantage la valeur sur une tuile standard dépourvue d’illustration et de secondaire.
+
+`sub_buttons` accepte une liste. Avec `controls: measure`, la première commande se place en haut à droite et la deuxième en bas à droite. `reserve_measure_detail: true` dégage de la place sous le contenu. Un seul sous-bouton `type: badge` sans texte, valeur ni attribut peut occuper le coin d’une tuile de hauteur fixe. Le type `switch` garde une commande de bascule. Ces boutons s’ajoutent au badge automatique d’Alert Manager.
+
+### Couleurs et illustrations
+
+Les couleurs de palette, par exemple `green`, suivent le thème. `color`, `icon_color`, `color_background`, `border_color` et `icon_border_color` personnalisent Compact et Square. `icon_opacity_unavailable: 0.4` atténue une icône dont l’entité est indisponible. Ce bloc remplace la couleur manuelle de l’icône selon la mesure et laisse le fond transparent.
+
+```yaml
+color_thresholds:
+  transition: smooth
+  background: false
+  values:
+    - { value: 15, color: '#2196f3' }
+    - { value: 21, color: '#4caf50' }
+    - { value: 28, color: '#ff9800' }
+```
+
+`smooth` interpole les canaux RVB. `hard` utilise des paliers selon la convention de Bubble, où la couleur du seuil supérieur s’applique une fois ce seuil strictement dépassé. `entity` et `attribute` dans `color_thresholds` changent la source de mesure. Les points acceptent `#RGB`, `#RRGGBB` et `rgb(…)`. Une lecture inconnue donne une icône de couleur neutre. Retirez `background: false` pour obtenir le fond teinté à 16 %.
+
+Pour choisir une case d’une planche contenant plusieurs images, utilisez `illustration`. L’index commence à 0 et parcourt les colonnes de gauche à droite, puis les lignes du haut vers le bas. L’exemple choisit la troisième case du fichier clair et la quatrième du fichier sombre.
+
+```yaml
+illustration:
+  image: /local/illustrations/equipment.webp
+  image_dark: /local/illustrations/equipment-dark.webp
+  columns: 4
+  rows: 2
+  index: 2
+  index_dark: 3
+```
+
+`image_light` permet une autre variante claire. Un index hors de la grille laisse la case vide. `media_artwork: true` dans `illustration` donne la priorité à la pochette `entity_picture` si elle est disponible. Sans illustration configurée, un appareil peut utiliser sa pochette ou son icône Home Assistant. Conservez vos images dans votre installation ou fournissez leur URL HTTP(S).
+
+## Activités
+
+Cet exemple regroupe la télévision, le lecteur et l’amplificateur. Chaque activité définit sa commande et sa visibilité au même endroit. Le téléviseur et l’amplificateur disparaissent lorsqu’ils sont éteints. Le lecteur apparaît pendant la lecture ou la pause, ce qui laisse la commande Reprendre accessible.
+
+```yaml
+type: custom:signature-card
+layout: activities
+hide_empty: true
+items:
+  - entity: media_player.example_tv
+    name: Télévision
+    control: power
+    visibility:
+      - condition: state
+        state_not: ['off', 'standby', 'unknown', 'unavailable']
+  - entity: media_player.example_player
+    name: Lecteur
+    control: play_pause
+    visibility:
+      - condition: state
+        state: ['playing', 'paused', 'buffering']
+  - entity: media_player.example_receiver
+    name: Amplificateur
+    control: volume
+    visibility:
+      - condition: state
+        state_not: ['off', 'standby', 'unknown', 'unavailable']
+```
+
+- `control: auto` choisit une commande d’après le domaine, la classe et les capacités de l’appareil. Les modes explicites sont `power`, `play_pause`, `volume` et `none`. Un mode forcé dont le service est indisponible apparaît désactivé.
+- `secondary` remplace la deuxième ligne. Le lecteur affiche normalement son titre et la dernière position transmise par Home Assistant. Pour le volume, la source de l’amplificateur s’affiche si elle est connue. `secondary: false` masque cette ligne dans le carrousel. Le volume est envoyé au relâchement du curseur.
+- `visibility` porte sur l’activité. Les règles `state` et `numeric_state` peuvent utiliser implicitement son entité. Les conditions locales comprennent les combinaisons `and`, `or`, `not`, l’utilisateur et les requêtes d’écran. Pour les autres types serveur du carrousel, le résultat dépend de la prise en charge de `subscribe_condition` par Home Assistant. Une condition sans résultat ne rend pas l’activité visible. Omettez `visibility` pour garder une commande d’allumage accessible quand l’appareil est éteint.
+- `hide_empty: true` masque la carte lorsqu’aucune activité n’est visible, hors aperçu ou édition. Sinon, le message « Aucune activité » occupe la rangée.
+- Le téléphone laisse entrevoir l’activité suivante. Sur un écran plus large, deux ou trois activités se partagent la rangée. Le défilement horizontal donne accès aux suivantes. Des flèches apparaissent en cas de débordement avec un pointeur précis. Le clavier permet de parcourir les commandes avec Tab, de les actionner avec Entrée ou Espace et de régler le curseur avec les flèches.
+
+## Alert Manager
+
+Les badges sont activés par défaut pour les règles personnalisées. La carte lit les lignes `attributes.alerts` des capteurs `sensor.alert_manager_main_active` et `sensor.alert_manager_main_pending`. Une alerte active a priorité sur une alerte en attente. À priorité égale, l’entité principale précède les autres entités configurées. Pour une même entité, l’identifiant d’alerte détermine l’ordre.
+
+Le badge d’une tuile peut donc venir de son secondaire, d’un sous-bouton ou d’une entité explicitement nommée dans `target.entity_id` d’une action. Dans Activités, chaque équipement porte son propre badge. Une action ciblant une zone entière ou un appareil ne permet pas de déduire toutes ses entités. Ajoutez une entité à `alert_manager.entities` si vous souhaitez la suivre explicitement.
+
+```yaml
+alert_manager:
+  ignore_pending: false
+  color_card: false
+  packs:
+    battery: {}
+  entities:
+    sensor.example_auxiliary: {}
+    sensor.example_temperature:
+      exclude: [battery]
+  colors:
+    active: red
+    pending: amber
+  icons:
+    active: mdi:alert-circle
+    pending: mdi:clock-outline
+```
+
+| Réglage | Utilisation |
+|---|---|
+| `alert_manager: false` | Désactive le suivi pour cette carte. Sans intégration, la carte continue d’afficher et de commander ses entités. |
+| `sensors.active`, `sensors.pending` | Permettent de pointer vers vos capteurs si leurs identifiants diffèrent des valeurs par défaut. |
+| `show_badge`, `color_badge`, `color_card` | Affichent le badge, utilisent sa couleur d’état et teintent aussi la surface. Les valeurs par défaut sont respectivement `true`, `true`, `false`. |
+| `ignore_pending: true` | Affiche uniquement les alertes actives. Les acquittements sont gérés dans Alert Manager. |
+| `packs` | Active les packs par clé d’identifiant. `battery: {}` est un exemple. Utilisez l’identifiant fourni par votre intégration. |
+| `entities.<entity_id>` | `{}` ajoute une entité, `exclude: true` l’exclut et `exclude: [identifiant]` écarte certaines règles ou certains packs pour cette entité. |
+| `colors`, `icons`, `ignore_pending` | Peuvent être définis globalement, par pack, par entité ou par pack pour l’entité. La priorité va du pack propre à l’entité à l’entité, puis au pack global et à la carte. |
+
+Le badge reflète les alertes effectivement publiées. Si `alerts_omitted` est positif, une entité absente de la liste peut avoir une alerte qui ne figure pas sur la tuile. Le survol d’un badge connu peut signaler une liste partielle. Pour consulter l’ensemble des alertes ou en acquitter une, ouvrez la carte dédiée d’Alert Manager.
+
+## Actions et textes dynamiques
+
+`tap_action`, `hold_action` et `double_tap_action` acceptent les actions de tableau de bord Home Assistant. Un tap ouvre les détails par défaut. Un appui sur une commande agit sur cette commande. La valeur Square et la petite pastille de valeur Compact ouvrent les détails de l’entité principale. Un secondaire lié à une entité ouvre ses propres détails sur ces deux présentations. Une navigation vers une ancienne popup reste possible si la popup Bubble existe dans la vue.
+
+```yaml
+tap_action:
+  action: more-info
+hold_action:
+  action: navigate
+  navigation_path: '#equipment'
+```
+
+Pour les textes fixes, `secondary` accepte une chaîne. Pour une valeur liée, utilisez un identifiant d’entité ou un objet avec `entity`, `attribute`, `name`, `prefix` ou `suffix`. Une légende avec `secondary_bold: true` interprète les segments `**en gras**` sur les tuiles. Les champs de présentation peuvent aussi contenir un modèle Jinja rendu par le serveur. La variable `entity` désigne l’entité dans le contexte du champ. L’exemple affiche la température mesurée uniquement quand elle est connue.
+
+```yaml
+secondary: >-
+  {% set reading = state_attr(entity, 'current_temperature') %}
+  {{ ('Mesurée · ' ~ reading ~ ' °C') if reading is number else 'Mesure indisponible' }}
+```
+
+Les identifiants d’entité, les blocs d’actions, les paramètres d’Alert Manager et la visibilité ont leurs propres mécanismes. Les expressions JavaScript `${…}` Bubble et le CSS Bubble ne sont pas interprétés par Signature Cards.
+
+## Migrer un tableau de bord Bubble
+
+| Configuration actuelle | Équivalent V1 ou démarche |
+|---|---|
+| `modules: [signature_compact]` et options sous `signature_compact` | Choisir `layout: compact`, remonter les options prises en charge au premier niveau, conserver `entity`, `name` et `icon`. |
+| `modules: [signature_square]` et options sous `signature_square` | Choisir `layout: square`, remonter les réglages et garder `illustration`, `secondary` et `color_thresholds` selon les formats ci-dessus. |
+| `button_type`, `card_type`, `card_layout`, `button_action.tap_action` | Choisir `layout`, régler les `controls` nécessaires et déplacer l’action de surface vers `tap_action`. Le dimensionnement global relève de `grid_options` dans une vue Sections. |
+| `sub_button.main` et `sub_button.bottom` | Utiliser une liste `sub_buttons` avec une entrée par commande. Compact lit aussi la structure historique, mais l’affichage regroupe les commandes sur la ligne. Pour Square et l’éditeur, employer `sub_buttons`. |
+| `signature_group` avec résumé et popup | Reprendre les équipements, leur ordre et leurs conditions dans `items`, puis choisir une commande directe par activité. La V1 ne recrée pas l’empilement de panneaux de la popup. |
+| Module d’accompagnement `alert_manager` | Retirer le module de présentation Bubble de la nouvelle carte. Transférer les réglages de badge utiles dans `alert_manager` ou conserver les valeurs par défaut. L’intégration Alert Manager fournit toujours les données. |
+| Header, Room, Panel, Flow, Energy Balance, Weather, Wind Rose, Navigation, Hue ou Irrigation | Ces présentations spécialisées restent disponibles dans le projet Bubble. La V1 couvre Compact, Square et le carrousel Activités. |
+| PIN et Reactions | Ces modules conservent leur fonctionnement sur les cartes Bubble. Une carte Signature autonome ne reprend pas leur protection ni leurs réactions. |
+
+Pour une migration progressive, ajoutez d’abord la carte Signature à côté de son équivalent Bubble. Comparez le même état, les actions secondaires, les conditions de visibilité et les badges, puis remplacez la carte sur votre vue habituelle. Les deux ressources peuvent coexister.

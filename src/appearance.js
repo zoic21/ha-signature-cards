@@ -1,0 +1,79 @@
+// Named Signature accents inherit the matching HA theme token in light and dark mode.
+const colors = {
+  blue: '#2196f3', 'light-blue': '#03a9f4', indigo: '#7986cb', amber: '#ffc107',
+  orange: '#ff9800', green: '#4caf50', red: '#f44336', grey: '#9e9e9e',
+  teal: '#009688', purple: '#9c27b0', cyan: '#00bcd4', pink: '#e91e63', yellow: '#ffeb3b',
+};
+
+export function resolveAccent(input, fallback = 'var(--blue-color, #2196f3)') {
+  if (typeof input !== 'string' || !input.trim()) return fallback;
+  const value = input.trim();
+  const name = value.toLowerCase();
+  if (Object.hasOwn(colors, name)) return `var(--${name}-color, ${colors[name]})`;
+  return globalThis.CSS?.supports('color', value) ? value : fallback;
+}
+
+export function numericValue(value) {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
+  const result = Number(value);
+  return Number.isFinite(result) ? result : null;
+}
+
+function channels(color) {
+  if (typeof color !== 'string') return null;
+  let digits = color.trim().match(/^#([a-f\d]{3}|[a-f\d]{6})$/i)?.[1];
+  if (digits) {
+    if (digits.length === 3) digits = Array.from(digits, (digit) => digit + digit).join('');
+    return digits.match(/../g).map((pair) => Number.parseInt(pair, 16));
+  }
+  const rgb = color.trim().match(/^rgb\(\s*(\d+(?:\.\d+)?)\s*(?:,\s*|\s+)(\d+(?:\.\d+)?)\s*(?:,\s*|\s+)(\d+(?:\.\d+)?)\s*\)$/i);
+  if (!rgb) return null;
+  const result = rgb.slice(1).map(Number);
+  return result.every((component) => component <= 255) ? result.map(Math.round) : null;
+}
+
+/** A valid scale with a missing reading deliberately paints a neutral indicator. */
+export function thresholdColor(scale, value) {
+  if (scale?.enabled === false || !Array.isArray(scale?.values)) return null;
+  const stops = [];
+  for (const point of scale.values) {
+    const at = numericValue(point?.value);
+    const rgb = channels(point?.color);
+    if (at !== null && rgb) stops.push({ at, rgb });
+  }
+  if (!stops.length) return null;
+  stops.sort((left, right) => left.at - right.at);
+  const n = numericValue(value);
+  if (n === null) return 'var(--secondary-text-color, #888)';
+  const asCss = (rgb) => `rgb(${rgb.join(', ')})`;
+  let previous = stops[0];
+  for (const next of stops.slice(1)) {
+    if (n <= next.at) {
+      if (scale.transition === 'hard' || n <= previous.at) return asCss(previous.rgb);
+      const position = (n - previous.at) / (next.at - previous.at);
+      return asCss(previous.rgb.map((v, i) => Math.round(v + position * (next.rgb[i] - v))));
+    }
+    previous = next;
+  }
+  return asCss(previous.rgb);
+}
+
+export function applyIndicatorStyle(element, config, hass, entityId) {
+  const entity = hass.states?.[entityId];
+  const scale = config.color_thresholds;
+  const source = hass.states?.[scale?.entity || entityId];
+  const measured = scale?.attribute ? source?.attributes?.[scale.attribute] : source?.state;
+  const scaled = thresholdColor(scale, measured);
+  const accent = resolveAccent(config.color);
+  const background = scaled || resolveAccent(config.background || config.color);
+  element.style.color = scaled || resolveAccent(config.icon_color, accent);
+  element.style.backgroundColor = scaled && scale.background === false || config.show_background === false
+    ? 'transparent'
+    : `color-mix(in srgb, ${background} 16%, var(--signature-card-background, var(--ha-card-background, var(--card-background-color, white))))`;
+  const unavailable = !entity || ['unknown', 'unavailable'].includes(entity.state);
+  let opacity = numericValue(config.icon_opacity);
+  if (entityId && unavailable) opacity = numericValue(config.icon_opacity_unavailable) ?? opacity;
+  element.style.opacity = opacity === null ? '' : String(Math.max(0, Math.min(1, opacity)));
+  const border = resolveAccent(config.icon_border_color, '');
+  element.style.boxShadow = border ? `inset 0 0 0 2px ${border}` : '';
+}

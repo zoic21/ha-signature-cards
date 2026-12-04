@@ -1,0 +1,402 @@
+import { bindActions, collectEntityIds, createArtwork, createIcon, formatState, makeAlertBadge, runAction } from "./common.js";
+import { activityAlertPolicy, alertSourceIds, applyAlertTint } from "./alerts.js";
+import { readSecondary } from "./value.js";
+import { isServerCondition, matchesVisibility, serverCondition } from "./visibility.js";
+
+const views = new WeakMap();
+const features = { pause: 1, volume: 4, turn_on: 128, turn_off: 256, play: 16384 };
+const offStates = new Set(["off", "standby"]);
+const toggleDomains = new Set(["switch", "light", "input_boolean", "fan", "remote"]);
+const words = {
+  fr: ["Activités", "Aucune activité", "Activité précédente", "Activité suivante", "Allumer", "Éteindre", "Lire", "Mettre en pause", "Volume"],
+  en: ["Activities", "No activities", "Previous activity", "Next activity", "Turn on", "Turn off", "Play", "Pause", "Volume"],
+};
+
+const css = `
+:host {display:block;min-width:0}
+:host([hidden]),[hidden] {display:none!important}
+* {box-sizing:border-box}
+.carousel {container-type:inline-size;display:flex;align-items:center;gap:3px;height:52px;color:var(--primary-text-color);font-family:var(--signature-font-family,var(--ha-font-family-body,inherit))}
+.rail {display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 14px)/3);gap:7px;min-width:0;flex:1;height:52px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:x mandatory;overscroll-behavior-inline:contain}
+.rail::-webkit-scrollbar {display:none}
+.rail:has(>:only-child) {grid-auto-columns:100%}
+.rail:has(>:nth-child(2):last-child) {grid-auto-columns:calc((100% - 7px)/2)}
+.activity,.empty {height:52px;min-width:0;display:flex;gap:5px;align-items:center;padding:2px 6px;border-radius:var(--signature-card-border-radius,22px);background:var(--signature-card-background,var(--ha-card-background,var(--card-background-color,#fff)));border:1px solid var(--signature-card-border-color,color-mix(in srgb,var(--primary-text-color) 5%,transparent));box-shadow:var(--signature-card-box-shadow,var(--ha-card-box-shadow,0 2px 10px rgb(0 0 0/.035)));scroll-snap-align:start}
+.empty {width:100%;padding-inline:14px;color:var(--secondary-text-color);font-size:13px}
+button,input {font:inherit;color:inherit}
+button {border:0;cursor:pointer;background:transparent;padding:0}
+button:disabled,input:disabled {opacity:.42;cursor:default}
+button:focus-visible,input:focus-visible,.rail:focus-visible {outline:2px solid var(--primary-color);outline-offset:-2px}
+.main {flex:1;min-width:0;min-height:44px;display:flex;align-items:center;gap:6px;border-radius:12px;text-align:start}
+.art {flex:0 0 clamp(28px,5.3cqi,45px);height:34px;position:relative;display:grid;place-items:center}
+.copy {display:grid;align-content:center;min-width:0;gap:1px}
+.name,.detail {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2}
+.name {font-size:13px;font-weight:650}
+.detail {font-size:11px;color:var(--secondary-text-color)}
+.command,.step {flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:11px}
+.command[aria-pressed=true],.command[data-mode=play_pause],.step {background:color-mix(in srgb,var(--primary-text-color) 7%,transparent)}
+.volume {display:flex;align-items:center;gap:3px;flex:0 1 43%;min-width:74px}
+.volume input {flex:1;min-width:44px;width:0;height:44px;margin:0;accent-color:var(--primary-color)}
+.volume output {min-width:26px;text-align:end;font-size:11px;font-variant-numeric:tabular-nums}
+.step {--mdc-icon-size:20px}
+:host(:dir(rtl)) .step ha-icon {transform:scaleX(-1)}
+@container(max-width:700px){.rail {grid-auto-columns:calc((100% - 7px)/2)}}
+@container(max-width:530px){.rail,.rail:has(>:nth-child(2):last-child) {grid-auto-columns:calc(100% - 22px)}}
+@media(pointer:coarse){.step {display:none}}
+`;
+
+function node(tag, className) {
+  const element = document.createElement(tag);
+  element.className = className;
+  if (tag === "button") element.type = "button";
+  return element;
+}
+
+function available(entity) {
+  return !!entity && !["unknown", "unavailable"].includes(entity.state);
+}
+
+function can(entity, feature) {
+  return (Number(entity?.attributes?.supported_features) & feature) !== 0;
+}
+
+export function activityControl(item, entity) {
+  if (item.control && item.control !== "auto") return item.control;
+  const domain = item.entity.split(".")[0];
+  if (toggleDomains.has(domain)) return "power";
+  if (domain !== "media_player") return "none";
+  const device = entity?.attributes?.device_class;
+  if (device === "receiver" && can(entity, features.volume)) return "volume";
+  if (["tv", "projector"].includes(device) && can(entity, features.turn_on | features.turn_off)) return "power";
+  if (can(entity, features.play | features.pause)) return "play_pause";
+  if (can(entity, features.volume)) return "volume";
+  return can(entity, features.turn_on | features.turn_off) ? "power" : "none";
+}
+
+export function activityCommand(item, entity, mode) {
+  if (!available(entity)) return;
+  const domain = item.entity.split(".")[0];
+  const off = offStates.has(entity.state);
+  if (mode === "power") {
+    const verb = off ? "turn_on" : "turn_off";
+    if (toggleDomains.has(domain) || (domain === "media_player" && can(entity, features[verb]))) return domain + "." + verb;
+  }
+  if (domain !== "media_player") return;
+  if (mode === "volume" && can(entity, features.volume)) return "media_player.volume_set";
+  if (mode === "play_pause") {
+    const playing = entity.state === "playing" || entity.state === "buffering";
+    if (can(entity, playing ? features.pause : features.play)) return playing ? "media_player.media_pause" : "media_player.media_play";
+  }
+}
+
+function timeLabel(seconds) {
+  const n = Math.floor(seconds);
+  if (typeof seconds !== "number" || !Number.isFinite(n) || n < 0) return "";
+  const pad = x => String(x).padStart(2, "0");
+  if (n >= 3600) return Math.floor(n / 3600) + ":" + pad(Math.floor(n / 60) % 60) + ":" + pad(n % 60);
+  return Math.floor(n / 60) + ":" + pad(n % 60);
+}
+
+export function activityDetail(hass, item, entity, mode) {
+  if (item.secondary === false) return "";
+  if (item.secondary != null) return readSecondary(hass, item.secondary, item.entity).text;
+  if (!available(entity)) return formatState(hass, item.entity);
+  const a = entity.attributes;
+  if (mode === "volume" && a.source) return a.source;
+  if (item.entity.startsWith("media_player.") && !offStates.has(entity.state) && a.media_title) {
+    return [a.media_title, timeLabel(a.media_position)].filter(Boolean).join(" · ");
+  }
+  return formatState(hass, item.entity);
+}
+
+function send(row, level) {
+  const { current, host } = row;
+  const service = activityCommand(current.item, current.entity, current.mode);
+  if (!service) return;
+  const action = { action: "perform-action", perform_action: service, target: { entity_id: current.item.entity } };
+  if (service.endsWith(".volume_set")) action.data = { volume_level: level / 100 };
+  runAction(current.hass, host, current.item.entity, action);
+}
+
+function makeRow(host) {
+  const el = node("article", "activity");
+  const main = node("button", "main"), art = node("span", "art"), copy = node("span", "copy");
+  const name = node("span", "name"), detail = node("span", "detail");
+  copy.append(name, detail);
+  main.append(art, copy);
+  const command = node("button", "command"), glyph = createIcon("mdi:power");
+  command.append(glyph);
+  const volume = node("label", "volume"), input = node("input", "level"), output = node("output", "percentage");
+  input.type = "range"; input.min = 0; input.max = 100; input.step = 1;
+  output.setAttribute("aria-hidden", "true");
+  volume.append(input, output);
+  el.append(main, command, volume);
+  const row = { el, host, main, art, name, detail, command, glyph, volume, input, output };
+  command.addEventListener("click", () => send(row));
+  input.addEventListener("pointerdown", () => { clearTimeout(row.reconcile); row.dragging = true; });
+  for (const event of ["pointerup", "pointercancel", "lostpointercapture", "blur"]) {
+    input.addEventListener(event, () => { row.dragging = false; });
+  }
+  input.addEventListener("input", () => { output.textContent = input.value + " %"; });
+  input.addEventListener("change", () => {
+    send(row, Number(input.value));
+    // Keep the new value visible while the integration reports it. Reconcile
+    // rejected and rounded commands even when the reported value never changes.
+    clearTimeout(row.reconcile);
+    row.reconcile = setTimeout(() => {
+      if (!row.dragging && row.el.isConnected && row.serverLevel != null) {
+        input.value = String(row.serverLevel);
+        output.textContent = row.serverLevel + " %";
+      }
+    }, 2000);
+  });
+  return row;
+}
+
+function updateRow(row, item, config, hass, labels) {
+  const previous = row.current?.hass;
+  const policyChanged = row.policyParent !== config || row.policyItem !== item;
+  if (!policyChanged && previous && previous.connection === hass.connection &&
+      previous.locale === hass.locale && previous.themes === hass.themes &&
+      previous.entities === hass.entities && previous.config === hass.config &&
+      previous.localize === hass.localize && previous.language === hass.language &&
+      row.ids.every(id => previous.states?.[id] === hass.states?.[id]) &&
+      row.alertSensors.every(id => previous.states?.[id] === hass.states?.[id])) return;
+
+  const entity = hass.states?.[item.entity];
+  const mode = activityControl(item, entity);
+  row.current = { hass, item, entity, mode };
+  const title = item.name ?? entity?.attributes?.friendly_name ?? item.entity;
+  row.el.setAttribute("aria-label", title);
+  row.name.textContent = title;
+  row.detail.textContent = activityDetail(hass, item, entity, mode);
+  row.main.title = [title, row.detail.textContent].filter(Boolean).join(" · ");
+  bindActions(row.main, hass, row.host, item.entity, item);
+  const artKey = JSON.stringify([item.entity, item.illustration || item.image, item.icon,
+    entity?.attributes?.entity_picture, entity?.attributes?.icon, hass.themes?.darkMode, !!entity]);
+  if (row.artKey !== artKey) {
+    const art = createArtwork(hass, item.entity, item);
+    if (row.artwork) row.artwork.replaceWith(art);
+    else row.art.append(art);
+    row.artwork = art;
+    row.artKey = artKey;
+  } else if (row.artwork.localName === "ha-state-icon") {
+    row.artwork.hass = hass;
+    row.artwork.stateObj = entity;
+  }
+  if (policyChanged) {
+    row.policyParent = config;
+    row.policyItem = item;
+    row.policy = { alert_manager: activityAlertPolicy(config.alert_manager, item.alert_manager) };
+    row.alertSensors = alertSourceIds(row.policy);
+    row.ids = collectEntityIds(item);
+  }
+  const sources = row.alertSensors.map(id => hass.states?.[id]);
+  if (policyChanged || row.lang !== labels || sources.some((v, i) => row.sources[i] !== v)) {
+    const badge = makeAlertBadge(hass, row.policy, row.ids);
+    row.badge?.remove();
+    if (badge) row.art.append(badge);
+    row.badge = badge;
+    row.sources = sources;
+    row.lang = labels;
+    applyAlertTint(row.el, hass, row.policy, row.ids);
+  }
+  const service = activityCommand(item, entity, mode);
+  row.command.hidden = !["power", "play_pause"].includes(mode);
+  row.volume.hidden = mode !== "volume";
+  if (!row.command.hidden) {
+    const playing = ["playing", "buffering"].includes(entity?.state);
+    const on = available(entity) && !offStates.has(entity.state);
+    row.glyph.icon = mode === "power" ? "mdi:power" : playing ? "mdi:pause" : "mdi:play";
+    row.command.dataset.mode = mode;
+    row.command.disabled = !service;
+    const label = mode === "power" ? labels[on ? 5 : 4] : labels[playing ? 7 : 6];
+    row.command.title = label + " · " + title;
+    row.command.setAttribute("aria-label", row.command.title);
+    if (mode === "power") row.command.setAttribute("aria-pressed", String(on));
+    else row.command.removeAttribute("aria-pressed");
+  }
+  if (mode === "volume") {
+    const value = entity?.attributes?.volume_level;
+    const known = typeof value === "number" && Number.isFinite(value);
+    const percentage = known ? Math.round(Math.max(0, Math.min(1, value)) * 100) : null;
+    row.input.disabled = !service || !known;
+    row.input.setAttribute("aria-label", labels[8] + " · " + title);
+    const changed = percentage !== row.serverLevel;
+    row.serverLevel = percentage;
+    if (!row.dragging && changed) {
+      row.input.value = String(percentage ?? 0);
+      row.output.textContent = known ? percentage + " %" : "—";
+    }
+  }
+}
+
+function updateNavigation(view) {
+  const { rail, prev, next } = view;
+  const overflow = rail.scrollWidth > rail.clientWidth + 1;
+  prev.hidden = next.hidden = !overflow;
+  const pos = Math.abs(rail.scrollLeft);
+  prev.disabled = pos <= 1;
+  next.disabled = pos >= rail.scrollWidth - rail.clientWidth - 1;
+}
+
+function page(view, direction) {
+  const { rail } = view;
+  const width = rail.firstElementChild?.getBoundingClientRect().width;
+  if (!width) return;
+  const sign = getComputedStyle(rail).direction === "rtl" ? -1 : 1;
+  rail.scrollBy({ left: direction * sign * (width + 7), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+}
+
+function createView(root) {
+  const style = document.createElement("style"); style.textContent = css;
+  const frame = node("div", "carousel"), rail = node("div", "rail");
+  rail.tabIndex = 0; rail.setAttribute("role", "region");
+  const prev = node("button", "step"), next = node("button", "step"), empty = node("div", "empty");
+  prev.append(createIcon("mdi:chevron-left")); next.append(createIcon("mdi:chevron-right"));
+  prev.hidden = next.hidden = true;
+  frame.append(prev, rail, next, empty);
+  root.replaceChildren(style, frame);
+  const view = { root, frame, rail, prev, next, empty, rows: new Map(), subscriptions: new Map() };
+  prev.addEventListener("click", () => page(view, -1));
+  next.addEventListener("click", () => page(view, 1));
+  rail.addEventListener("scroll", () => updateNavigation(view), { passive: true });
+  view.observer = new ResizeObserver(() => updateNavigation(view));
+  view.observer.observe(rail);
+  views.set(root, view);
+  return view;
+}
+
+function clearSubscriptions(view) {
+  for (const entry of view.subscriptions.values()) {
+    entry.disposed = true;
+    entry.stop?.();
+  }
+  view.subscriptions.clear();
+}
+
+function watchConditions(view, config, hass) {
+  if (view.config === config && view.connection === hass.connection) return;
+  if (view.connection !== hass.connection) clearSubscriptions(view);
+  const desired = new Map();
+  view.itemRules = new WeakMap();
+  view.config = config;
+  view.connection = hass.connection;
+  function refresh() {
+    if (view.refreshPending) return;
+    view.refreshPending = true;
+    queueMicrotask(() => {
+      view.refreshPending = false;
+      if (views.get(view.root) === view) renderActivities(view.root, view.config, view.hass);
+    });
+  }
+  function visit(rule, item, entries) {
+    if (!rule || rule.enabled === false) return;
+    const screen = rule.condition === "screen" && typeof rule.media_query === "string";
+    const server = isServerCondition(rule) && hass.connection?.subscribeMessage;
+    if (!screen && !server) {
+      if (Array.isArray(rule.conditions)) rule.conditions.forEach(nested => visit(nested, item, entries));
+      return;
+    }
+    const condition = screen ? rule : serverCondition(rule, item.entity);
+    const key = JSON.stringify(condition);
+    // Rendered Jinja labels create a new config object. Keep subscriptions and
+    // known results for identical conditions so controls retain focus.
+    const existing = desired.get(key) ?? view.subscriptions.get(key);
+    const entry = existing ?? {};
+    desired.set(key, entry);
+    entries.set(rule, entry);
+    if (existing) return;
+    if (screen) {
+      const media = matchMedia(rule.media_query);
+      media.addEventListener("change", refresh);
+      entry.stop = () => media.removeEventListener("change", refresh);
+    } else {
+      hass.connection.subscribeMessage(msg => {
+        if (entry.disposed) return;
+        const result = typeof msg.result === "boolean" ? msg.result : undefined;
+        if (entry.result !== result) { entry.result = result; refresh(); }
+      }, { type: "subscribe_condition", condition }).then(unsubscribe => {
+        if (entry.disposed) return unsubscribe();
+        entry.stop = unsubscribe;
+      }).catch(() => { /* An unsupported condition stays unknown. */ });
+    }
+  }
+  for (const item of config.items ?? []) {
+    if (Array.isArray(item?.visibility)) {
+      const entries = new Map();
+      view.itemRules.set(item, entries);
+      item.visibility.forEach(rule => visit(rule, item, entries));
+    }
+  }
+  for (const [key, entry] of view.subscriptions) {
+    if (!desired.has(key)) {
+      entry.disposed = true;
+      entry.stop?.();
+    }
+  }
+  view.subscriptions = desired;
+}
+
+function setEmptyVisibility(view, hidden) {
+  const host = view.root.host;
+  if (hidden && !host.hidden) {
+    view.ownsHidden = true;
+    host.hidden = true;
+  } else if (!hidden && view.ownsHidden) {
+    view.ownsHidden = false;
+    host.hidden = false;
+  } else return;
+  host.dispatchEvent(new CustomEvent("card-visibility-changed", {
+    detail: { value: !host.hidden }, bubbles: true, composed: true,
+  }));
+}
+
+export function disposeActivities(root) {
+  const view = views.get(root);
+  if (!view) return;
+  views.delete(root);
+  clearSubscriptions(view);
+  view.observer.disconnect();
+  for (const row of view.rows.values()) clearTimeout(row.reconcile);
+  setEmptyVisibility(view, false);
+}
+
+export function renderActivities(root, config, hass) {
+  const view = views.get(root) ?? createView(root);
+  view.hass = hass;
+  watchConditions(view, config, hass);
+  const lang = String(hass.language ?? hass.locale?.language ?? "en").toLowerCase().split("-")[0];
+  const labels = words[lang] ?? words.en;
+  view.prev.setAttribute("aria-label", labels[2]);
+  view.next.setAttribute("aria-label", labels[3]);
+  view.rail.setAttribute("aria-label", config.name ?? labels[0]);
+  const visible = new Map();
+  for (const [index, item] of (config.items ?? []).entries()) {
+    if (typeof item?.entity === "string" && matchesVisibility(hass, item.visibility, item.entity,
+      rule => view.itemRules.get(item)?.get(rule)?.result)) visible.set(index, item);
+  }
+  for (const [index, row] of view.rows) {
+    if (!visible.has(index)) {
+      clearTimeout(row.reconcile);
+      row.el.remove();
+      view.rows.delete(index);
+    }
+  }
+  let previous = null;
+  for (const [index, item] of visible) {
+    let row = view.rows.get(index);
+    if (!row) {
+      row = makeRow(root.host);
+      view.rows.set(index, row);
+      view.rail.insertBefore(row.el, previous ? previous.nextElementSibling : view.rail.firstElementChild);
+    }
+    updateRow(row, item, config, hass, labels);
+    previous = row.el;
+  }
+  view.rail.hidden = !visible.size;
+  view.empty.hidden = !!visible.size;
+  view.empty.textContent = labels[1];
+  setEmptyVisibility(view, !visible.size && config.hide_empty === true && !root.host.editMode && !root.host.preview);
+  updateNavigation(view);
+}

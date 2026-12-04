@@ -1,0 +1,10 @@
+# Règle facultative à importer dans Alert Manager pour le test de la tuile Square.
+name: Humidity QA
+enabled: true
+entity_ids:
+- sensor.lab_humidity
+source: value
+operator: above
+value: 75
+duration: 18
+message: Humidity

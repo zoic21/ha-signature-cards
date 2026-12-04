@@ -1,0 +1,77 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { thresholdColor } from '../src/appearance.js';
+import { adjustment, controlKind, supportsSingleTarget } from '../src/compact-controls.js';
+import { compactIconOptions, fillPercentage } from '../src/compact.js';
+import { readSecondary, stateParts } from '../src/value.js';
+
+const entity = (state, attributes) => ({ state, attributes });
+const states = {
+  'sensor.measure':entity('0.4',{unit_of_measurement:'kW'}),
+  'sensor.total':entity('1.6',{unit_of_measurement:'kW'}),
+  'sensor.watts':entity('400',{unit_of_measurement:'W'}),
+  'sensor.missing':entity('unavailable',{unit_of_measurement:'kW'}),
+  'sensor.zero':entity('0',{unit_of_measurement:'kW'}),
+};
+
+test('gauge uses only compatible finite values and never treats missing data as zero',() => {
+  const ratio = (id, fill) => fillPercentage({states},{entity:id,fill});
+  assert.equal(ratio('sensor.measure',{reference_entity:'sensor.total'}),25);
+  assert.equal(ratio('sensor.measure',{reference_entity:'sensor.watts',max:2}),null);
+  assert.equal(ratio('sensor.measure',{reference_entity:'sensor.missing',max:2}),null);
+  assert.equal(ratio('sensor.zero',{max:10}),0);
+  assert.equal(ratio('sensor.zero',{max:0}),null);
+  assert.equal(ratio('sensor.measure',{max:.1}),100);
+  assert.equal(ratio('sensor.measure',{enabled:false,max:10}),null);
+});
+
+test('threshold interpolation follows the reference, including its strict hard boundary',() => {
+  const values = [{value:0,color:'#000'}, {value:5,color:'rgb(10, 20, 30)'}, {value:10,color:'#fff'}];
+  assert.equal(thresholdColor({values},2.5),'rgb(5, 10, 15)');
+  assert.equal(thresholdColor({values,transition:'hard'},5),'rgb(0, 0, 0)');
+  assert.equal(thresholdColor({values,transition:'hard'},5.00001),'rgb(10, 20, 30)');
+  assert.equal(thresholdColor({values},'unknown'),'var(--secondary-text-color, #888)');
+  assert.equal(thresholdColor({values:[],enabled:true},1),null);
+});
+
+test('formatting retains HA localization and renders the unit exactly once',() => {
+  const hass = {states,formatEntityState:() => '0,4\u00a0kW'};
+  assert.deepEqual(stateParts(hass,'sensor.measure'),{text:'0,4\u00a0kW',value:'0,4',unit:'kW',numeric:true});
+  assert.equal(readSecondary(hass,'sensor.measure').entity,'sensor.measure');
+  assert.equal(readSecondary(hass,{entity:'sensor.measure',name:'Jour'}).text,'Jour · 0,4\u00a0kW');
+  assert.equal(readSecondary(hass,'Niveau stable').text,'Niveau stable');
+});
+
+test('steppers respect domains, decimal precision, reported bounds and unset target readings',() => {
+  assert.equal(controlKind({entity:'sensor.measure',controls:'number'}),'none');
+  assert.equal(controlKind({entity:'input_number.target'}),'number');
+  assert.equal(controlKind({entity:'switch.pump',controls:false}),'none');
+  assert.deepEqual(adjustment(entity('0.3',{step:0.1,min:0,max:0.35})),{value:.3,down:.2,up:.35});
+  assert.deepEqual(adjustment(entity('heat',{temperature:19,min_temp:7,max_temp:28,target_temp_step:.5}),true),{value:19,down:18.5,up:19.5});
+  assert.equal(adjustment(entity('heat',{temperature:null,min_temp:7,max_temp:28}),true),null);
+  assert.equal(adjustment(entity('unavailable',{step:.5,min:0,max:5})),null);
+});
+
+test('climate controls follow feature flags and do not send a single target in range mode', () => {
+  const attrs = { min_temp:7, max_temp:28, temperature:19 };
+  assert.equal(supportsSingleTarget(entity('heat',{...attrs,supported_features:0})),false);
+  assert.equal(adjustment(entity('heat',{...attrs,supported_features:2}),true),null);
+  assert.equal(adjustment(entity('heat_cool',{...attrs,supported_features:3}),true),null);
+  assert.deepEqual(adjustment(entity('heat',{...attrs,supported_features:3}),true),{value:19,down:18.5,up:19.5});
+});
+
+test('Compact tints the tile icon surface while keeping the ordinary glyph in the theme foreground', () => {
+  const options = {color:'orange'};
+  const neutral = 'var(--primary-text-color, #202124)';
+  for (const value of ['21.3','0','unknown']) {
+    assert.deepEqual(compactIconOptions(options,entity(value,{unit_of_measurement:'°C'}),'none'),
+      {color:'orange',icon_color:neutral});
+  }
+  assert.equal(compactIconOptions({color:'blue'},entity('40',{}),'number').icon_color,neutral);
+  assert.equal(compactIconOptions(options,entity('on',{}),'toggle'),options);
+  assert.equal(compactIconOptions(options,entity('paused',{}),'media'),options);
+  assert.equal(compactIconOptions(options,entity('heat',{hvac_action:'heating'}),'climate').icon_color,'orange');
+  assert.equal(compactIconOptions({icon_color:'purple'},entity('25',{}),'number').icon_color,'purple');
+  const scale = {values:[{value:0,color:'#00ff00'}]};
+  assert.equal(compactIconOptions({color_thresholds:scale},entity('25',{}),'number').color_thresholds,scale);
+});

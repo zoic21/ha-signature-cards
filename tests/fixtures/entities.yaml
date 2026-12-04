@@ -1,0 +1,173 @@
+# Les entités de ce package utilisent uniquement les helpers et intégrations natifs de Home Assistant.
+input_boolean:
+  lab_power:
+    name: Lab power
+    initial: true
+input_number:
+  lab_level:
+    name: Lab level
+    min: 0
+    max: 100
+    step: 5
+    mode: box
+    initial: 40
+  lab_volume:
+    name: Lab volume
+    min: 0
+    max: 1
+    step: 0.01
+    mode: box
+    initial: 0.41
+  lab_humidity_source:
+    name: Lab humidity source
+    min: 0
+    max: 100
+    step: 1
+    initial: 48
+input_select:
+  lab_tv_state:
+    name: tv state
+    options:
+    - 'on'
+    - 'off'
+    - playing
+    - paused
+    initial: 'on'
+  lab_stream_state:
+    name: stream state
+    options:
+    - 'on'
+    - 'off'
+    - playing
+    - paused
+    initial: playing
+  lab_amp_state:
+    name: amp state
+    options:
+    - 'on'
+    - 'off'
+    - playing
+    - paused
+    initial: 'on'
+media_player:
+- platform: universal
+  name: Lab tv
+  unique_id: sig_lab_tv
+  state_template: '{{ states(''input_select.lab_tv_state'') }}'
+  commands:
+    turn_on:
+      action: input_select.select_option
+      target:
+        entity_id: input_select.lab_tv_state
+      data:
+        option: 'on'
+    turn_off:
+      action: input_select.select_option
+      target:
+        entity_id: input_select.lab_tv_state
+      data:
+        option: 'off'
+    media_play:
+      action: input_select.select_option
+      target:
+        entity_id: input_select.lab_tv_state
+      data:
+        option: playing
+    media_pause:
+      action: input_select.select_option
+      target:
+        entity_id: input_select.lab_tv_state
+      data:
+        option: paused
+    volume_set:
+      action: input_number.set_value
+      target:
+        entity_id: input_number.lab_volume
+      data:
+        value: '{{ volume_level }}'
+  attributes:
+    volume_level: input_number.lab_volume
+- platform: universal
+  name: Lab stream
+  unique_id: sig_lab_stream
+  state_template: '{{ states(''input_select.lab_stream_state'') }}'
+  commands:
+    turn_on:
+      action: input_select.select_option
+      target:
+        entity_id: input_select.lab_stream_state
+      data:
+        option: 'on'
+    turn_off:
+      action: input_select.select_option
+      target:
+        entity_id: input_select.lab_stream_state
+      data:
+        option: 'off'
+    media_play:
+      action: input_select.select_option
+      target:
+        entity_id: input_select.lab_stream_state
+      data:
+        option: playing
+    media_pause:
+      action: input_select.select_option
+      target:
+        entity_id: input_select.lab_stream_state
+      data:
+        option: paused
+    volume_set:
+      action: input_number.set_value
+      target:
+        entity_id: input_number.lab_volume
+      data:
+        value: '{{ volume_level }}'
+  attributes:
+    volume_level: input_number.lab_volume
+- platform: universal
+  name: Lab amp
+  unique_id: sig_lab_amp
+  state_template: '{{ states(''input_select.lab_amp_state'') }}'
+  commands:
+    turn_on:
+      action: input_select.select_option
+      target:
+        entity_id: input_select.lab_amp_state
+      data:
+        option: 'on'
+    turn_off:
+      action: input_select.select_option
+      target:
+        entity_id: input_select.lab_amp_state
+      data:
+        option: 'off'
+    media_play:
+      action: input_select.select_option
+      target:
+        entity_id: input_select.lab_amp_state
+      data:
+        option: playing
+    media_pause:
+      action: input_select.select_option
+      target:
+        entity_id: input_select.lab_amp_state
+      data:
+        option: paused
+    volume_set:
+      action: input_number.set_value
+      target:
+        entity_id: input_number.lab_volume
+      data:
+        value: '{{ volume_level }}'
+  attributes:
+    volume_level: input_number.lab_volume
+template:
+- sensor:
+  - name: Lab temperature
+    state: '21.3'
+    unit_of_measurement: °C
+    device_class: temperature
+  - name: Lab humidity
+    state: '{{ states(''input_number.lab_humidity_source'') | float(48) }}'
+    unit_of_measurement: '%'
+    device_class: humidity
