@@ -1,0 +1,417 @@
+# Comparaison côte à côte, carrousel en pleine largeur et tableau de bord témoin de la tablette.
+title: Signature QA
+views:
+- title: Comparaison
+  path: comparaison
+  type: sections
+  max_columns: 2
+  sections:
+  - type: grid
+    cards:
+    - type: heading
+      heading: Bubble
+      heading_style: title
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      entity: sensor.lab_temperature
+      name: Température
+      show_state: true
+      card_layout: large
+      modules:
+      - signature_compact
+      - alert_manager
+      icon: mdi:thermometer
+      signature_compact:
+        compact_mode: value
+        color: orange
+      grid_options:
+        columns: 12
+        rows: auto
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      entity: sensor.lab_temperature
+      name: Intérieur
+      show_state: true
+      card_layout: large
+      modules:
+      - signature_square
+      - alert_manager
+      icon: mdi:home
+      rows: 2
+      signature_square:
+        secondary: sensor.lab_humidity
+        color: orange
+      grid_options:
+        columns: 12
+        rows: 2
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      entity: input_number.lab_level
+      name: Niveau
+      show_state: true
+      card_layout: large
+      modules:
+      - signature_compact
+      - alert_manager
+      signature_compact:
+        controls: number
+      grid_options:
+        columns: 12
+        rows: auto
+    - type: custom:bubble-card
+      card_type: button
+      button_type: name
+      name: Activités
+      show_icon: false
+      show_name: false
+      show_state: false
+      scrolling_effect: false
+      button_action:
+        tap_action:
+          action: navigate
+          navigation_path: '#activites'
+      modules:
+      - signature_compact
+      - signature_group
+      signature_group:
+        presentation: chips
+        hide_empty: true
+      grid_options:
+        columns: 12
+        rows: auto
+    - type: custom:bubble-card
+      card_type: pop-up
+      hash: '#activites'
+      name: Activités
+      background_update: true
+      modules:
+      - signature_group
+      cards:
+      - type: custom:bubble-card
+        card_type: media-player
+        entity: media_player.lab_tv
+        name: Télévision
+        visibility:
+        - condition: state
+          entity: media_player.lab_tv
+          state_not: 'off'
+        modules:
+        - signature_compact
+      - type: custom:bubble-card
+        card_type: media-player
+        entity: media_player.lab_stream
+        name: Lecteur
+        visibility:
+        - condition: state
+          entity: media_player.lab_stream
+          state_not: 'off'
+        modules:
+        - signature_compact
+      - type: custom:bubble-card
+        card_type: media-player
+        entity: media_player.lab_amp
+        name: Amplificateur
+        visibility:
+        - condition: state
+          entity: media_player.lab_amp
+          state_not: 'off'
+        modules:
+        - signature_compact
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: heading
+      heading: Signature
+      heading_style: title
+    - type: custom:signature-card
+      layout: compact
+      name: Température
+      entity: sensor.lab_temperature
+      icon: mdi:thermometer
+      compact_mode: value
+      color: orange
+      grid_options:
+        columns: 12
+        rows: auto
+    - type: custom:signature-card
+      layout: square
+      name: Intérieur
+      entity: sensor.lab_temperature
+      icon: mdi:home
+      secondary: sensor.lab_humidity
+      color: orange
+      grid_options:
+        columns: 12
+        rows: 2
+    - type: custom:signature-card
+      layout: compact
+      name: Niveau
+      entity: input_number.lab_level
+      controls: number
+      grid_options:
+        columns: 12
+        rows: auto
+    - &id001
+      type: custom:signature-card
+      layout: activities
+      name: Activités
+      items:
+      - name: Télévision
+        entity: media_player.lab_tv
+        control: power
+        visibility:
+        - condition: state
+          entity: media_player.lab_tv
+          state_not: 'off'
+        icon: mdi:television
+      - name: Lecteur
+        entity: media_player.lab_stream
+        control: play_pause
+        visibility:
+        - condition: state
+          entity: media_player.lab_stream
+          state_not: 'off'
+        icon: mdi:play-box-outline
+      - name: Amplificateur
+        entity: media_player.lab_amp
+        control: volume
+        visibility:
+        - condition: state
+          entity: media_player.lab_amp
+          state_not: 'off'
+        icon: mdi:audio-video
+      hide_empty: true
+      grid_options:
+        columns: 12
+        rows: auto
+- title: Activités
+  path: activites
+  type: panel
+  cards:
+  - *id001
+- title: Tablette
+  path: tablette
+  theme: QA tablette
+  type: panel
+  cards:
+  - type: vertical-stack
+    cards:
+    - type: heading
+      heading: Maison
+      heading_style: title
+    - type: horizontal-stack
+      cards:
+      - type: tile
+        entity: sensor.lab_temperature
+        name: Auj.
+      - type: tile
+        entity: sensor.lab_humidity
+        name: Humidité
+    - *id001
+    - type: horizontal-stack
+      cards:
+      - type: vertical-stack
+        cards:
+        - type: heading
+          heading: Confort
+          heading_style: title
+        - type: grid
+          columns: 2
+          square: false
+          cards:
+          - type: custom:signature-card
+            layout: square
+            name: Extérieur
+            entity: sensor.lab_temperature
+            icon: mdi:tree
+            color: green
+          - type: custom:signature-card
+            layout: square
+            name: Intérieur
+            entity: sensor.lab_temperature
+            secondary: sensor.lab_humidity
+            icon: mdi:home
+            color: orange
+          - type: custom:signature-card
+            layout: square
+            name: Humidité
+            entity: sensor.lab_humidity
+            icon: mdi:water
+            color: blue
+          - type: custom:signature-card
+            layout: square
+            name: Consigne
+            entity: input_number.lab_level
+            icon: mdi:thermostat
+        - type: custom:signature-card
+          layout: compact
+          name: Air intérieur
+          entity: sensor.lab_humidity
+          icon: mdi:air-filter
+          compact_mode: value
+      - type: vertical-stack
+        cards:
+        - type: heading
+          heading: Équipements
+          heading_style: title
+        - type: entities
+          entities:
+          - media_player.lab_tv
+          - media_player.lab_stream
+          - media_player.lab_amp
+          - input_number.lab_level
+        - type: tile
+          entity: input_boolean.lab_power
+          name: Présence
+    - type: horizontal-stack
+      cards:
+      - type: tile
+        entity: input_boolean.lab_power
+        name: Maison
+      - type: tile
+        entity: sensor.lab_temperature
+        name: Confort
+- title: Tablette Bubble
+  path: tablette-bubble
+  theme: QA tablette
+  type: panel
+  cards:
+  - type: vertical-stack
+    cards:
+    - type: heading
+      heading: Maison
+      heading_style: title
+    - type: horizontal-stack
+      cards:
+      - type: tile
+        entity: sensor.lab_temperature
+        name: Auj.
+      - type: tile
+        entity: sensor.lab_humidity
+        name: Humidité
+    - type: custom:bubble-card
+      card_type: button
+      button_type: name
+      name: Activités
+      show_icon: false
+      show_name: false
+      show_state: false
+      scrolling_effect: false
+      button_action:
+        tap_action:
+          action: navigate
+          navigation_path: '#activites'
+      modules:
+      - signature_compact
+      - signature_group
+      signature_group:
+        presentation: chips
+        hide_empty: true
+    - type: horizontal-stack
+      cards:
+      - type: vertical-stack
+        cards:
+        - type: heading
+          heading: Confort
+          heading_style: title
+        - type: grid
+          columns: 2
+          square: false
+          cards:
+          - type: custom:signature-card
+            layout: square
+            name: Extérieur
+            entity: sensor.lab_temperature
+            icon: mdi:tree
+            color: green
+          - type: custom:signature-card
+            layout: square
+            name: Intérieur
+            entity: sensor.lab_temperature
+            secondary: sensor.lab_humidity
+            icon: mdi:home
+            color: orange
+          - type: custom:signature-card
+            layout: square
+            name: Humidité
+            entity: sensor.lab_humidity
+            icon: mdi:water
+            color: blue
+          - type: custom:signature-card
+            layout: square
+            name: Consigne
+            entity: input_number.lab_level
+            icon: mdi:thermostat
+        - type: custom:signature-card
+          layout: compact
+          name: Air intérieur
+          entity: sensor.lab_humidity
+          icon: mdi:air-filter
+          compact_mode: value
+      - type: vertical-stack
+        cards:
+        - type: heading
+          heading: Équipements
+          heading_style: title
+        - type: entities
+          entities:
+          - media_player.lab_tv
+          - media_player.lab_stream
+          - media_player.lab_amp
+          - input_number.lab_level
+        - type: tile
+          entity: input_boolean.lab_power
+          name: Présence
+    - type: vertical-stack
+      cards:
+      - type: horizontal-stack
+        cards:
+        - type: tile
+          entity: input_boolean.lab_power
+          name: Maison
+        - type: tile
+          entity: sensor.lab_temperature
+          name: Confort
+      - type: custom:bubble-card
+        card_type: pop-up
+        hash: '#activites'
+        name: Activités
+        background_update: true
+        modules:
+        - signature_group
+        cards:
+        - type: custom:bubble-card
+          card_type: media-player
+          entity: media_player.lab_tv
+          name: Télévision
+          visibility:
+          - condition: state
+            entity: media_player.lab_tv
+            state_not: 'off'
+          modules:
+          - signature_compact
+        - type: custom:bubble-card
+          card_type: media-player
+          entity: media_player.lab_stream
+          name: Lecteur
+          visibility:
+          - condition: state
+            entity: media_player.lab_stream
+            state_not: 'off'
+          modules:
+          - signature_compact
+        - type: custom:bubble-card
+          card_type: media-player
+          entity: media_player.lab_amp
+          name: Amplificateur
+          visibility:
+          - condition: state
+            entity: media_player.lab_amp
+            state_not: 'off'
+          modules:
+          - signature_compact

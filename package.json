@@ -1,0 +1,17 @@
+{
+  "name": "ha-signature-cards",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Signature dashboard cards for Home Assistant",
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "repository": "github:zoic21/ha-signature-cards",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/build.mjs --check",
+    "test": "node --test tests/*.test.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
