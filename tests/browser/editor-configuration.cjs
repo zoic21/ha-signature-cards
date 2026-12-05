@@ -47,3 +47,54 @@ test('editor keeps action-only buttons and migrated destinations while changing 
     destinations:[{name:'Home',tap_action:{action:'navigate',navigation_path:'#lights',navigation_replace:true}},{path:'#second'}],newEditorCount:0,
   });
 });
+
+test('room editor changes the displayed legacy measurement and can hide or clear it', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  const {outputFiles} = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
+  await page.addScriptTag({content:outputFiles[0].text});
+  const result = await page.evaluate(async () => {
+    customElements.define('ha-form',class extends HTMLElement {});
+    const editor = customElements.get('signature-card').getConfigElement();
+    const card = document.createElement('signature-card');
+    const hass = {language:'fr',connection:{},states:{
+      'sensor.legacy':{state:'20',attributes:{unit_of_measurement:'°C'}},
+      'sensor.selected':{state:'24',attributes:{unit_of_measurement:'°C'}},
+    }};
+    const initial = {layout:'room',entity:'sensor.legacy',sub_buttons:[
+      {entity:'sensor.legacy',css_class:'room-temperature',tap_action:{action:'more-info'}},
+    ]};
+    let config = initial;
+    editor.hass = card.hass = hass;
+    document.body.append(editor,card);
+    editor.setConfig(initial);
+    card.setConfig(initial);
+    editor.addEventListener('config-changed',event=>{
+      config=event.detail.config;
+      card.setConfig(config);
+    });
+    const field = name => [...editor.shadowRoot.querySelectorAll('ha-form')].find(f=>f.schema.some(s=>s.name===name));
+    const set = (key,value)=>{
+      const form = field(key);
+      form.dispatchEvent(new CustomEvent('value-changed',{detail:{value:{...form.data,[key]:value}},bubbles:true}));
+    };
+    const displayed = async ()=>{
+      await Promise.resolve();
+      return card.shadowRoot.querySelector('.metric .number')?.textContent ?? null;
+    };
+    const initialPicker = field('temperature_entity').data.temperature_entity;
+    const initialValue = await displayed();
+    set('temperature_entity','sensor.selected');
+    const selected = await displayed();
+    set('show_state',false);
+    const hidden = await displayed();
+    set('show_state',true);
+    const restored = await displayed();
+    set('temperature_entity','');
+    return {initialPicker,initialValue,selected,hidden,restored,cleared:await displayed(),
+      clearedSource:config.temperature_entity,action:config.sub_buttons[0].tap_action};
+  });
+  assert.deepEqual(result,{
+    initialPicker:'sensor.legacy',initialValue:'20',selected:'24',hidden:null,restored:'24',cleared:null,
+    clearedSource:null,action:{action:'more-info'},
+  });
+});

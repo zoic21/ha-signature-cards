@@ -49,7 +49,7 @@ secondary:
 
 ### Pièce
 
-La disposition `classic` présente la température, l’humidité et des sous-boutons. La disposition `illustrated` accorde la place principale à l’illustration et à la température. Si vous voulez mettre l’état de l’entité principale au premier plan, activez `show_state` et, pour l’agrandir, `room_state_as_value`. Ajustez `room_control_columns` de 1 à 6 pour répartir les commandes. Une rangée supplémentaire augmente la hauteur de la carte.
+La disposition `classic` présente la température, l’humidité et des sous-boutons. La disposition `illustrated` accorde la place principale à l’illustration et à la température. Si vous voulez mettre l’état de l’entité principale au premier plan, activez `show_state` et, pour l’agrandir, `room_state_as_value`. Ajustez `room_control_columns` de 1 à 6 pour répartir les commandes. Une rangée supplémentaire augmente la hauteur de la carte. Les champs `temperature_entity` et `humidity_entity` priment sur les anciens sous-boutons `room-temperature` et `room-humidity`. L’éditeur y affiche la source utilisée par une ancienne carte. Dans le sous-bouton de mesure, `show_state: false` masque sa valeur.
 
 ```yaml
 type: custom:signature-card

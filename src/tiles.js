@@ -46,19 +46,42 @@ export function tileButtons(config) {
     return {...b, ...style, entity:b.entity || config.entity, index:i+1};
   }).filter(Boolean);
 }
-function cssToken(button, token) { return String(button.css_class || '').split(/\s+/).includes(token); }
+function cssToken(button, token) { return String(button?.css_class || '').split(/\s+/).includes(token); }
+const roomMeasurementClasses = {
+  temperature_entity:'room-temperature',
+  humidity_entity:'room-humidity',
+};
+
+const roomMeasurementKeys = Object.keys(roomMeasurementClasses);
+
+export function roomMeasurementKey(button) {
+  return roomMeasurementKeys.find(key => cssToken(button,roomMeasurementClasses[key]));
+}
+
+export function roomMeasurementEntity(config, key) {
+  if (Object.hasOwn(config,key)) return config[key] || undefined;
+  return tileButtons(config).find(button => cssToken(button,roomMeasurementClasses[key]))?.entity;
+}
+
 export function roomPlan(config, hass) {
-  const buttons = tileButtons(config).filter(b => matchesVisibility(hass,b.visibility ?? b.conditions,b.entity));
-  const temperature = buttons.find(b => cssToken(b,'room-temperature'));
-  const humidity = buttons.find(b => cssToken(b,'room-humidity'));
+  const configured = tileButtons(config);
+  const buttons = configured.filter(b => matchesVisibility(hass,b.visibility ?? b.conditions,b.entity));
   const illustrated = config.room_mode === 'illustrated' || (!config.room_mode && !!(config.illustration || config.image));
-  const measure = (found, entity, cls) => found ? {...found, label:'', cls} : entity ? {entity,label:'',cls} : null;
-  const temp = measure(temperature,config.temperature_entity,'room-temperature');
-  const humid = measure(humidity,config.humidity_entity,'room-humidity');
-  const showState = config.state != null || (config.entity && (config.show_state ?? !temp));
+  function measure(key) {
+    const cls = roomMeasurementClasses[key];
+    const button = buttons.find(item => cssToken(item,cls));
+    if (!button && configured.some(item => cssToken(item,cls))) return null;
+    const entity = Object.hasOwn(config,key) ? config[key] : button?.entity;
+    return entity && button?.show_state !== false
+      ? {...button, entity, label:'', cls} : null;
+  }
+  const temp = measure('temperature_entity');
+  const humid = illustrated ? null : measure('humidity_entity');
+  const hasTemperature = Object.hasOwn(config,'temperature_entity')
+    || configured.some(button => cssToken(button,'room-temperature'));
+  const showState = config.state != null || (config.entity && (config.show_state ?? !hasTemperature));
   const state = showState && config.show_state !== false ? {...config, label:'', cls:'state', icon:null} : null;
-  const metrics = state ? [state] : [temp, illustrated ? null : humid].filter(Boolean);
-  return {illustrated, metrics, buttons:buttons.filter(b => b !== temperature && b !== humidity)};
+  return {illustrated, metrics:state ? [state] : [temp,humid].filter(Boolean), buttons:buttons.filter(b => !roomMeasurementKey(b))};
 }
 export function panelMetrics(config, hass) {
   const primary = config.primary_enabled == null || yes(config.primary_enabled);

@@ -30,6 +30,7 @@ button {border:0;cursor:pointer;background:transparent;padding:0}
 button:disabled,input:disabled {opacity:.42;cursor:default}
 button:focus-visible,input:focus-visible,.rail:focus-visible {outline:2px solid var(--primary-color);outline-offset:-2px}
 .main {flex:1;min-width:0;min-height:44px;display:flex;align-items:center;gap:6px;border-radius:12px;text-align:start}
+.main:disabled {opacity:1;pointer-events:none}
 .art {flex:0 0 clamp(28px,5.3cqi,45px);height:34px;position:relative;display:grid;place-items:center}
 .copy {display:grid;align-content:center;min-width:0;gap:1px}
 .name,.detail {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2}
@@ -186,6 +187,9 @@ function updateRow(row, item, config, hass, labels) {
   row.el.setAttribute("aria-label", title);
   row.name.textContent = title;
   refreshDetail(row);
+  const noAction = action => action == null || action === 'none' || action.action === 'none';
+  row.main.disabled = item.tap_action != null && noAction(item.tap_action) &&
+    noAction(item.hold_action) && noAction(item.double_tap_action);
   bindActions(row.main, hass, row.host, item.entity, item);
   const artKey = JSON.stringify([item.entity, item.illustration || item.image, item.icon,
     entity?.attributes?.entity_picture, entity?.attributes?.icon, hass.themes?.darkMode, !!entity]);
