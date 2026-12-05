@@ -112,11 +112,11 @@ class SignatureCard extends HTMLElement {
   }
   _update() {
     const hass = this._hass;
-    updateReactions(this, this._config, hass);
     const prev = this._last;
     const force = this._dirty;
     this._dirty = false;
-    if (!this._templates || this._connection !== hass.connection) {
+    const initialize = !this._templates || this._connection !== hass.connection;
+    if (initialize) {
       this._stop();
       this._connection = hass.connection;
       this._templates = watchTemplates(this._config, this._fields, hass.connection, () => {
@@ -132,7 +132,12 @@ class SignatureCard extends HTMLElement {
           this._listeners.push(() => media.removeEventListener("change", refresh));
         }
       }
-    } else if (!force && prev && hass.connection === prev.connection && hass.language === prev.language
+    }
+    // A reaction may dispatch immediately when its first template result arrives.
+    // The same PIN policy must already govern manual and automatic UI actions.
+    installPin(this, this._config, hass);
+    updateReactions(this, this._config, hass);
+    if (!initialize && !force && prev && hass.connection === prev.connection && hass.language === prev.language
         && hass.locale === prev.locale && hass.themes === prev.themes && hass.user === prev.user
         && hass.entities === prev.entities && hass.config === prev.config && hass.localize === prev.localize
         && (!this._watch.location || hass.states === prev.states)
@@ -143,7 +148,6 @@ class SignatureCard extends HTMLElement {
       this._renderConfig = this._fields.length ? structuredClone(this._templates.config) : this._config;
       if (this._fields.length) retainTemplateEntities(this._config, this._renderConfig);
     }
-    installPin(this, this._config, hass);
     this._last = hass;
     renderers[this._layout](this.shadowRoot, this._renderConfig, hass, this._config);
   }

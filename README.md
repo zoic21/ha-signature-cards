@@ -1,6 +1,14 @@
 # Signature Cards
 
-Signature réunit trois présentations dans une seule carte pour les tableaux de bord Home Assistant. **Compact** affiche un état ou une commande sur une ligne. **Carré** donne plus de place à une mesure, à son unité et à une illustration. **Activités** rassemble plusieurs équipements dans un carrousel horizontal de 52 px de haut, avec les commandes directement sur la ligne. Les trois fonctionnent sans Bubble Card.
+Signature Cards 1.1 réunit **onze présentations dans cinq familles**, avec une seule carte à installer dans Home Assistant et un seul type YAML, `custom:signature-card`. Les préréglages Hue et Arrosage ajoutent des fonctions spécialisées à Compact et Panneau. Les popups Bubble existantes peuvent rester accessibles depuis un bouton. Les présentations Signature fonctionnent aussi dans un tableau de bord sans Bubble Card.
+
+| Famille dans l’éditeur | Présentations | À quoi elles servent |
+| --- | --- | --- |
+| Tuiles et équipements | Compact, Carré, Pièce, Panneau | Afficher un appareil, une mesure, les commandes d’une pièce ou un lecteur multimédia |
+| Activités | Carrousel | Piloter les équipements actifs sur une ligne de 52 px |
+| Structure du dashboard | En-tête, Barre de navigation | Organiser les sections et passer d’une vue à l’autre |
+| Météo | Prévisions, Rose des vents | Afficher les prévisions et explorer le vent enregistré |
+| Flux et bilans | Schéma de flux, Bilan journalier | Visualiser les flux instantanés et la répartition de la consommation du jour |
 
 ![Cartes Signature Compact, Carré et Activités dans un tableau de bord Home Assistant](docs/images/apercu.png)
 
@@ -23,45 +31,23 @@ Cette procédure utilise le dépôt personnalisé. Le référencement dans le ca
 
 ## Configurer une carte
 
-Dans l’éditeur visuel, choisissez la **Présentation**, puis l’entité ou les équipements à afficher. Vous pouvez ajuster les illustrations et les actions, ajouter des sous-boutons ou réordonner les activités. Pour un réglage avancé, ouvrez l’éditeur de code de la même carte.
+Dans **Ajouter une carte → Signature**, choisissez la **Famille** puis la **Présentation**. La famille **Activités** ouvre directement le carrousel. Pour piloter des lumières Hue ou suivre l’arrosage, ouvrez **Tuiles et équipements**, choisissez **Compact** ou **Panneau**, puis le **Préréglage**. Renseignez les entités et les réglages proposés et enregistrez la carte. L’éditeur de code accepte aussi les configurations YAML.
 
-Chaque exemple ci-dessous représente une carte indépendante. Remplacez les identifiants par ceux de votre installation.
-
-### Compact · état d’un capteur sur une ligne
-
-```yaml
-type: custom:signature-card
-layout: compact
-compact_mode: value
-entity: sensor.indoor_air_quality
-name: Air intérieur
-```
-
-### Carré · température extérieure
-
-```yaml
-type: custom:signature-card
-layout: square
-entity: sensor.outdoor_temperature
-name: Extérieur
-icon: mdi:thermometer
-```
-
-### Activités · lecture et volume
+Pour insérer le carrousel entre la météo et la section Confort, ajoutez cette carte à la vue et remplacez les deux identifiants par ceux de votre installation.
 
 ```yaml
 type: custom:signature-card
 layout: activities
 items:
-  - entity: media_player.streaming_box
-    name: Lecteur multimédia
+  - entity: media_player.lab_stream
+    name: Apple TV Salon
     control: play_pause
-  - entity: media_player.amplifier
+  - entity: media_player.lab_amp
     name: Amplificateur
     control: volume
 ```
 
-Un appareil doit exposer la commande dans Home Assistant pour qu’elle soit utilisable. Omettez `control` pour laisser Signature choisir la commande selon les capacités de l’appareil. Ajoutez une condition de visibilité à un élément pour l’afficher seulement lorsqu’il est actif.
+Le carrousel expose directement les commandes prises en charge par les appareils. Une condition de visibilité sur un élément permet par exemple de masquer un lecteur éteint. Retrouvez les exemples Compact, Carré et les neuf autres présentations dans le [guide des familles](docs/familles.md).
 
 ## Badges Alert Manager
 
@@ -71,6 +57,8 @@ Les sources par défaut sont `sensor.alert_manager_main_active` et `sensor.alert
 
 ## Documentation
 
-- [Configurations, commandes et passage depuis les modules Bubble](docs/cartes.md)
-- [Comparaisons avec Bubble, essais dans Home Assistant et limites vérifiées](docs/validation.md)
+- [Configurer chaque présentation, les préréglages, les badges, le PIN et les réactions](docs/familles.md)
+- [Passer des modules Bubble à Signature Cards 1.1](docs/migration-1.1.md)
+- [Consulter les essais, les comparaisons et les limites de la version 1.1](docs/validation-1.1.md)
+- La version 1.0 proposait Compact, Carré et Activités. Ses [configurations détaillées](docs/cartes.md) et son [rapport de validation](docs/validation.md) documentent cette première version.
 - [Licence GPL-3.0](LICENSE)

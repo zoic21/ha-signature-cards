@@ -1,6 +1,6 @@
 # Configurer les cartes Signature
 
-Dans l’éditeur du tableau de bord, ajoutez **Signature** et choisissez une présentation. Les trois utilisent `type: custom:signature-card`. Les exemples contiennent des entités fictives à remplacer par les vôtres.
+Dans l’éditeur du tableau de bord, ajoutez **Signature** et choisissez une présentation. Ce guide décrit les trois présentations disponibles depuis la version 1.0. Elles utilisent le même type `custom:signature-card` que les présentations ajoutées en 1.1. Les exemples contiennent des entités fictives à remplacer par les vôtres. Pour les douze anciens modules Bubble, voir le [guide de migration 1.1](migration-1.1.md).
 
 | Présentation | Usage | Encombrement proposé dans une vue Sections |
 |---|---|---|
@@ -186,15 +186,16 @@ Les identifiants d’entité, les blocs d’actions, les paramètres d’Alert M
 
 ## Migrer un tableau de bord Bubble
 
-| Configuration actuelle | Équivalent V1 ou démarche |
+| Configuration actuelle | Équivalent Signature ou démarche |
 |---|---|
 | `modules: [signature_compact]` et options sous `signature_compact` | Choisir `layout: compact`, remonter les options prises en charge au premier niveau, conserver `entity`, `name` et `icon`. |
 | `modules: [signature_square]` et options sous `signature_square` | Choisir `layout: square`, remonter les réglages et garder `illustration`, `secondary` et `color_thresholds` selon les formats ci-dessus. |
 | `button_type`, `card_type`, `card_layout`, `button_action.tap_action` | Choisir `layout`, régler les `controls` nécessaires et déplacer l’action de surface vers `tap_action`. Le dimensionnement global relève de `grid_options` dans une vue Sections. |
 | `sub_button.main` et `sub_button.bottom` | Utiliser une liste `sub_buttons` avec une entrée par commande. Compact lit aussi la structure historique, mais l’affichage regroupe les commandes sur la ligne. Pour Square et l’éditeur, employer `sub_buttons`. |
-| `signature_group` avec résumé et popup | Reprendre les équipements, leur ordre et leurs conditions dans `items`, puis choisir une commande directe par activité. La V1 ne recrée pas l’empilement de panneaux de la popup. |
+| `signature_group` avec résumé et popup | Reprendre les équipements, leur ordre et leurs conditions dans `items`, puis choisir une commande directe par activité. Pour retrouver les panneaux détaillés, conserver la popup existante et son action de navigation. |
 | Module d’accompagnement `alert_manager` | Retirer le module de présentation Bubble de la nouvelle carte. Transférer les réglages de badge utiles dans `alert_manager` ou conserver les valeurs par défaut. L’intégration Alert Manager fournit toujours les données. |
-| Header, Room, Panel, Flow, Energy Balance, Weather, Wind Rose, Navigation, Hue ou Irrigation | Ces présentations spécialisées restent disponibles dans le projet Bubble. La V1 couvre Compact, Square et le carrousel Activités. |
-| PIN et Reactions | Ces modules conservent leur fonctionnement sur les cartes Bubble. Une carte Signature autonome ne reprend pas leur protection ni leurs réactions. |
+| Header, Room, Panel, Flow, Energy Balance, Weather, Wind Rose et Navigation | Sélectionner la présentation correspondante dans les familles Tuiles, Structure, Météo ou Flux et bilans. |
+| Hue et Irrigation | Sur une tuile Compact ou Panel, sélectionner le préréglage `hue` ou `irrigation`. |
+| PIN et Reactions | Ajouter `pin` ou `reactions` à la carte qui porte la commande ou la règle. Les portées et exemples figurent dans le [guide de migration 1.1](migration-1.1.md). |
 
 Pour une migration progressive, ajoutez d’abord la carte Signature à côté de son équivalent Bubble. Comparez le même état, les actions secondaires, les conditions de visibilité et les badges, puis remplacez la carte sur votre vue habituelle. Les deux ressources peuvent coexister.

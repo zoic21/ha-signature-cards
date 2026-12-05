@@ -13,6 +13,7 @@ test('five editor families keep legacy layouts and equipment presets independent
   assert.throws(() => validateConfig({layout:'square',preset:'hue'}));
   assert.throws(() => validateConfig({layout:'activities',items:[{entity:'bad input'}]}));
   assert.equal(gridOptions({layout:'weather',presentation:'strip'}).rows,1);
+  assert.equal(gridOptions({layout:'weather'}).rows,1);
   assert.equal(gridOptions({layout:'flow'}).rows,'auto');
 });
 

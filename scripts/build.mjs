@@ -17,6 +17,7 @@ const result = await build({
   entryPoints: ["src/index.js"],
   outfile: output,
   bundle: true,
+  minify: true,
   format: "esm",
   target: "es2022",
   charset: "utf8",
