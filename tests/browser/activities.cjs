@@ -111,11 +111,21 @@ test('Activities size to their labels, page by the next tile and open the correc
   });
   assert.equal(sizes.single,sizes.widths[0]);
   assert.ok(sizes.widths[1] > sizes.single);
-  await page.getByRole('button',{name:'Activité suivante'}).click();
+  const previous = page.getByRole('button',{name:'Activité précédente'});
+  const next = page.getByRole('button',{name:'Activité suivante'});
+  assert.equal(await previous.isVisible(),false);
+  await next.click();
   const offset = await page.evaluate(()=>window.activityFixture.root.querySelector('.rail').scrollLeft);
   assert.ok(Math.abs(offset - (sizes.widths[0] + 7)) < 2);
-  await page.getByRole('button',{name:'Activité précédente'}).click();
+  await previous.click();
   assert.equal(await page.evaluate(()=>window.activityFixture.root.querySelector('.rail').scrollLeft),0);
+  await previous.waitFor({state:'hidden'});
+  await page.evaluate(()=>{
+    const rail = window.activityFixture.root.querySelector('.rail');
+    rail.scrollLeft = rail.scrollWidth;
+  });
+  await next.waitFor({state:'hidden'});
+  assert.equal(await previous.isVisible(),true);
   await page.locator('.activity[aria-label="Lecteur multimédia du salon"] .main').click();
   const events = await page.evaluate(()=>[window.activityFixture.actions,window.activityFixture.entities]);
   assert.deepEqual(events,[[{action:'more-info'}],['media_player.streamer']]);

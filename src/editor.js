@@ -19,6 +19,19 @@ function visibilityPreset(value) {
   return 'custom';
 }
 
+function activityInformationMode(item) {
+  if (Array.isArray(item.information)) return 'custom';
+  if (item.secondary === false) return 'none';
+  return item.secondary == null ? 'auto' : 'custom';
+}
+
+function activityInformationFields(item) {
+  if (Array.isArray(item.information)) return item.information;
+  const value = item.secondary;
+  if (value == null || value === false) return [];
+  return [object(value) ? value : isEntityId(value) ? {entity:value} : {text:value}];
+}
+
 function artworkKey(config) {
   return config.illustration !== undefined ? 'illustration' : 'image';
 }
@@ -44,12 +57,14 @@ function display(config, key) {
     case 'mode': return config.mode ?? 'light';
     case 'role': return config.role ?? 'next';
     case 'secondary_attribute': return config.secondary?.attribute;
+    case 'activity_information_mode': return activityInformationMode(config);
     case 'visibility_preset': return visibilityPreset(config.visibility);
     case 'square_mode': return config.controls === 'measure' ? 'measure' : 'default';
     case 'controls': return config.controls === false ? 'none' : ['native',undefined].includes(config.controls) ? 'auto' : config.controls;
     case 'type': case 'compact_mode': return config[key] ?? 'default';
     case 'value_style': return config[key] ?? 'text';
     case 'control': return config[key] ?? 'auto';
+    case 'format': return config[key] ?? 'state';
     default: return config[key];
   }
 }
@@ -138,6 +153,13 @@ export function editField(config, key, value, hass) {
       break;
     }
     case 'square_mode': assign(next, 'controls', value === 'measure' ? 'measure' : undefined); break;
+    case 'activity_information_mode': {
+      delete next.secondary;
+      delete next.information;
+      if (value === 'custom') next.information = activityInformationFields(config);
+      if (value === 'none') next.secondary = false;
+      break;
+    }
     case 'visibility_preset':
       if (value === 'always') delete next.visibility;
       else if (value === 'active') next.visibility = [{ condition:'state', state_not:[...inactive] }];
@@ -157,7 +179,11 @@ const labels = {
   secondary_attribute:['Attribut secondaire','Secondary attribute'], image_url:["URL de l’illustration",'Artwork URL'],
   compact_mode:['Disposition','Arrangement'], controls:['Commandes','Controls'], value_style:['Style de la valeur','Value style'],
   square_mode:['Disposition','Arrangement'], auto_height:['Hauteur automatique','Automatic height'], color:['Couleur','Color'],
-  control:['Commande intégrée','Inline control'], visibility_preset:['Afficher cette activité','Show this activity'],
+  control:['Bouton dans la tuile','Inline button'], activity_visibility:['Visibilité','Visibility'],
+  activity_information:['Informations','Information'], activity_information_mode:['Informations affichées','Displayed information'],
+  activity_command:['Action du bouton','Button action'], add_information:['Ajouter une information','Add information'],
+  attribute:['Attribut (facultatif)','Attribute (optional)'], prefix:['Préfixe','Prefix'], text:['Texte ou modèle Jinja','Text or Jinja template'],
+  format:['Format','Format'], visibility_preset:['Afficher cette activité','Show this activity'],
   type:['Type de sous-bouton','Sub-button type'], show_state:["Afficher l’état",'Show state'],
   tap_action:['Appui','Tap'], hold_action:['Appui long','Hold'], double_tap_action:['Double appui','Double tap'],
   actions:['Actions','Actions'], appearance:['Apparence','Appearance'], items:['Activités','Activities'],
@@ -175,7 +201,9 @@ const choices = {
   value_style:[['text','Texte','Text'],['button','Bouton','Button']],
   square_mode:[['default','Standard','Standard'],['measure','Mesure','Measurement']],
   control:[['auto','Automatique','Automatic'],['none','Aucune','None'],['power','Marche / arrêt','Power'],
-    ['play_pause','Lecture / pause','Play / pause'],['volume','Volume','Volume']],
+    ['play_pause','Lecture / pause','Play / pause'],['volume','Volume','Volume'],['action','Action personnalisée','Custom action']],
+  activity_information_mode:[['auto','Automatiques','Automatic'],['none','Aucune','None'],['custom','Personnalisées','Custom']],
+  format:[['state','Valeur','Value'],['time','Heure','Time']],
   visibility_preset:[['always','Toujours','Always'],['active','Quand elle est active','When active'],
     ['on','Quand elle est allumée','When on'],['playing','Pendant la lecture','While playing']],
   type:[['default','Standard','Standard'],['switch','Interrupteur','Switch']],
@@ -185,7 +213,7 @@ function field(name, lng, options) {
   const values = options ?? choices[name];
   let selector;
   if (values) selector = {select:{mode:'dropdown', options:values.map(([value,fr,en]) => ({value, label:lng ? en : fr}))}};
-  else if (name === 'styles') selector = {text:{multiline:true}};
+  else if (name === 'styles' || name === 'text') selector = {text:{multiline:true}};
   else if (name === 'path') selector = {navigation:{}};
   else if (name === 'calendar') selector = {entity:{domain:'calendar'}};
   else if (name === 'entity' || name.endsWith('_entity')) selector = {entity:{}};
@@ -220,6 +248,18 @@ export function ensureEditorForm() {
   return formLoading;
 }
 
+let conditionsLoading;
+function ensureConditionsEditor() {
+  if (customElements.get('ha-card-conditions-editor')) return Promise.resolve();
+  conditionsLoading ??= (async () => {
+    const helpers = await window.loadCardHelpers();
+    const card = await helpers.createCardElement({type:'conditional',conditions:[],card:{type:'markdown',content:''}});
+    await card.constructor.getConfigElement();
+    if (!customElements.get('ha-card-conditions-editor')) throw new Error('Conditions editor unavailable');
+  })().finally(() => { conditionsLoading = undefined; });
+  return conditionsLoading;
+}
+
 class SignatureCardEditor extends HTMLElement {
   constructor() {
     super();
@@ -245,6 +285,7 @@ class SignatureCardEditor extends HTMLElement {
     else {
       for (const {form} of this._forms) form.hass = value;
       this._custom?.forEach(({element}) => { element.hass = value; });
+      this._conditionEditors?.forEach(({editor}) => { editor.hass = value; });
     }
   }
   connectedCallback() { this._loadError = false; this._render(); }
@@ -357,6 +398,83 @@ class SignatureCardEditor extends HTMLElement {
     }
   }
 
+  _activitySettings(group, key, read, save) {
+    const t = key => labels[key][this._language];
+    const visibility = this._details(group,t('activity_visibility'),key+'visibility');
+    if (visibilityPreset(read().visibility) !== 'custom') {
+      this._form(visibility,['visibility_preset'],read,save);
+    }
+    let started = false;
+    const mountConditions = async () => {
+      if (!visibility.open || started) return;
+      started = true;
+      try {
+        await ensureConditionsEditor();
+      } catch {
+        if (visibility.isConnected) {
+          const message = document.createElement('p');
+          message.textContent = this._language ? 'The conditions editor is unavailable.' : 'L’éditeur de conditions est indisponible.';
+          visibility.append(message);
+        }
+        return;
+      }
+      if (!visibility.isConnected) return;
+      const editor = document.createElement('ha-card-conditions-editor');
+      editor.addEventListener('value-changed',event => {
+        if (event.target !== editor || !Array.isArray(event.detail?.value)) return;
+        event.stopPropagation();
+        const item = {...read()};
+        assign(item,'visibility',event.detail.value.length ? event.detail.value : undefined);
+        save(item);
+      });
+      visibility.append(editor);
+      this._conditionEditors.push({editor,read});
+      this._refreshConditions();
+    };
+    visibility.addEventListener('toggle',mountConditions);
+    mountConditions();
+
+    const details = this._details(group,t('activity_information'),key+'information');
+    this._form(details,['activity_information_mode'],read,save);
+    if (activityInformationMode(read()) === 'custom') {
+      const fields = () => activityInformationFields(read());
+      const saveFields = information => {
+        const item = {...read(),information};
+        delete item.secondary;
+        save(item);
+      };
+      for (const [index,spec] of fields().entries()) {
+        const current = spec?.entity || read().entity;
+        const label = this._hass.states?.[current]?.attributes.friendly_name || current || t('activity_information');
+        const field = this._details(details,label,key+'information'+index);
+        const readField = () => fields()[index] || {};
+        this._form(field,['entity','attribute','format','prefix','text'],readField,next => {
+          saveFields(fields().map((entry,i) => i === index ? next : entry));
+        });
+        this._button(field,t('remove'),() => saveFields(fields().filter((_,i) => i !== index)),{icon:'mdi:delete-outline'});
+      }
+      this._button(details,t('add_information'),() => {
+        const index = fields().length;
+        saveFields([...fields(),read().entity ? {entity:read().entity} : {}]);
+        const added = this.shadowRoot.querySelector('details[data-key="'+key+'information'+index+'"]');
+        if (added) added.open = true;
+      });
+    }
+    if (read().control === 'action') {
+      this._form(this._details(group,t('activity_command'),key+'command'),['name','icon','tap_action'],
+        () => read().command || {}, command => save({...read(),command}));
+    }
+  }
+
+  _refreshConditions() {
+    for (const {editor,read} of this._conditionEditors ?? []) {
+      editor.hass = this._hass;
+      const value = read().visibility;
+      const conditions = Array.isArray(value) ? value : value ? [value] : [];
+      if (!equal(editor.conditions,conditions)) editor.conditions = structuredClone(conditions);
+    }
+  }
+
   _list(parent, key, measurements) {
     const nav = key === 'items' && this._config.layout === 'navigation';
     const activities = key === 'items' && !nav;
@@ -392,8 +510,8 @@ class SignatureCardEditor extends HTMLElement {
       const special = this._config.layout === 'square' ? ['badge','Badge','Badge'] : ['mode_badge','Badge de mode','Mode badge'];
       const fields = nav ? ['name','icon',...(!row.tap_action || row.tap_action.action === 'navigate' ? ['path'] : []),'entity'] : activities ? ['entity','name','control','icon','image_url'] :
         ['entity','name',['type',[...choices.type,special]],'icon','show_state'];
-      if (activities && visibilityPreset(row.visibility) !== 'custom') fields.push('visibility_preset');
       this._form(group, fields, read, save);
+      if (activities) this._activitySettings(group,key+index,read,save);
       this._form(this._details(group,t('actions'),key + index + 'actions'), actions, read, save);
       const bar = document.createElement('div'); bar.className = 'tools'; group.append(bar);
       const change = direction => {
@@ -461,11 +579,14 @@ class SignatureCardEditor extends HTMLElement {
         if (key) measurements.set(item.index - 1,key);
       }
     }
+    const activityStructure = item => activities && [visibilityPreset(item?.visibility) === 'custom',
+      activityInformationMode(item || {}), activityInformationFields(item || {}).map(spec=>spec?.entity),
+      item?.control === 'action'];
     const structure = JSON.stringify([this._language, layout, config.preset, config.mode, config.role,
       config.media_layout, config.entity?.startsWith('media_player.'),
-      Array.isArray(list) ? list.map((row,index) => [!!(row?.buttons || row?.group), visibilityPreset(row?.visibility) === 'custom',
+      Array.isArray(list) ? list.map((row,index) => [!!(row?.buttons || row?.group), activityStructure(row),
         nav && !!row?.tap_action && row.tap_action.action !== 'navigate', measurements.get(index)]) : typeof list,
-      !!config.sub_button, !!this._draft]);
+      !!config.sub_button, this._draft && activityStructure(this._draft)]);
     const read = () => this._config;
     const save = next => this._emit(next);
     if (this._structure !== structure) {
@@ -473,6 +594,7 @@ class SignatureCardEditor extends HTMLElement {
       this._structure = structure;
       this._forms = [];
       this._custom = [];
+      this._conditionEditors = [];
       const style = document.createElement('style');
       style.textContent = ':host{display:block;color:var(--primary-text-color)}ha-form,section,details{display:block;margin-block:8px}details{border:1px solid var(--divider-color);border-radius:12px;padding:8px 12px}summary{cursor:pointer;min-height:32px;line-height:32px}h3{font-size:1rem;font-weight:600;margin:16px 0 4px}.tools{display:flex;gap:4px;justify-content:flex-end}button{min-height:40px;padding:4px 12px;border:0;border-radius:12px;background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;cursor:pointer}button:disabled{opacity:.42;cursor:default}button:focus-visible,summary:focus-visible{outline:2px solid var(--primary-color)}button ha-icon{--mdc-icon-size:18px}';
       const body = document.createElement('div');
@@ -522,6 +644,7 @@ class SignatureCardEditor extends HTMLElement {
       setFormValues(form, data);
     }
     this._refreshCustom();
+    this._refreshConditions();
     for (const summary of this.shadowRoot.querySelectorAll('summary[data-row]')) {
       const row = asItem(list?.[Number(summary.dataset.row)] || this._draft);
       summary.textContent = row.name || this._hass.states?.[row.entity]?.attributes.friendly_name || row.entity || labels[nav ? 'newLink' : activities ? 'newItem' : 'newSub'][this._language];

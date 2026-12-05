@@ -144,7 +144,24 @@ items:
     control: volume
 ```
 
-Laissez `control` en mode `auto` pour suivre les capacités de l’entité, ou choisissez `power`, `play_pause`, `volume` ou `none`. En mode explicite, une commande indisponible est désactivée. Les filtres `visibility` s’appliquent à chaque élément. `hide_empty: true` libère la ligne lorsque tous les éléments sont masqués. Le carrousel et le bandeau météo compact occupent chacun 52 px. La variante météo avec un emplacement de message adapte sa hauteur sur les écrans étroits. La place restante dépend des marges du tableau de bord, de sa barre de navigation et de la taille de l’écran.
+Laissez `control` en mode `auto` pour suivre les capacités de l’entité, ou choisissez `power`, `play_pause`, `volume` ou `none`. En mode explicite, une commande indisponible est désactivée. Les filtres `visibility` s’appliquent à chaque élément. Le formulaire de chaque activité propose les conditions de Home Assistant, des informations automatiques ou personnalisées, et un bouton indépendant de l’action au toucher de la tuile. Choisissez `control: action` avec `command.icon`, `command.name` et `command.tap_action` pour personnaliser ce bouton. La section Actions configure l’appui sur la tuile.
+
+Chaque entrée d’`information` peut afficher une entité ou un attribut, avec un préfixe facultatif. Le format `time` affiche l’heure locale d’un capteur horodaté. Le champ `text` accepte un texte ou un modèle Jinja.
+
+```yaml
+  - entity: sensor.printer_state
+    name: Imprimante
+    information:
+      - entity: sensor.print_progress
+      - entity: sensor.print_finish
+        format: time
+        prefix: "Fin "
+    tap_action:
+      action: navigate
+      navigation_path: /lovelace/printer
+```
+
+`hide_empty: true` libère la ligne lorsque tous les éléments sont masqués. Le carrousel et le bandeau météo compact occupent chacun 52 px. La variante météo avec un emplacement de message adapte sa hauteur sur les écrans étroits. La place restante dépend des marges du tableau de bord, de sa barre de navigation et de la taille de l’écran.
 
 ## Structure du dashboard
 

@@ -1,5 +1,6 @@
 import { node, setCardVisible } from './card-dom.js';
 import {mediaPosition, mediaClock} from './media-time.js';
+import {calendarFormat} from './irrigation-calendar.js';
 import { bindActions, collectEntityIds, createArtwork, createIcon, formatState, makeAlertBadge, runAction } from "./common.js";
 import { activityAlertPolicy, alertSourceIds, applyAlertTint } from "./alerts.js";
 import { readSecondary } from "./value.js";
@@ -22,21 +23,26 @@ const css = `
 .rail {display:flex;gap:7px;min-width:0;flex:1;height:52px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:x mandatory;overscroll-behavior-inline:contain}
 .rail::-webkit-scrollbar {display:none}
 .activity,.empty {height:52px;min-width:0;display:flex;gap:5px;align-items:center;padding:2px 6px;border-radius:var(--signature-card-border-radius,22px);background:var(--signature-card-background,var(--ha-card-background,var(--card-background-color,#fff)));border:1px solid var(--signature-card-border-color,color-mix(in srgb,var(--primary-text-color) 5%,transparent));box-shadow:var(--signature-card-box-shadow,var(--ha-card-box-shadow,0 2px 10px rgb(0 0 0/.035)));scroll-snap-align:start}
-.rail>.activity {flex:none;max-width:100%}
+.rail>.activity {flex:0 0 auto;width:max-content;max-width:100%}
 .empty {width:100%;padding-inline:14px;color:var(--secondary-text-color);font-size:13px}
 button,input {font:inherit;color:inherit}
 button {border:0;cursor:pointer;background:transparent;padding:0}
+.rail,button {-webkit-tap-highlight-color:transparent}
 button:disabled,input:disabled {opacity:.42;cursor:default}
-button:focus-visible,input:focus-visible,.rail:focus-visible {outline:2px solid var(--primary-color);outline-offset:-2px}
-.main {flex:1;min-width:0;min-height:44px;display:flex;align-items:center;gap:6px;border-radius:12px;text-align:start}
+button:focus-visible,input:focus-visible,.rail:focus-visible {
+  outline:2px solid color-mix(in srgb,var(--primary-text-color) 38%,transparent);outline-offset:-2px
+}
+.rail {border-radius:var(--signature-card-border-radius,22px)}
+.rail:focus:not(:focus-visible),button:focus:not(:focus-visible) {outline:none}
+.main {flex:0 1 auto;min-width:0;width:max-content;min-height:44px;display:flex;align-items:center;gap:6px;border-radius:12px;text-align:start}
 .main:disabled {opacity:1;pointer-events:none}
 .art {flex:0 0 clamp(28px,5.3cqi,45px);height:34px;position:relative;display:grid;place-items:center}
-.copy {display:grid;align-content:center;min-width:0;gap:1px}
+.copy {display:grid;align-content:center;min-width:0;max-width:100%;gap:1px}
 .name,.detail {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2}
 .name {font-size:13px;font-weight:650}
 .detail {font-size:11px;color:var(--secondary-text-color)}
 .command,.step {flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:11px}
-.command[aria-pressed=true],.command[data-mode=play_pause],.step {background:color-mix(in srgb,var(--primary-text-color) 7%,transparent)}
+.command[aria-pressed=true],.command:is([data-mode=play_pause],[data-mode=action]),.step {background:color-mix(in srgb,var(--primary-text-color) 7%,transparent)}
 .volume {display:flex;align-items:center;gap:3px;flex:0 1 92px;min-width:74px}
 .volume input {flex:1;min-width:44px;width:0;height:44px;margin:0;accent-color:var(--primary-color)}
 .volume output {min-width:26px;text-align:end;font-size:11px;font-variant-numeric:tabular-nums}
@@ -91,12 +97,28 @@ export function activityCommand(item, entity, mode) {
 }
 
 function playbackFor(item, entity, mode) {
-  if (item.secondary != null || !item.entity.startsWith('media_player.') || !available(entity)
+  if (Array.isArray(item.information) || item.secondary != null || !item.entity.startsWith('media_player.') || !available(entity)
       || offStates.has(entity.state) || !entity.attributes.media_title || (mode === 'volume' && entity.attributes.source)) return null;
   return mediaPosition(entity);
 }
 
+function activityInformation(hass, source, entityId) {
+  if (!source || typeof source !== 'object') return '';
+  const entity = hass.states?.[source.entity || entityId];
+  const value = source.attribute ? entity?.attributes?.[source.attribute] : entity?.state;
+  if (source.text == null && (!available(entity) || value == null || value === '')) return '';
+  if (source.format !== 'time' || source.text != null) return readSecondary(hass,source,entityId).text;
+  const time = Date.parse(value);
+  if (!Number.isFinite(time)) return '';
+  const label = calendarFormat(hass.locale?.language || hass.language || 'en', {
+    hour:'2-digit', minute:'2-digit', timeZone:hass.config?.time_zone,
+  }).format(time);
+  return readSecondary(hass,{...source,text:label},entityId).text;
+}
+
 export function activityDetail(hass, item, entity, mode, playback = playbackFor(item, entity, mode)) {
+  if (Array.isArray(item.information)) return item.information
+    .map(source => activityInformation(hass,source,item.entity)).filter(Boolean).join(" · ");
   if (item.secondary === false) return "";
   if (item.secondary != null) return readSecondary(hass, item.secondary, item.entity).text;
   if (!available(entity)) return formatState(hass, item.entity);
@@ -123,8 +145,15 @@ function schedulePlayback(view) {
   else if (!playing && view.clock) { clearInterval(view.clock); view.clock = undefined; }
 }
 
+const noAction = action => action == null || action === 'none' || action.action === 'none';
+
 function send(row, level) {
   const { current, host } = row;
+  if (current.mode === "action") {
+    const action = current.item.command?.tap_action;
+    if (!noAction(action)) runAction(current.hass,host,current.item.entity,action,row.command);
+    return;
+  }
   const service = activityCommand(current.item, current.entity, current.mode);
   if (!service) return;
   const action = { action: "perform-action", perform_action: service, target: { entity_id: current.item.entity } };
@@ -184,7 +213,6 @@ function updateRow(row, item, config, hass, labels) {
   row.el.setAttribute("aria-label", title);
   row.name.textContent = title;
   refreshDetail(row);
-  const noAction = action => action == null || action === 'none' || action.action === 'none';
   row.main.disabled = item.tap_action != null && noAction(item.tap_action) &&
     noAction(item.hold_action) && noAction(item.double_tap_action);
   bindActions(row.main, hass, row.host, item.entity, item);
@@ -218,9 +246,18 @@ function updateRow(row, item, config, hass, labels) {
     applyAlertTint(row.el, hass, row.policy, row.ids);
   }
   const service = activityCommand(item, entity, mode);
-  row.command.hidden = !["power", "play_pause"].includes(mode);
+  row.command.hidden = !["power", "play_pause", "action"].includes(mode);
   row.volume.hidden = mode !== "volume";
-  if (!row.command.hidden) {
+  if (mode === "action") {
+    const command = item.command;
+    const label = command?.name || title;
+    row.glyph.icon = command?.icon || "mdi:gesture-tap-button";
+    row.command.dataset.mode = mode;
+    row.command.disabled = noAction(command?.tap_action);
+    row.command.title = label;
+    row.command.setAttribute("aria-label",label);
+    row.command.removeAttribute("aria-pressed");
+  } else if (!row.command.hidden) {
     const playing = ["playing", "buffering"].includes(entity?.state);
     const on = available(entity) && !offStates.has(entity.state);
     row.glyph.icon = mode === "power" ? "mdi:power" : playing ? "mdi:pause" : "mdi:play";
@@ -273,11 +310,10 @@ function updateNavigation(view) {
     prev.hidden = next.hidden = true;
     return;
   }
-  const overflow = rail.scrollWidth > rail.clientWidth + 1;
-  prev.hidden = next.hidden = !overflow;
+  const overflow = rail.scrollWidth > view.frame.clientWidth + 1;
   const pos = Math.abs(rail.scrollLeft);
-  prev.disabled = pos <= 1;
-  next.disabled = pos >= rail.scrollWidth - rail.clientWidth - 1;
+  prev.hidden = !overflow || pos <= 1;
+  next.hidden = !overflow || pos >= rail.scrollWidth - rail.clientWidth - 1;
 }
 
 function page(view, direction) {

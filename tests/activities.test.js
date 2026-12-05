@@ -73,3 +73,18 @@ test("carousel adapts dashboard visibility syntax to Core's condition endpoint",
   assert.equal(multiple.condition, "or");
   assert.deepEqual(multiple.conditions.map(rule => rule.entity_id), ["sensor.a", "sensor.b"]);
 });
+
+test('activity combines a sensor reading and a finish time in the installation timezone', () => {
+  const item = {entity:'sensor.printer',information:[
+    {entity:'sensor.progress'},
+    {entity:'sensor.finish',format:'time',prefix:'Fin '},
+  ]};
+  const hass = {language:'fr',config:{time_zone:'Europe/Paris'},states:{
+    'sensor.printer':state('running'),
+    'sensor.progress':state('42',{unit_of_measurement:'%'}),
+    'sensor.finish':state('2026-12-05T18:35:00Z'),
+  }};
+  assert.equal(activityDetail(hass,item,hass.states[item.entity],'none'),'42 % · Fin 19:35');
+  hass.states['sensor.finish'] = state('unavailable');
+  assert.equal(activityDetail(hass,item,hass.states[item.entity],'none'),'42 %');
+});
