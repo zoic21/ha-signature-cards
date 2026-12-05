@@ -1,0 +1,485 @@
+import {bindActions, createArtwork, createIcon, formatState, runAction} from './common.js';
+import {applyIndicatorStyle, numericValue, resolveAccent} from './appearance.js';
+import {collectEntityIds, makeAlertBadge, applyAlertTint} from './alerts.js';
+import {mountControls} from './compact-controls.js';
+import {matchesVisibility} from './visibility.js';
+import {stateParts, readSecondary} from './value.js';
+import {dayStart, getDailyChanges, statisticResult, statisticSpec} from './panel-statistics.js';
+import {tileStyles} from './tiles-style.js';
+
+const views = new WeakMap();
+const more = {action:'more-info'};
+const none = {action:'none'};
+const yes = value => value === true || value === 'true';
+const isOff = state => ['off','idle','standby','closed','unknown','unavailable'].includes(state);
+const validEntity = id => typeof id === 'string' && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(id);
+
+function elt(tag, cls, parent) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (tag === 'button') e.type = 'button';
+  parent?.append(e);
+  return e;
+}
+function text(e, value) {
+  const next = String(value ?? '');
+  if (e.textContent !== next) e.textContent = next;
+}
+function rich(e, value, bold) {
+  value = String(value ?? '');
+  if (e._value === value && e._bold === bold) return;
+  e._value = value;
+  e._bold = bold;
+  if (!bold) { text(e,value); return; }
+  e.replaceChildren(...value.split(/\*\*(.+?)\*\*/g).map((part,i) => {
+    if (!(i % 2)) return document.createTextNode(part);
+    const strong = elt('strong'); strong.textContent = part; return strong;
+  }));
+}
+function actions(e, v, entity, options, fallback) {
+  const tap = options?.tap_action ?? fallback;
+  e.disabled = (!tap || tap.action === 'none') && !options?.hold_action && !options?.double_tap_action;
+  bindActions(e, v.hass, v.root.host, entity, {...options, tap_action:tap || none});
+}
+
+export function tileButtons(config) {
+  const legacy = config.sub_button || {};
+  const raw = config.sub_buttons ?? (Array.isArray(legacy) ? legacy : [...(legacy.main || []), ...(legacy.bottom || [])]);
+  if (!Array.isArray(raw)) return [];
+  const flat = raw.flatMap(b => Array.isArray(b?.buttons) ? b.buttons : [b]);
+  return flat.map((entry,i) => {
+    const b = typeof entry === 'string' ? {entity:entry} : entry;
+    if (!b || typeof b !== 'object') return null;
+    const style = config.sub_button_styles?.[b.css_class] ?? config.sub_button_styles?.[i+1];
+    return {...b, ...style, entity:b.entity || config.entity, index:i+1};
+  }).filter(Boolean);
+}
+function cssToken(button, token) { return String(button.css_class || '').split(/\s+/).includes(token); }
+export function roomPlan(config, hass) {
+  const buttons = tileButtons(config).filter(b => matchesVisibility(hass,b.visibility ?? b.conditions,b.entity));
+  const temperature = buttons.find(b => cssToken(b,'room-temperature'));
+  const humidity = buttons.find(b => cssToken(b,'room-humidity'));
+  const illustrated = config.room_mode === 'illustrated' || (!config.room_mode && !!(config.illustration || config.image));
+  const measure = (found, entity, cls) => found ? {...found, label:'', cls} : entity ? {entity,label:'',cls} : null;
+  const temp = measure(temperature,config.temperature_entity,'room-temperature');
+  const humid = measure(humidity,config.humidity_entity,'room-humidity');
+  const showState = config.state != null || (config.entity && (config.show_state ?? !temp));
+  const state = showState && config.show_state !== false ? {...config, label:'', cls:'state', icon:null} : null;
+  const metrics = state ? [state] : [temp, illustrated ? null : humid].filter(Boolean);
+  return {illustrated, metrics, buttons:buttons.filter(b => b !== temperature && b !== humidity)};
+}
+export function panelMetrics(config, hass) {
+  const globalTitle = config.title || (config.variant === 'heading' ? config.name : '');
+  const primary = config.primary_enabled == null || yes(config.primary_enabled);
+  const items = [];
+  if (primary && config.show_state !== false && (config.entity || config.state != null || config.statistics)) {
+    items.push({...config, label:globalTitle && config.show_name !== false && globalTitle !== config.name ? config.name : '',
+      icon:config.metric_icon, primary:true, slot:1, tap_action:config.value_tap_action});
+  }
+  for (const [i, spec] of (Array.isArray(config.information) ? config.information : []).entries()) {
+    if (spec && typeof spec === 'object' && (spec.enabled == null || yes(spec.enabled))
+        && matchesVisibility(hass,spec.visibility,spec.entity)) items.push({...spec,label:spec.name,slot:i+2});
+    if (items.filter(item => !item.primary).length === 2) break;
+  }
+  return items;
+}
+
+export function mediaReading(hass, config) {
+  const state = hass.states[config.entity], a = state?.attributes || {};
+  const active = ['playing','paused','buffering'].includes(state?.state)
+    || (state?.state === 'on' && a.media_title && a.media_title !== a.source);
+  const title = config.state ?? (active && (a.media_title || a.app_name) || formatState(hass,config.entity));
+  const extras = [active && (a.media_artist || a.media_series_title), a.source, readSecondary(hass, config.secondary, config.entity).text];
+  const seen = new Set([String(title).trim().toLowerCase()]);
+  const detail = extras.flatMap(value => value ? String(value).split('·') : []).map(s => s.trim()).filter(s => {
+    const key = s.toLowerCase();
+    if (!s || seen.has(key)) return false;
+    seen.add(key); return true;
+  }).join(' · ');
+  return {active:!!active, title, detail};
+}
+
+function art(box, hass, entity, options) {
+  const state = hass.states[entity];
+  const key = JSON.stringify([entity,options.icon,options.image,options.illustration,hass.themes?.darkMode,state?.attributes?.icon,state?.attributes?.entity_picture]);
+  if (key !== box._artKey) {
+    box._artKey = key;
+    box.replaceChildren(createArtwork(hass,entity,options));
+  }
+  if (box.firstChild?.localName === 'ha-state-icon') {
+    box.firstChild.hass = hass;
+    box.firstChild.stateObj = state;
+  }
+}
+function createView(root) {
+  const style = elt('style'); style.textContent = tileStyles;
+  const card = elt('ha-card'), surface = elt('button','surface',card), body = elt('div','body',card);
+  const header = elt('div','header',body), glyph = elt('div','glyph',header), name = elt('div','name',header);
+  const metrics = elt('div','metrics',body), detail = elt('button','detail',body);
+  const artwork = elt('div','art',body), artInner = elt('div','art-inner',artwork), artButton = elt('button','art-trigger',artwork);
+  const badges = elt('div','badges',header), alert = elt('div','alert',body);
+  const footer = elt('div','footer',card), commands = elt('div','commands',footer), native = elt('div','native',footer);
+  const progress = elt('div','progress',card), elapsed = elt('span','elapsed',progress), bar = elt('progress','',progress), total = elt('span','total',progress);
+  const v = {root,card,surface,body,header,glyph,name,metrics,detail,artwork,artInner,artButton,badges,alert,
+    footer,commands,native,progress,elapsed,bar,total,rows:new Map(),subs:new Map()};
+  root.replaceChildren(style,card); views.set(root,v); return v;
+}
+
+function view(root, config, hass, layout) {
+  let v = views.get(root);
+  if (!v || v.card.parentNode !== root) { disposeTiles(root); v = createView(root); }
+  v.config = config; v.hass = hass;
+  const c = v.card;
+  c.className = layout;
+  c.classList.toggle('multiline',!!config.multiline);
+  c.classList.toggle('no-hover',config.hover === false || config.room_hover === false);
+  c.style.setProperty('--accent',resolveAccent(config.color));
+  const border = resolveAccent(config.border_color,'');
+  c.style.boxShadow = border ? 'inset 0 0 0 2px ' + border : '';
+  let background = '';
+  if (yes(config.color_background)) background = 'color-mix(in srgb,var(--accent) 16%,var(--surface))';
+  c.style.setProperty('--base-background',background || 'var(--surface)');
+  c.style.backgroundColor = 'var(--base-background)';
+  const ids = collectEntityIds(config), badge = makeAlertBadge(hass,config,ids);
+  v.alert.replaceChildren(...badge ? [badge] : []);
+  v.badges.classList.toggle('with-alert',!!badge);
+  applyAlertTint(c,hass,config,ids);
+  actions(v.surface,v,config.entity,config,validEntity(config.entity) ? more : none);
+  v.surface.setAttribute('aria-label',config.title || config.name || hass.states[config.entity]?.attributes.friendly_name || config.entity || 'Signature');
+  return v;
+}
+
+function header(v, title, glyph) {
+  const {config:c,hass} = v;
+  text(v.name,title);
+  v.glyph.hidden = !glyph;
+  if (glyph) {
+    art(v.glyph,hass,c.entity,{icon:c.icon});
+    applyIndicatorStyle(v.glyph,c,hass,c.entity);
+  }
+  v.header.hidden = !title && !glyph && v.badges.hidden;
+}
+function scaledArt(v, options, visible) {
+  const {hass,config:c} = v;
+  if (visible) {
+    art(v.artInner,hass,c.entity,options);
+    const artwork = v.artInner.firstChild;
+    visible = artwork?.dataset.artwork && artwork.dataset.artwork !== 'empty';
+  }
+  v.artwork.hidden = !visible;
+  v.body.classList.toggle('has-art',!!visible);
+  const ratio = numericValue(options?.illustration?.width_ratio);
+  v.card.style.setProperty('--art-ratio',ratio > 0 && ratio <= 1 ? ratio : 1);
+  const parent = visible ? v.body : v.header;
+  if (v.badges.parentNode !== parent) parent.append(v.badges);
+  return !!visible;
+}
+
+function newMetric(v) {
+  const el = elt('div','metric');
+  const label = elt('div','label',el), value = elt('button','value',el), glyph = elt('span','metric-icon',value);
+  const number = elt('span','number',value), unit = elt('span','unit',value), detail = elt('button','detail',el);
+  const inline = elt('div','inline-commands',el);
+  return {el,label,value,glyph,number,unit,detail,inline};
+}
+function customReading(input, unit) {
+  const raw = String(input ?? '').trim();
+  if (unit) return {value:raw, unit};
+  const match = raw.match(/^([+\-−]?[\d .,\u00a0\u202f]+)\s*([\p{L}°%€$£][^\d\s]*)$/u);
+  return match ? {value:match[1].trim(), unit:match[2]} : {value:raw, unit:''};
+}
+function formatStatistic(hass, spec, raw) {
+  const digits = Math.max(0,Math.min(6,Math.trunc(numericValue(spec.decimals) ?? 2)));
+  const value = raw === null ? '—' : new Intl.NumberFormat(hass.locale?.language || hass.language, {
+    minimumFractionDigits:digits, maximumFractionDigits:digits
+  }).format(raw);
+  return {value,unit:raw === null ? '' : spec.unit || ''};
+}
+function paintMetric(row, v, item, changes) {
+  const {hass} = v;
+  let reading;
+  if (item.statistics) reading = formatStatistic(hass,item.statistics,statisticResult(statisticSpec(item.statistics),changes));
+  else reading = item.state != null ? customReading(item.state,item.unit) : stateParts(hass,item.entity,item.attribute);
+  text(row.number,reading.value); text(row.unit,item.unit ?? reading.unit);
+  const infoAction = item.tap_action ?? (validEntity(item.entity) ? more : none);
+  actions(row.value,v,item.entity,{...item,tap_action:infoAction,hold_action:item.hold_action ?? (validEntity(item.entity) ? more : none)},infoAction);
+  row.value.setAttribute('aria-label',[item.label,reading.value,item.unit ?? reading.unit].filter(Boolean).join(' '));
+  const secondary = readSecondary(hass,item.secondary,item.entity);
+  if (item.secondary_statistics && item.statistics) {
+    const parts = formatStatistic(hass,item.secondary_statistics,statisticResult(statisticSpec(item.secondary_statistics),row.secondaryValid ? changes : null));
+    secondary.text = [parts.value,parts.unit].filter(Boolean).join(' ');
+  }
+  rich(row.detail,secondary.text,v.config.secondary_bold);
+  row.detail.hidden = !secondary.text;
+  actions(row.detail,v,secondary.entity || item.entity,{},secondary.entity ? more : infoAction);
+  if (item.index) { row.value.dataset.pinIndex = item.index; row.detail.dataset.pinIndex = item.index; }
+  else { delete row.value.dataset.pinIndex; delete row.detail.dataset.pinIndex; }
+}
+function updateMetric(row, v, item) {
+  const {hass} = v;
+  row.el.className = 'metric ' + (item.cls || '');
+  text(row.label,item.label); row.label.hidden = !item.label;
+  row.glyph.hidden = !item.icon;
+  if (item.icon) {
+    if (row.glyph._icon !== item.icon) { row.glyph._icon = item.icon; row.glyph.replaceChildren(createIcon(item.icon)); }
+    applyIndicatorStyle(row.glyph,{...item,show_background:false},hass,item.entity);
+  }
+  row.item = item;
+  if (!item.statistics) { row.request = null; paintMetric(row,v,item,null); return; }
+  const main = statisticSpec(item.statistics), extra = statisticSpec(item.secondary_statistics);
+  if (!main) { row.request = null; paintMetric(row,v,item,null); return; }
+  const zone = item.statistics.time_zone || hass.config?.time_zone || 'UTC';
+  const combined = [...new Set([...main.ids,...(extra?.ids || [])])];
+  row.secondaryValid = !!extra && combined.length <= 16 && (!item.secondary_statistics.time_zone || item.secondary_statistics.time_zone === zone);
+  const ids = row.secondaryValid ? combined : main.ids;
+  const now = Date.now();
+  let start;
+  try { start = dayStart(now,zone); } catch { row.request = null; paintMetric(row,v,item,null); return; }
+  const request = getDailyChanges(hass,ids,zone,now);
+  if (row.request !== request) {
+    row.request = request; row.changes = null;
+    request.then(changes => {
+      if (row.request !== request || !row.el.isConnected || views.get(v.root) !== v) return;
+      if (dayStart(Date.now(),zone) !== start) { updateMetric(row,v,row.item); return; }
+      row.changes = changes;
+      paintMetric(row,v,row.item,changes);
+    });
+  }
+  paintMetric(row,v,item,row.changes);
+}
+
+// Reordering only changed siblings keeps focused controls in their existing DOM.
+function place(parent, child, index) {
+  if (parent.children[index] !== child) parent.insertBefore(child,parent.children[index] || null);
+}
+function updateMetrics(v, items) {
+  const keep = new Set();
+  items.forEach((item,index) => {
+    const key = item.slot ?? item.cls ?? index;
+    keep.add(key);
+    let row = v.rows.get(key);
+    if (!row) v.rows.set(key,row = newMetric(v));
+    place(v.metrics,row.el,index);
+    updateMetric(row,v,item);
+  });
+  for (const [key,row] of v.rows) if (!keep.has(key)) {
+    row.request = null; row.el.remove(); v.rows.delete(key);
+  }
+  v.metrics.hidden = items.length === 0;
+}
+function createSub(v, item) {
+  const selector = item.sub_button_type === 'select' || item.type === 'select';
+  if (selector) {
+    const el = elt('select','sub selector');
+    const entry = {el,selector};
+    el.addEventListener('change',() => {
+      const current = entry.item;
+      if (el.disabled || !current) return;
+      const domain = current.entity.split('.')[0];
+      const service = domain === 'media_player' ? 'select_source' : 'select_option';
+      runAction(v.hass,v.root.host,current.entity,{action:'perform-action',perform_action:domain + '.' + service,
+        target:{entity_id:current.entity},data:{[service === 'select_source' ? 'source' : 'option']:el.value}},el);
+    });
+    return entry;
+  }
+  const el = elt('button','sub'), glyph = elt('span','glyph',el), caption = elt('span','caption',el);
+  return {el,glyph,caption,selector:false};
+}
+function updateSub(entry, v, item) {
+  const {hass} = v, e = entry.el, state = hass.states[item.entity];
+  const name = item.name ?? state?.attributes.friendly_name ?? item.entity ?? '';
+  const isDisabled = item.disabled != null && item.disabled !== false && item.disabled !== 'false';
+  entry.item = item;
+  e.dataset.pinIndex = item.index;
+  e.setAttribute('aria-label',name || 'Commande');
+  e.title = name;
+  if (entry.selector) {
+    const media = item.entity?.startsWith('media_player.');
+    const values = state?.attributes[media ? 'source_list' : 'options'] || [];
+    const key = JSON.stringify(values);
+    if (key !== entry.list) { e.replaceChildren(...values.map(s => new Option(s,s))); entry.list = key; }
+    e.value = (media ? state?.attributes.source : state?.state) ?? '';
+    e.disabled = isDisabled || !values.length || !['media_player','select','input_select'].includes(item.entity?.split('.')[0]);
+    return;
+  }
+  const checked = item.active == null ? !!state && !isOff(state.state) : yes(item.active);
+  const badge = item.type === 'badge' || cssToken(item,'room-status');
+  const role = item.type === 'switch' ? 'switch' : 'button';
+  e.className = ['sub',item.type || '',checked ? 'active' : ''].join(' ');
+  e.setAttribute('role',role);
+  if (role === 'switch') e.setAttribute('aria-checked',String(checked)); else e.removeAttribute('aria-checked');
+  const label = [];
+  if (!badge && (item.show_name || item.name && item.show_name !== false || item.type === 'command')) label.push(name);
+  if (!badge && (item.show_state || item.show_attribute || item.attribute)) label.push(formatState(hass,item.entity,item.attribute));
+  text(entry.caption,label.join(' ')); entry.caption.hidden = !label.length;
+  entry.glyph.hidden = item.show_icon === false;
+  art(entry.glyph,hass,item.entity,{icon:item.icon});
+  const autoColor = v.config.room_auto_colors !== false && checked && state?.attributes?.rgb_color;
+  const rgb = Array.isArray(autoColor) && autoColor.length === 3 && autoColor.every(Number.isFinite) ? 'rgb(' + autoColor.join(',') + ')' : undefined;
+  const accent = item.color || rgb || (checked ? v.config.color : 'var(--secondary-text-color)');
+  e.style.setProperty('--accent',resolveAccent(accent));
+  applyIndicatorStyle(entry.glyph,{...item,color:accent,show_background:!badge && item.show_background !== false},hass,item.entity);
+  const outline = resolveAccent(item.icon_outline_color,'');
+  entry.glyph.style.webkitTextStroke = outline ? '1.5px ' + outline : '';
+  const fallback = role === 'switch' ? {action:'toggle'} : validEntity(item.entity) ? more : none;
+  actions(e,v,item.entity,item,fallback);
+  if (isDisabled) e.disabled = true;
+  e.dataset.disabled = String(isDisabled);
+  // A delayed double tap/hold must not outlive a disable that arrives from HA.
+  if (isDisabled) bindActions(e,hass,v.root.host,item.entity,{tap_action:none,hold_action:none,double_tap_action:none});
+}
+function updateButtons(v, buttons, where) {
+  const keep = new Set(), counts = new Map();
+  for (const item of buttons) {
+    const target = where(item,counts);
+    if (!target) continue;
+    const key = item.index;
+    keep.add(key);
+    let entry = v.subs.get(key);
+    const selector = item.sub_button_type === 'select' || item.type === 'select';
+    if (!entry || entry.selector !== selector) {
+      entry?.el.remove(); entry = createSub(v,item); v.subs.set(key,entry);
+    }
+    const index = counts.get(target) || 0;
+    place(target,entry.el,index);
+    updateSub(entry,v,item);
+    counts.set(target,index + 1);
+  }
+  for (const [k,r] of v.subs) if (!keep.has(k)) { r.el.remove(); v.subs.delete(k); }
+  v.commands.hidden = !counts.get(v.commands);
+  v.badges.hidden = !counts.get(v.badges);
+  return counts;
+}
+function updateNative(v, media) {
+  const c = v.config;
+  const key = media ? JSON.stringify([c.entity,c.hide]) : '';
+  if (v.controlKey !== key) {
+    v.nativeControls?.dispose(); v.nativeControls = null;
+    v.native.replaceChildren(); v.controlKey = key;
+    if (media) v.nativeControls = mountControls(v.native,{entity:c.entity,controls:'media',hide:c.hide},v.root.host);
+  }
+  v.nativeControls?.update(v.hass);
+  if (!media) v.native.hidden = true;
+}
+export function mediaPosition(state, now = Date.now()) {
+  const a = state?.attributes;
+  if (!a || !Number.isFinite(a.media_duration) || a.media_duration <= 0 ||
+      !Number.isFinite(a.media_position) || a.media_position < 0) return null;
+  const stamp = Date.parse(a.media_position_updated_at);
+  const ticking = state.state === 'playing' && Number.isFinite(stamp);
+  const seconds = Math.min(a.media_duration,a.media_position + (ticking ? Math.max(0,now - stamp)/1000 : 0));
+  return {position:Math.floor(seconds),duration:Math.floor(a.media_duration),ticking:ticking && seconds < a.media_duration};
+}
+function clock(seconds) {
+  const h = Math.floor(seconds/3600), m = Math.floor(seconds / 60) % 60, s = String(seconds % 60).padStart(2,'0');
+  return (h ? h + ':' + String(m).padStart(2,'0') : m) + ':' + s;
+}
+function progress(v, media) {
+  const c = v.config;
+  const canPlay = media && c.media_layout === 'aligned' && c.media_progress === true && mediaReading(v.hass,c).active;
+  const pos = canPlay ? mediaPosition(v.hass.states[c.entity]) : null;
+  const value = !media ? numericValue(c.progress?.value) : null;
+  v.progress.hidden = !pos && value === null;
+  v.elapsed.hidden = v.total.hidden = !pos;
+  if (pos) {
+    text(v.elapsed,clock(pos.position)); text(v.total,clock(pos.duration));
+    v.bar.max = Math.max(1,pos.duration); v.bar.value = pos.position;
+    v.bar.setAttribute('aria-label',clock(pos.position) + ' / ' + clock(pos.duration));
+  } else if (value !== null) {
+    v.bar.max = 100; v.bar.value = Math.max(0,Math.min(100,value));
+    v.bar.setAttribute('aria-label',v.bar.value + ' %');
+  }
+  v.bar.style.accentColor = resolveAccent(c.progress?.color,'var(--accent)');
+  if (pos?.ticking && !v.tick) {
+    v.tick = setInterval(() => {
+      if (!v.root.host.isConnected) { clearInterval(v.tick); v.tick = null; }
+      else progress(v,true);
+    },1000);
+  } else if (!pos?.ticking && v.tick) { clearInterval(v.tick); v.tick = null; }
+}
+
+export function renderRoom(root, config, hass) {
+  const v = view(root,config,hass,'room'), plan = roomPlan(config,hass);
+  const columns = Math.max(1,Math.min(6,Math.round(numericValue(config.room_control_columns) ?? 4)));
+  v.card.style.setProperty('--columns',columns);
+  v.card.classList.toggle('illustrated',plan.illustrated);
+  v.card.classList.toggle('state-value',yes(config.room_state_as_value));
+  scaledArt(v,config,plan.illustrated && !!(config.illustration || config.image));
+  v.artButton.hidden = true;
+  const border = resolveAccent(config.icon_border_color,'');
+  v.artInner.style.boxShadow = border ? 'inset 0 0 0 2px ' + border : '';
+  updateMetrics(v,plan.metrics);
+  const details = readSecondary(hass, config.secondary, config.entity);
+  rich(v.detail,details.text,config.secondary_bold);
+  v.detail.hidden = !details.text;
+  actions(v.detail,v,details.entity,{},details.entity ? more : none);
+  const inHeader = config.room_measures_position === 'header' && !plan.illustrated && !details.text && !plan.metrics.some(m => m.cls === 'state');
+  v.metrics.classList.toggle('in-header',inHeader);
+  v.header.classList.toggle('with-metrics',inHeader);
+  const counts = updateButtons(v,plan.buttons,item => item.type === 'badge' || cssToken(item,'room-status') ? v.badges : v.commands);
+  const rows = Math.ceil((counts.get(v.commands) || 0) / columns);
+  const extra = Math.max(0, rows - (inHeader ? 2 : 1)) * 48;
+  v.card.style.minHeight = plan.illustrated
+    ? 'calc(max(148px,var(--art) + 68px) + ' + extra + 'px)' : ((details.text ? 180 : 156) + extra) + 'px';
+  v.footer.classList.toggle('divider',config.room_show_divider !== false);
+  v.footer.hidden = v.commands.hidden;
+  header(v, config.name ?? hass.states[config.entity]?.attributes.friendly_name ?? '', !plan.illustrated && config.show_icon !== false);
+  updateNative(v,false); progress(v,false);
+}
+
+export function renderPanel(root, config, hass) {
+  const v = view(root,config,hass,'panel'), media = config.entity?.startsWith('media_player.');
+  const variant = !media && ['heading','strip'].includes(config.variant) ? config.variant : 'classic';
+  v.card.classList.add(variant);
+  v.card.style.minHeight = '';
+  v.card.classList.toggle('media',!!media);
+  v.detail.hidden = true;
+  v.header.classList.remove('with-metrics'); v.metrics.classList.remove('in-header');
+  v.footer.classList.remove('divider');
+  let artOptions = config;
+  let metricItems;
+  if (media) {
+    const mode = ['expanded','aligned'].includes(config.media_layout) ? config.media_layout : 'classic';
+    v.card.classList.add(mode);
+    const info = mediaReading(hass,config);
+    const picture = hass.states[config.entity]?.attributes.entity_picture;
+    const usePicture = mode === 'classic' || info.active;
+    if (!usePicture) artOptions = {...config,icon:'mdi:speaker',illustration:{...(typeof config.illustration === 'object' ? config.illustration : {image:config.illustration || config.image}),media_artwork:false}};
+    else if (mode === 'expanded') artOptions = {...config,illustration:{...(typeof config.illustration === 'object' ? config.illustration : {image:config.illustration || config.image}),media_artwork:true}};
+    const source = usePicture && artOptions.illustration?.media_artwork === true && typeof picture === 'string' && /^(?:\/(?!\/)|https?:\/\/)/i.test(picture)
+      && !/[\x00-\x1f\x7f]/.test(picture) ? picture : '';
+    v.card.classList.toggle('art-tint',!!source);
+    v.card.style.setProperty('--media-image',source ? 'url(' + JSON.stringify(source) + ')' : 'none');
+    metricItems = [{entity:config.entity,state:info.title,secondary:info.detail,tap_action:config.value_tap_action,slot:1}];
+  } else metricItems = panelMetrics(config,hass);
+  const wanted = !!(artOptions.illustration || artOptions.image);
+  scaledArt(v,artOptions,variant !== 'strip' && wanted);
+  v.artButton.hidden = true;
+  updateMetrics(v,metricItems);
+  const buttons = tileButtons(config).filter(item => matchesVisibility(hass,item.visibility ?? item.conditions,item.entity));
+  const open = media && buttons.find(item => cssToken(item,'signature-media-open'));
+  if (open && !v.artwork.hidden) {
+    v.artButton.hidden = false;
+    v.artButton.dataset.pinIndex = open.index; v.artButton.setAttribute('aria-label',open.name || 'Détails');
+    actions(v.artButton,v,open.entity,open,more);
+  } else delete v.artButton.dataset.pinIndex;
+  updateButtons(v,buttons,(item,counts) => {
+    if (item === open && !v.artwork.hidden) return null;
+    if (item.type === 'badge') return v.badges;
+    if (variant === 'strip' && item.column) return v.rows.get(Number(item.column))?.inline;
+    return (counts.get(v.commands) || 0) < 3 ? v.commands : null;
+  });
+  const title = config.title || (config.show_name !== false || variant === 'heading' ? config.name ?? hass.states[config.entity]?.attributes.friendly_name : '');
+  header(v,title,false);
+  updateNative(v,media); progress(v,media);
+  v.footer.hidden = v.commands.hidden && v.native.hidden;
+}
+
+export function disposeTiles(root) {
+  const v = views.get(root);
+  if (!v) return;
+  views.delete(root);
+  for (const row of v.rows.values()) row.request = null;
+  clearInterval(v.tick);
+  v.nativeControls?.dispose();
+}

@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {familyOf, families, rendererOf, validateConfig, gridOptions} from '../src/families.js';
+import {compileTemplates} from '../src/templates.js';
+import {collectEntityIds} from '../src/alerts.js';
+
+test('five editor families keep legacy layouts and equipment presets independent', () => {
+  assert.equal(Object.keys(families).length,5);
+  for (const [family, layouts] of Object.entries(families)) for (const layout of layouts) assert.equal(familyOf(layout), family);
+  assert.equal(rendererOf({entity:'sensor.sample'}),'compact');
+  assert.equal(rendererOf({layout:'panel',preset:'hue'}),'hue');
+  assert.doesNotThrow(() => validateConfig({layout:'compact',preset:'irrigation',role:'weekdays'}));
+  assert.throws(() => validateConfig({layout:'square',preset:'hue'}));
+  assert.throws(() => validateConfig({layout:'activities',items:[{entity:'bad input'}]}));
+  assert.equal(gridOptions({layout:'weather',presentation:'strip'}).rows,1);
+  assert.equal(gridOptions({layout:'flow'}).rows,'auto');
+});
+
+test('behavior templates have their own lifecycle and never add presentation alerts', () => {
+  const expr="{{ states('sensor.other') }}";
+  const config={layout:'flow',slots:{1:{primary:'sensor.primary',name:expr}},reactions:{rules:[{template:"{{ states('sensor.only_rule') }}"}]},pin:{code:expr}};
+  const fields=compileTemplates(config);
+  assert.deepEqual(fields.map(f=>[f.path.join('.'),f.entity]),[['slots.1.name','sensor.primary']]);
+  assert.ok(!collectEntityIds(config).includes('sensor.only_rule'));
+});

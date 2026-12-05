@@ -115,7 +115,7 @@ function send(row, level) {
   if (!service) return;
   const action = { action: "perform-action", perform_action: service, target: { entity_id: current.item.entity } };
   if (service.endsWith(".volume_set")) action.data = { volume_level: level / 100 };
-  runAction(current.hass, host, current.item.entity, action);
+  runAction(current.hass, host, current.item.entity, action, level == null ? row.command : row.input);
 }
 
 function makeRow(host) {
@@ -388,6 +388,7 @@ export function renderActivities(root, config, hass) {
     let row = view.rows.get(index);
     if (!row) {
       row = makeRow(root.host);
+      row.el.dataset.pinIndex = String(index + 1);
       view.rows.set(index, row);
       view.rail.insertBefore(row.el, previous ? previous.nextElementSibling : view.rail.firstElementChild);
     }

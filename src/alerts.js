@@ -36,7 +36,7 @@ export function collectEntityIds(config) {
       for (const [key, entry] of Object.entries(value)) {
         if (key === 'alert_manager') {
           for (const id of Object.keys(entry?.entities || {})) add(id);
-        } else if (!['cards', 'card'].includes(key)) {
+        } else if (!['cards', 'card', 'pin', 'signature_pin', 'reactions', 'signature_reactions'].includes(key)) {
           visit(entry, key);
         }
       }

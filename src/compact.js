@@ -77,11 +77,12 @@ function subOptions(config) {
   });
 }
 
-function mountSub(parent, iconBox, opts, host, config) {
+function mountSub(parent, iconBox, opts, host, config, index) {
   const id = opts.entity || config.entity;
   const mode = opts.type === 'mode_badge' && config.show_icon !== false;
   const toggle = opts.type === 'switch' || opts.type === 'toggle';
   const sub = node('button',mode ? 'mode-badge' : toggle ? 'switch' : 'sub',mode ? iconBox : parent);
+  sub.dataset.pinIndex = String(index + 1);
   const graphic = !toggle && !mode && (opts.icon || opts.show_icon === true || (!opts.show_state && !opts.name)) ? node('span','sub-icon',sub) : null;
   const caption = !toggle ? node('span','',sub) : null;
   let lastIcon;
@@ -137,7 +138,7 @@ function mount(root, config) {
   const subs = node('div','subs',card); const controls = node('div','controls',card);
   if (config.sub_buttons_position === 'end') card.append(subs);
   const native = mountControls(controls,config,root.host);
-  const subUpdates = subOptions(config).map((opts) => mountSub(subs,iconBox,opts,root.host,config));
+  const subUpdates = subOptions(config).map((opts,index) => mountSub(subs,iconBox,opts,root.host,config,index));
   const ids = collectEntityIds(config);
   let lastArt, badge;
   function update(hass) {
