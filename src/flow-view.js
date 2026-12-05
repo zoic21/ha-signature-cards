@@ -1,0 +1,224 @@
+// Preserve the geometry and positive-flow paths of Signature Flow 3.7.1.
+import { flowStyles } from './flow-styles.js';
+
+export const slotIds = [1, 2, 3, 4, 5, 6];
+export function attr(el, key, value) {
+  const serialized = String(value);
+  if (el.getAttribute(key) !== serialized) el.setAttribute(key, serialized);
+}
+export function text(el, value) {
+  if (el.textContent !== value) el.textContent = value;
+}
+export function create(tag, className, svg = false) {
+  const element = svg ? document.createElementNS('http://www.w3.org/2000/svg', tag) : document.createElement(tag);
+  if (className) attr(element, 'class', className);
+  return element;
+}
+
+export function createFlowView(root) {
+  const style = create('style');
+  style.textContent = flowStyles;
+  const host = create('ha-card');
+  const canvas = create('div', 'sf-canvas');
+  attr(canvas, 'role', 'group');
+  const wires = create('svg', 'sf-wires', true);
+  attr(wires, 'aria-hidden', true);
+  canvas.append(wires);
+  host.append(canvas);
+  root.replaceChildren(style, host);
+  const current = { host, canvas, nodes: {}, edges: {}, fitTargets: new Set(), middlePosition: 50 };
+  const keyMode = event => { if (event.key === 'Tab') attr(canvas, 'data-sf-keyboard', ''); };
+  const pointerMode = () => canvas.removeAttribute('data-sf-keyboard');
+  document.addEventListener('keydown', keyMode, true);
+  document.addEventListener('pointerdown', pointerMode, true);
+  current.motionPreference = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const progress = particle => {
+    const phase = (particle.animation?.currentTime ?? 0)%1000/1000;
+    return particle.motionDirection < 0 ? 1-phase : phase;
+  };
+  const seek = (particle, position) => {
+    particle.animation.currentTime = Math.min((particle.motionDirection < 0 ? 1-position : position)*1000,999.9999);
+  };
+  current.updateMotion = edge => {
+    if (!edge.direction || edge.hidden || !edge.length || !edge.speed) {
+      edge.particles.forEach(particle => {
+        attr(particle.flow, 'display', 'none');
+        if (current.motionPreference?.matches) {particle.animation?.cancel(); particle.animation = null;}
+        else if (particle.animation && particle.animation.playState !== 'paused') particle.animation.pause();
+      });
+      return;
+    }
+    // Keep a readable gap even on short mobile connections. Allocate only
+    // as needed, retaining the pool when the flow or available space falls.
+    const count = Math.min(edge.demand,Math.max(1,Math.floor(edge.length/14)));
+    const changed = edge.count !== count || edge.spacedLength !== edge.length;
+    const anchor = edge.particles[0]?.animation ? progress(edge.particles[0]) : 0;
+    while (edge.particles.length < count) {
+      const flow = create('g', 'sf-flow', true), arrow = create('path', 'sf-arrow', true);
+      attr(arrow, 'd', 'M-3 -3 L0 0 L-3 3'); flow.appendChild(arrow);
+      flow.style.setProperty('offset-path', edge.motion);
+      edge.group.appendChild(flow); edge.particles.push({flow});
+    }
+    const direction = edge.direction < 0 ? 'reverse' : 'normal';
+    const rate = edge.speed/edge.length;
+    edge.particles.forEach((particle,i) => {
+      attr(particle.flow, 'display', i < count ? 'inline' : 'none');
+      if (current.motionPreference?.matches) {
+        particle.animation?.cancel(); particle.animation = null;
+        const distance = (i+.5)/count*100+'%';
+        if (particle.flow.style.getPropertyValue('offset-distance') !== distance)
+          particle.flow.style.setProperty('offset-distance', distance);
+        return;
+      }
+      if (i >= count) {
+        if (particle.animation && particle.animation.playState !== 'paused') particle.animation.pause();
+        return;
+      }
+      if (particle.flow.style.getPropertyValue('offset-distance') !== '0%')
+        particle.flow.style.setProperty('offset-distance', '0%');
+      const position = changed || !particle.animation ? (anchor+i/count)%1 : progress(particle);
+      if (!particle.animation) {
+        particle.animation = particle.flow.animate([{offsetDistance:'0%'},{offsetDistance:'100%'}],
+          {duration:1000,iterations:Infinity,easing:'linear',direction});
+        particle.motionDirection = edge.direction; particle.rate = null;
+        seek(particle, position);
+      } else if (particle.motionDirection !== edge.direction || changed) {
+        // Reverse in place; count changes retain the first arrow and
+        // redistribute the others evenly around it without restarting.
+        if (particle.motionDirection !== edge.direction) particle.animation.effect.updateTiming({direction});
+        particle.motionDirection = edge.direction; seek(particle, position);
+      }
+      if (particle.rate !== rate) {particle.animation.updatePlaybackRate(rate); particle.rate = rate;}
+      if (particle.animation.playState === 'paused') particle.animation.play();
+    });
+    edge.count = count; edge.spacedLength = edge.length;
+  };
+  current.motionChanged = () => Object.values(current.edges).forEach(current.updateMotion);
+  current.motionPreference?.addEventListener('change', current.motionChanged);
+  // Fit only overflowing numbers. Batch text measurements into one frame.
+  current.fitValues = id => {
+    if (typeof requestAnimationFrame !== 'function') return;
+    (id === undefined ? slotIds : [id]).forEach(key => current.fitTargets.add(key));
+    if (current.fitFrame !== undefined) return;
+    current.fitFrame = requestAnimationFrame(() => {
+      delete current.fitFrame;
+      const keys = [...current.fitTargets].filter(key => !current.nodes[key].el.hidden);
+      const nodes = keys.map(key => current.nodes[key]);
+      current.fitTargets.clear();
+      nodes.forEach(node => {node.number.style.fontSize = '';});
+      const sizes = nodes.map(node => {
+        const width = node.number.getBoundingClientRect().width;
+        const available = node.value.parentElement.getBoundingClientRect().width-node.unit.getBoundingClientRect().width-2;
+        return width > available && available > 0 ? parseFloat(getComputedStyle(node.value).fontSize)*available/width : null;
+      });
+      nodes.forEach((node,i) => {if (sizes[i] !== null) node.number.style.fontSize = sizes[i]+'px';});
+      current.updateLeftConnections(keys);
+    });
+  };
+  current.updateLeftConnections = (keys = [1,2,3]) => {
+    if (!current.center) return;
+    const sources = keys.filter(key => [1,2,3].includes(key) && !current.edges[key].hidden &&
+      (key === 2 || canvas.classList.contains('sf-narrow')));
+    if (!sources.length) return;
+    const {x,y} = current.center, left = canvas.getBoundingClientRect().left;
+    const routes = sources.map(key => {
+      const node = current.nodes[key], row = key === 2 ? y : current.center[key];
+      const end = (node.unit.textContent ? node.unit : node.number).getBoundingClientRect().right;
+      const start = Math.min(x-10,end-left+12);
+      return [key,key === 2 ? [[start,y],[x,y]] : [[start,row],[x,row],[x,y]]];
+    });
+    routes.forEach(([key,points]) => current.route(key,points));
+  };
+  // Layout changes measure geometry; horizontal sources also follow their text.
+  current.draw = () => {
+    // Use the outer width so reduced padding cannot toggle itself on resize.
+    const compact = host.getBoundingClientRect().width < 490;
+    host.toggleAttribute('data-compact', compact);
+    const box = canvas.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    // Preserve density breakpoints while the canvas gains 8 horizontal pixels.
+    const layoutWidth = box.width - (compact ? 8 : 0);
+    canvas.classList.toggle('sf-narrow', layoutWidth < 460);
+    canvas.classList.toggle('sf-small', layoutWidth < 352);
+    const local = key => {
+      const r = current.nodes[key].el.getBoundingClientRect();
+      return {left:r.left-box.left, right:r.right-box.left, top:r.top-box.top,
+        bottom:r.bottom-box.top, cx:(r.left+r.right)/2-box.left, cy:(r.top+r.bottom)/2-box.top};
+    };
+    const upper = local(1), lower = local(3), right = local(5);
+    const x = box.width/2, y = box.height*current.middlePosition/100;
+    current.center = {x,y,1:upper.cy,3:lower.cy};
+    attr(wires, 'viewBox', '0 0 '+box.width+' '+box.height);
+    const route = current.route = (key, points) => {
+      const edge = current.edges[key];
+      const d = points.map((p,i) => (i ? 'L' : 'M')+p.join(' ')).join(' ');
+      if (edge.line.getAttribute('d') === d) return;
+      // A moved origin retains the same path to the junction. Anchor the
+      // arrow's distance from that end, including after the horizontal bend.
+      const anchored = edge.length && edge.points?.length === points.length &&
+        edge.points.slice(1).every((p,i) => p[0] === points[i+1][0] && p[1] === points[i+1][1]);
+      const first = edge.particles[0];
+      const remaining = anchored && first?.animation ? (1-progress(first))*edge.length : null;
+      attr(edge.line, 'd', d);
+      const motion = 'path("'+d+'")';
+      edge.motion = motion;
+      edge.particles.forEach(particle => particle.flow.style.setProperty('offset-path', motion));
+      edge.length = points.slice(1).reduce((length,p,i) =>
+        length+Math.hypot(p[0]-points[i][0],p[1]-points[i][1]),0);
+      edge.points = points; edge.start = points[0][0];
+      if (remaining !== null && edge.length) seek(first,Math.max(0,Math.min(1,1-remaining/edge.length)));
+      current.updateMotion(edge);
+    };
+    const narrow = canvas.classList.contains('sf-narrow');
+    if (!current.edges[1].hidden && !narrow) route(1, [[x,upper.bottom],[x,y]]);
+    current.updateLeftConnections();
+    if (!current.edges[5].hidden) route(5, [[x,y],[right.left,y]]);
+    if (!current.edges[3].hidden && !narrow) route(3, [[x,lower.top],[x,y]]);
+    for (const id of [4,6]) {
+      if (current.edges[id].hidden) continue;
+      const r = local(id);
+      if (id === 4) {
+        // Attach the upper wire to visible content, not its empty detail row.
+        // Translate both ends equally so its length and the lower wire stay intact.
+        const node = current.nodes[id];
+        const inset = Math.max(0,node.label.getBoundingClientRect().top-box.top-r.top);
+        const bottom = Math.max(node.number.getBoundingClientRect().bottom,
+          node.unit.textContent.trim() ? node.unit.getBoundingClientRect().bottom : -Infinity,
+          node.secondary.textContent.trim() ? node.secondary.getBoundingClientRect().bottom : -Infinity)-box.top;
+        const shift = Math.max(0,r.bottom-bottom-inset);
+        route(id, [[r.cx,r.bottom-shift],[r.cx,right.top-shift]]);
+      } else route(id, [[r.cx,r.top],[r.cx,right.bottom]]);
+    }
+    current.fitValues();
+    attr(current.junction, 'cx', x); attr(current.junction, 'cy', y);
+  };
+  for (const key of slotIds) {
+    const el = create('div', 'sf-node sf-slot-'+key);
+    const iconBox = create('span', 'sf-icon');
+    const icon = create('ha-icon'); icon.setAttribute('aria-hidden', 'true'); iconBox.appendChild(icon);
+    iconBox.appendChild(create('ha-ripple'));
+    const content = create('span', 'sf-content');
+    const label = create('span', 'sf-label');
+    const value = create('span', 'sf-value');
+    const number = create('span'); const unit = create('span', 'sf-unit'); value.append(number, unit);
+    const secondary = create('span', 'sf-secondary');
+    content.append(label, value, secondary); el.append(iconBox, content); canvas.appendChild(el);
+    current.nodes[key] = {el, icon, label, value, number, unit, secondary, iconBox};
+    const line = create('path', 'sf-line', true), group = create('g', 'sf-edge', true);
+    group.appendChild(line); wires.appendChild(group);
+    current.edges[key] = {group, line, particles: []};
+  }
+  current.junction = create('circle', 'sf-junction', true); attr(current.junction, 'r', 3); wires.appendChild(current.junction);
+  if (typeof ResizeObserver === 'function') {
+    current.observer = new ResizeObserver(current.draw); current.observer.observe(canvas);
+  }
+  current.dispose = () => {
+    current.observer?.disconnect();
+    if (current.fitFrame !== undefined) cancelAnimationFrame(current.fitFrame);
+    current.motionPreference?.removeEventListener('change', current.motionChanged);
+    document.removeEventListener('keydown', keyMode, true);
+    document.removeEventListener('pointerdown', pointerMode, true);
+    Object.values(current.edges).forEach(edge => edge.particles.forEach(particle => particle.animation?.cancel()));
+  };
+  return current;
+}

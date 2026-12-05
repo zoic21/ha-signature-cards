@@ -193,6 +193,7 @@ function updateSubButtons(view, root, config, hass) {
     }
     const {element,icon,label,badge} = sub;
     element.dataset.position = String(button.index + 1);
+    element.dataset.pinIndex = String(button.index + 1);
     if (element.previousElementSibling !== previous || element.parentNode !== buttons) {
       buttons.insertBefore(element, previous ? previous.nextElementSibling : buttons.firstElementChild);
     }

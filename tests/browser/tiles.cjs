@@ -1,0 +1,109 @@
+// Set SIGNATURE_BUBBLE_SOURCE to the checkout of zoic21/ha_bubble_module with
+// its Playwright dependencies installed. BUBBLE_STYLE_BROWSER_PATH is optional.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const esbuild = require('esbuild');
+const source = process.env.SIGNATURE_BUBBLE_SOURCE;
+const fixture = source && require(path.resolve(source,'styles/test/browser.cjs')).fixture;
+const renderReference = source && require(path.resolve(source,'styles/test/fixtures.cjs')).render;
+
+test('room and panel preserve geometry, linked actions, filtered controls and media focus', {skip:!source}, async t => {
+  const page = await fixture(t);
+  await renderReference(page,{width:390,mode:'dark'});
+  const dir = path.resolve(__dirname,'../../src');
+  const bundle = esbuild.buildSync({stdin:{contents:"import * as tiles from './tiles.js'; window.testTiles = tiles;",resolveDir:dir},
+    format:'iife',bundle:true,write:false});
+  await page.addScriptTag({content:bundle.outputFiles[0].text});
+  await page.route('https://tiles.example.invalid/image.svg',route => route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"/>'}));
+  const result = await page.evaluate(() => {
+    const host = document.createElement('section');
+    document.body.append(host);
+    const root=host.attachShadow({mode:'open'}); host.style='width:390px;display:block';
+    const events=[];
+    host.addEventListener('hass-action',e=>events.push(e.detail.config));
+    const states = {
+      'sensor.room':{state:'21.3',attributes:{unit_of_measurement:'°C'}},
+      'light.room':{state:'on',attributes:{}}, 'binary_sensor.door':{state:'off',attributes:{}},
+      'media_player.room':{state:'playing',attributes:{media_title:'Concert',supported_features:5,media_position:35,media_duration:150,volume_level:.4}}
+    };
+    const hass={states,language:'fr',themes:{darkMode:true}};
+    const height=()=>root.querySelector('ha-card').getBoundingClientRect().height;
+    const c={name:'Room',temperature_entity:'sensor.room',sub_buttons:[
+      {entity:'binary_sensor.door',visibility:[{condition:'state',state:'on'}]},
+      {entity:'light.room',tap_action:{action:'toggle'}}]};
+    testTiles.renderRoom(root,c,hass);
+    const classic=height();
+    root.querySelector('.sub').click();
+    const pin=root.querySelector('.sub').dataset.pinIndex;
+    testTiles.renderRoom(root,{...c,room_mode:'illustrated',illustration:{image:'https://tiles.example.invalid/image.svg'}},hass);
+    const illustrated=height();
+    testTiles.renderRoom(root,{...c,room_control_columns:1,sub_buttons:['light.room','light.room'],room_mode:'illustrated'},hass);
+    const twoRows=height();
+    testTiles.renderPanel(root,{entity:'sensor.room',information:[{entity:'sensor.room',tap_action:{action:'navigate',navigation_path:'#metric'}}]},hass);
+    const classicPanel=height();
+    root.querySelectorAll('.metric .value')[1].click();
+    const media={entity:'media_player.room',media_layout:'aligned',media_progress:true};
+    testTiles.renderPanel(root,media,hass);
+    const mediaPanel=height(), volume=root.querySelector('input[type=range]');
+    volume.focus(); testTiles.renderPanel(root,media,{...hass,states:{...states}});
+    const focus=root.activeElement===volume;
+    volume.value='42';volume.dispatchEvent(new Event('change'));
+    const elapsed=root.querySelector('.elapsed').textContent;
+    const ref=document.querySelector('[data-id="room-no-controls"]').shadowRoot.querySelector('.bubble-container').getBoundingClientRect().height;
+    testTiles.disposeTiles(root);
+    return {classic,illustrated,twoRows,classicPanel,mediaPanel,events,focus,elapsed,pin,ref};
+  });
+  assert.equal(result.classic,156);
+  assert.equal(result.classic,result.ref);
+  assert.equal(result.illustrated,148);
+  assert.equal(result.twoRows,196);
+  assert.equal(result.classicPanel,118);
+  assert.equal(result.mediaPanel,132);
+  assert.equal(result.focus,true); assert.equal(result.elapsed,'0:35');
+  assert.equal(result.pin,'2');
+  assert.equal(result.events[0].tap_action.action,'toggle');
+  assert.equal(result.events[1].tap_action.navigation_path,'#metric');
+  assert.equal(result.events[2].tap_action.data.volume_level,.42);
+});
+
+test('Recorder-only panel changes day without hass updates and resumes exactly once after a hidden tab', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  const dir = path.resolve(__dirname,'../../src');
+  const bundle = esbuild.buildSync({entryPoints:[path.join(dir,'index.js')],format:'iife',bundle:true,write:false});
+  await page.clock.install({time:new Date('2026-03-01T23:59:30Z')});
+  await page.addScriptTag({content:bundle.outputFiles[0].text});
+  await page.evaluate(() => {
+    window.queries = [];
+    const panel = document.createElement('signature-card');
+    panel.setConfig({type:'custom:signature-card', layout:'panel', name:'Daily imports',
+      statistics:{statistic_ids:['utility:import'],decimals:0}});
+    panel.hass = {connection:{},states:{},themes:{},language:'en',config:{time_zone:'UTC'},
+      callWS:async message => {
+        window.queries.push(message);
+        return {'utility:import':[{start:message.start_time,change:window.queries.length * 10}]};
+      }};
+    document.body.append(panel);
+  });
+  const result = () => page.evaluate(() => ({
+    starts:window.queries.map(q => q.start_time),
+    value:document.querySelector('signature-card')?.shadowRoot.querySelector('.metric .number').textContent
+  }));
+  assert.equal((await result()).value,'10');
+  await page.clock.runFor(30100);
+  assert.deepEqual(await result(),{value:'20',starts:['2026-03-01T00:00:00.000Z','2026-03-02T00:00:00.000Z']});
+  await page.evaluate(() => {
+    Object.defineProperty(document,'hidden',{value:true,configurable:true});
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.clock.fastForward(120000);
+  assert.equal((await result()).starts.length,2);
+  await page.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  assert.equal((await result()).value,'30');
+  await page.evaluate(() => document.querySelector('signature-card').remove());
+  await page.clock.fastForward(120000);
+  assert.equal((await result()).starts.length,3);
+});

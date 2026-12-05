@@ -1,0 +1,647 @@
+{
+  "views": {
+    "tablet": {
+      "activities": {
+        "x": 0,
+        "y": 180,
+        "w": 1024,
+        "h": 52,
+        "b": 232
+      },
+      "weather": {
+        "x": 0,
+        "y": 120,
+        "w": 1024,
+        "h": 52,
+        "b": 172
+      },
+      "footer": {
+        "x": 352,
+        "y": 696,
+        "w": 320,
+        "h": 64,
+        "b": 760
+      },
+      "lastBottom": 656,
+      "scroll": [
+        {
+          "element": "document",
+          "height": 768,
+          "scrollHeight": 768
+        }
+      ]
+    },
+    "bubbleTablet": [
+      {
+        "text": "Maison Présent",
+        "width": 1024,
+        "height": 126
+      },
+      {
+        "text": "Auj. 12° 4° dim. 13° 5° lun. 14° 6° samedi 5 déc. · Ensoleillé",
+        "width": 1024,
+        "height": 211
+      },
+      {
+        "text": "Télévision Lecteur Amplificateur",
+        "width": 1024,
+        "height": 56
+      },
+      {
+        "text": "",
+        "width": 320,
+        "height": 64
+      },
+      {
+        "text": "",
+        "width": 0,
+        "height": 0
+      },
+      {
+        "text": "Confort",
+        "width": 508,
+        "height": 115
+      },
+      {
+        "text": "Air intérieur 76",
+        "width": 508,
+        "height": 56
+      },
+      {
+        "text": "Maison Maison Présent",
+        "width": 508,
+        "height": 56
+      },
+      {
+        "text": "Extérieur 4,4 °C",
+        "width": 250,
+        "height": 120
+      },
+      {
+        "text": "Intérieur 21,3 °C",
+        "width": 250,
+        "height": 120
+      },
+      {
+        "text": "Pluie 0 mm/h",
+        "width": 250,
+        "height": 120
+      },
+      {
+        "text": "Vent 10,00 km/h",
+        "width": 250,
+        "height": 120
+      },
+      {
+        "text": "Énergie & eau",
+        "width": 508,
+        "height": 115
+      },
+      {
+        "text": "Solaire 0 W Reste 0,0 kWh Réseau -178 W Batterie 844 W 37 % Gaz 0 L/min Maison 666 W Eau 0 L/min",
+        "width": 508,
+        "height": 280
+      },
+      {
+        "text": "Échéance atteinte 0,00kW",
+        "width": 508,
+        "height": 56
+      }
+    ],
+    "signature": [
+      {
+        "text": "Séjour 21,3 °C 48,0 %",
+        "width": 464,
+        "height": 156
+      },
+      {
+        "text": "Puissance 320 W",
+        "width": 464,
+        "height": 118
+      },
+      {
+        "text": "1 h 1 jour 1 semaine N E S O < 5 5–10 10–20 ≥ 20 km/h Dominant E Fréquence 99,7 % Calme 0 min",
+        "width": 464,
+        "height": 527
+      },
+      {
+        "text": "Solaire 0 W Reste 0,0 kWh Réseau -178 W Batterie 844 W 37 % Gaz 0 L/min Maison 666 W Eau 0 L/min",
+        "width": 464,
+        "height": 280
+      },
+      {
+        "text": "40,0 % 60,0 %",
+        "width": 464,
+        "height": 50
+      },
+      {
+        "text": "Météo Ensoleillé 12,0 °C 48 % 10 km/h Jours Heures Auj. 12° 4° dim. 13° 5° lun. 14° 6° samedi 5 déc. · Ensoleillé",
+        "width": 464,
+        "height": 383
+      },
+      {
+        "text": "Hue light 50 %",
+        "width": 464,
+        "height": 464
+      },
+      {
+        "text": "Hue brightness 50 %",
+        "width": 464,
+        "height": 104
+      },
+      {
+        "text": "Prochain arrosage prévu Demain 07:00",
+        "width": 464,
+        "height": 56
+      },
+      {
+        "text": "4 déc. 07:00 Programme automatique 12:00",
+        "width": 464,
+        "height": 38
+      },
+      {
+        "text": "Jours L",
+        "width": 464,
+        "height": 90
+      },
+      {
+        "text": "PIN QA Activé",
+        "width": 464,
+        "height": 56
+      },
+      {
+        "text": "Réactions QA",
+        "width": 464,
+        "height": 49
+      }
+    ],
+    "signatureModes": [
+      {
+        "text": "Auj. 12° 4° dim. 13° 5° lun. 14° 6° samedi 5 déc. · Ensoleillé",
+        "width": 464,
+        "height": 230
+      },
+      {
+        "text": "Auj. 12° 4° dim. 13° 5° lun. 14° 6° samedi 5 déc. · Ensoleillé",
+        "width": 464,
+        "height": 211
+      },
+      {
+        "text": "Hue scene",
+        "width": 464,
+        "height": 112
+      },
+      {
+        "text": "Hue animation 50 %",
+        "width": 464,
+        "height": 56
+      },
+      {
+        "text": "Hue popup 50 % QA Hue 50 %",
+        "width": 464,
+        "height": 240
+      },
+      {
+        "text": "",
+        "width": 0,
+        "height": 0
+      },
+      {
+        "text": "heading 320 W",
+        "width": 464,
+        "height": 100
+      },
+      {
+        "text": "strip 320 W",
+        "width": 464,
+        "height": 108
+      },
+      {
+        "text": "illustrated 21,3 °C",
+        "width": 464,
+        "height": 148
+      }
+    ],
+    "bubble": [
+      {
+        "text": "Séjour 21,3 °C 48,0 %",
+        "width": 464,
+        "height": 156
+      },
+      {
+        "text": "Puissance 320 W",
+        "width": 464,
+        "height": 118
+      },
+      {
+        "text": "1 h 1 jour 1 semaine N E S O < 5 5–10 10–20 ≥ 20 km/h Dominant E Fréquence 99,7 % Calme 0 min",
+        "width": 464,
+        "height": 527
+      },
+      {
+        "text": "Solaire 0 W Reste 0,0 kWh Réseau -178 W Batterie 844 W 37 % Gaz 0 L/min Maison 666 W Eau 0 L/min",
+        "width": 464,
+        "height": 280
+      },
+      {
+        "text": "40,0 % 60,0 %",
+        "width": 464,
+        "height": 50
+      },
+      {
+        "text": "Météo Ensoleillé 12,0 °C 48 % 10 km/h Jours Heures Auj. 12° 4° dim. 13° 5° lun. 14° 6° samedi 5 déc. · Ensoleillé",
+        "width": 464,
+        "height": 383
+      },
+      {
+        "text": "Hue light 50 %",
+        "width": 464,
+        "height": 464
+      },
+      {
+        "text": "Hue brightness 50 %",
+        "width": 464,
+        "height": 104
+      },
+      {
+        "text": "Prochain arrosage prévu Demain 07:00",
+        "width": 464,
+        "height": 56
+      },
+      {
+        "text": "4 déc. 07:00 Programme automatique 12:00",
+        "width": 464,
+        "height": 38
+      },
+      {
+        "text": "Jours L",
+        "width": 464,
+        "height": 90
+      },
+      {
+        "text": "PIN QA",
+        "width": 464,
+        "height": 56
+      },
+      {
+        "text": "Réactions QA",
+        "width": 464,
+        "height": 115
+      }
+    ],
+    "bubbleModes": [
+      {
+        "text": "Auj. 12° 4° dim. 13° 5° lun. 14° 6° samedi 5 déc. · Ensoleillé",
+        "width": 464,
+        "height": 230
+      },
+      {
+        "text": "Auj. 12° 4° dim. 13° 5° lun. 14° 6° samedi 5 déc. · Ensoleillé",
+        "width": 464,
+        "height": 211
+      },
+      {
+        "text": "Hue scene",
+        "width": 464,
+        "height": 112
+      },
+      {
+        "text": "Hue animation 50 %",
+        "width": 464,
+        "height": 56
+      },
+      {
+        "text": "Hue popup 50 %",
+        "width": 464,
+        "height": 56
+      },
+      {
+        "text": "",
+        "width": 0,
+        "height": 0
+      },
+      {
+        "text": "heading 320 W",
+        "width": 464,
+        "height": 110
+      },
+      {
+        "text": "strip 320 W",
+        "width": 464,
+        "height": 108
+      },
+      {
+        "text": "illustrated 320 W",
+        "width": 464,
+        "height": 148
+      }
+    ],
+    "mobile": {
+      "width": 296,
+      "scrollWidth": 836,
+      "height": 52,
+      "count": 3
+    },
+    "desktop": {
+      "width": 1440,
+      "scrollWidth": 1440,
+      "height": 52,
+      "count": 3
+    },
+    "touchTablet": {
+      "touch": 5,
+      "coarse": true,
+      "scrollHeight": 768,
+      "lastBottom": 656,
+      "footerTop": 696,
+      "footerBottom": 760,
+      "railHeight": 52
+    }
+  },
+  "checks": [
+    {
+      "label": "Maison 1024 × 768 et navigation dans la popup Bubble",
+      "pass": true,
+      "evidence": {
+        "activities": {
+          "x": 0,
+          "y": 180,
+          "w": 1024,
+          "h": 52,
+          "b": 232
+        },
+        "weather": {
+          "x": 0,
+          "y": 120,
+          "w": 1024,
+          "h": 52,
+          "b": 172
+        },
+        "footer": {
+          "x": 352,
+          "y": 696,
+          "w": 320,
+          "h": 64,
+          "b": 760
+        },
+        "lastBottom": 656,
+        "scroll": [
+          {
+            "element": "document",
+            "height": 768,
+            "scrollHeight": 768
+          }
+        ]
+      }
+    },
+    {
+      "label": "Carrousel, pause et reprise du lecteur simulé via les services HA",
+      "pass": true
+    },
+    {
+      "label": "Vue Maison Bubble 1024 × 768",
+      "pass": true
+    },
+    {
+      "label": "signature · données, calendrier et valeurs Recorder",
+      "pass": true,
+      "evidence": [
+        {
+          "text": "Séjour 21,3 °C 48,0 %",
+          "width": 464,
+          "height": 156
+        },
+        {
+          "text": "Puissance 320 W",
+          "width": 464,
+          "height": 118
+        },
+        {
+          "text": "1 h 1 jour 1 semaine N E S O < 5 5–10 10–20 ≥ 20 km/h Dominant E Fréquence 99,7 % Calme 0 min",
+          "width": 464,
+          "height": 527
+        },
+        {
+          "text": "Solaire 0 W Reste 0,0 kWh Réseau -178 W Batterie 844 W 37 % Gaz 0 L/min Maison 666 W Eau 0 L/min",
+          "width": 464,
+          "height": 280
+        },
+        {
+          "text": "40,0 % 60,0 %",
+          "width": 464,
+          "height": 50
+        },
+        {
+          "text": "Météo Ensoleillé 12,0 °C 48 % 10 km/h Jours Heures Auj. 12° 4° dim. 13° 5° lun. 14° 6° samedi 5 déc. · Ensoleillé",
+          "width": 464,
+          "height": 383
+        }
+      ]
+    },
+    {
+      "label": "signature · actions de pièce, météo et arrosage",
+      "pass": true
+    },
+    {
+      "label": "signature · PIN annulé, erroné puis correct et unique",
+      "pass": true
+    },
+    {
+      "label": "signature · un événement du bus, une incrémentation",
+      "pass": true
+    },
+    {
+      "label": "signature · inversion de la puissance et des flèches du réseau",
+      "pass": true
+    },
+    {
+      "label": "signature · activation d’une scène et commandes d’animation",
+      "pass": true
+    },
+    {
+      "label": "signature · présentations météo, Hue, panneaux et pièce illustrée",
+      "pass": true
+    },
+    {
+      "label": "bubble · données, calendrier et valeurs Recorder",
+      "pass": true,
+      "evidence": [
+        {
+          "text": "Séjour 21,3 °C 48,0 %",
+          "width": 464,
+          "height": 156
+        },
+        {
+          "text": "Puissance 320 W",
+          "width": 464,
+          "height": 118
+        },
+        {
+          "text": "1 h 1 jour 1 semaine N E S O < 5 5–10 10–20 ≥ 20 km/h Dominant E Fréquence 99,7 % Calme 0 min",
+          "width": 464,
+          "height": 527
+        },
+        {
+          "text": "Solaire 0 W Reste 0,0 kWh Réseau -178 W Batterie 844 W 37 % Gaz 0 L/min Maison 666 W Eau 0 L/min",
+          "width": 464,
+          "height": 280
+        },
+        {
+          "text": "40,0 % 60,0 %",
+          "width": 464,
+          "height": 50
+        },
+        {
+          "text": "Météo Ensoleillé 12,0 °C 48 % 10 km/h Jours Heures Auj. 12° 4° dim. 13° 5° lun. 14° 6° samedi 5 déc. · Ensoleillé",
+          "width": 464,
+          "height": 383
+        }
+      ]
+    },
+    {
+      "label": "bubble · actions de pièce, météo et arrosage",
+      "pass": true
+    },
+    {
+      "label": "bubble · PIN annulé, erroné puis correct et unique",
+      "pass": true
+    },
+    {
+      "label": "bubble · un événement du bus, une incrémentation",
+      "pass": true
+    },
+    {
+      "label": "bubble · inversion de la puissance et des flèches du réseau",
+      "pass": true
+    },
+    {
+      "label": "bubble · activation d’une scène et commandes d’animation",
+      "pass": true
+    },
+    {
+      "label": "bubble · présentations météo, Hue, panneaux et pièce illustrée",
+      "pass": true
+    },
+    {
+      "label": "Parité des mesures affichées par les deux implémentations",
+      "pass": true
+    },
+    {
+      "label": "Alert Manager sur une mesure de pièce et une source du schéma de flux",
+      "pass": true,
+      "evidence": {
+        "integration": "synthetic state contract on real HA",
+        "entities": [
+          "sensor.lab_humidity",
+          "sensor.qa_network"
+        ]
+      }
+    },
+    {
+      "label": "Luminosité native, écriture de service et retour d’état",
+      "pass": true
+    },
+    {
+      "label": "Carrousel mobile",
+      "pass": true,
+      "evidence": {
+        "width": 296,
+        "scrollWidth": 836,
+        "height": 52,
+        "count": 3
+      }
+    },
+    {
+      "label": "Carrousel desktop",
+      "pass": true,
+      "evidence": {
+        "width": 1440,
+        "scrollWidth": 1440,
+        "height": 52,
+        "count": 3
+      }
+    },
+    {
+      "label": "iPad paysage tactile 1024 × 768 et accès au popup au toucher",
+      "pass": true,
+      "evidence": {
+        "touch": 5,
+        "coarse": true,
+        "scrollHeight": 768,
+        "lastBottom": 656,
+        "footerTop": 696,
+        "footerBottom": 760,
+        "railHeight": 52
+      }
+    },
+    {
+      "label": "Éditeur Lovelace, familles, préréglages, 6 emplacements, PIN et réactions",
+      "pass": true,
+      "evidence": {
+        "savedLayout": "flow",
+        "slots": 6,
+        "retainedUnknownField": true,
+        "rules": 1,
+        "pinStoredAsHash": true
+      }
+    }
+  ],
+  "pageErrors": [],
+  "failedWebSockets": [
+    {
+      "type": "bubble_card_tools/list_modules",
+      "code": "unknown_command"
+    },
+    {
+      "type": "bubble_card_tools/list_modules",
+      "code": "unknown_command"
+    },
+    {
+      "type": "bubble_card_tools/list_modules",
+      "code": "unknown_command"
+    },
+    {
+      "type": "bubble_card_tools/list_modules",
+      "code": "unknown_command"
+    },
+    {
+      "type": "bubble_card_tools/list_modules",
+      "code": "unknown_command"
+    },
+    {
+      "type": "bubble_card_tools/list_modules",
+      "code": "unknown_command"
+    },
+    {
+      "type": "bubble_card_tools/list_modules",
+      "code": "unknown_command"
+    },
+    {
+      "type": "bubble_card_tools/list_modules",
+      "code": "unknown_command"
+    },
+    {
+      "type": "bubble_card_tools/list_modules",
+      "code": "unknown_command"
+    },
+    {
+      "type": "bubble_card_tools/list_modules",
+      "code": "unknown_command"
+    },
+    {
+      "type": "bubble_card_tools/list_modules",
+      "code": "unknown_command"
+    },
+    {
+      "type": "bubble_card_tools/list_modules",
+      "code": "unknown_command"
+    },
+    {
+      "type": "bubble_card_tools/list_modules",
+      "code": "unknown_command"
+    }
+  ],
+  "haVersion": "2026.12.0",
+  "browser": "158.0.8127.0",
+  "bundleSHA256": "1a87416ac9dfd91790f7a170093079b1f748cc16b11e7232d1ac78877cc13d20"
+}

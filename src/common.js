@@ -87,12 +87,13 @@ export function createArtwork(hass, entityId, config = {}) {
 }
 
 // Home Assistant handles navigation, permissions, service targets and confirmation dialogs.
-export function runAction(hass, host, entityId, action = { action: "more-info" }) {
+export function runAction(hass, host, entityId, action = { action: "more-info" }, origin) {
   const value = typeof action === "string" ? { action } : action;
   if (!value || value.action === "none") return;
-  host.dispatchEvent(new CustomEvent("hass-action", {
+  const target = origin?.getRootNode?.().host === host ? origin : host;
+  target.dispatchEvent(new CustomEvent("hass-action", {
     detail: { config: { entity: entityId, tap_action: value }, action: "tap" },
-    bubbles: true, composed: true
+    bubbles: true, composed: true, cancelable: true
   }));
 }
 
@@ -111,7 +112,7 @@ export function bindActions(element, hass, host, entityId, config = {}) {
     return action && action !== "none" && action.action !== "none";
   };
   const fire = name => {
-    if (element.isConnected) runAction(ctx.hass, ctx.host, ctx.entityId, ctx.config[name + "_action"]);
+    if (element.isConnected) runAction(ctx.hass, ctx.host, ctx.entityId, ctx.config[name + "_action"], element);
   };
   const childControl = event => {
     for (const el of event.composedPath()) {

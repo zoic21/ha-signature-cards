@@ -27,6 +27,38 @@ jobs:
       - id: package
         run: node -p '"version=" + require("./package.json").version' >> "$GITHUB_OUTPUT"
 
+  browser:
+    name: Browser comparisons
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/checkout@v4
+        with:
+          repository: zoic21/ha_bubble_module
+          ref: 53a1fd5a45cdefc95e7bce674bce2f3ac944ba1e
+          path: comparison/modules
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Clooos/Bubble-Card
+          ref: 061ed8376134307ba1086446869d0ab736265fcf
+          path: comparison/bubble
+          persist-credentials: false
+          sparse-checkout: dist
+      - run: npm ci
+      - run: npm ci
+        working-directory: comparison/modules
+      - run: npx playwright install --with-deps chromium
+        working-directory: comparison/modules
+      - run: npm run test:browser
+        env:
+          SIGNATURE_BUBBLE_SOURCE: ${{ github.workspace }}/comparison/modules
+          BUBBLE_VARIANTS_NATIVE_SCRIPT_PATH: ${{ github.workspace }}/comparison/bubble/dist/bubble-card.js
+
   hacs_package:
     name: HACS custom repository
     runs-on: ubuntu-latest
@@ -48,7 +80,7 @@ jobs:
 
   release:
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-    needs: [test, hacs_package]
+    needs: [test, browser, hacs_package]
     runs-on: ubuntu-latest
     concurrency:
       group: release-${{ needs.test.outputs.version }}

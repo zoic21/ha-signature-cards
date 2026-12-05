@@ -1,0 +1,1337 @@
+# Tableau de bord de laboratoire. Installer les helpers de entities.yaml et families_entities.yaml.
+# La procédure de tests/live explique le calendrier, les statistiques et le condensat du PIN local.
+title: Signature Families
+views:
+- title: Maison Signature
+  path: maison
+  type: panel
+  cards:
+  - type: vertical-stack
+    cards:
+    - type: custom:signature-card
+      layout: header
+      name: Maison
+      sub_buttons:
+      - name: Présent
+        entity: input_boolean.lab_power
+        icon: mdi:home
+        show_name: true
+        show_background: true
+        color: green
+      - icon: mdi:garage
+        name: Garage
+        show_name: false
+        tap_action:
+          action: navigate
+          navigation_path: '#activites'
+      - icon: mdi:door
+        name: Entrée
+        show_name: false
+        tap_action:
+          action: navigate
+          navigation_path: '#activites'
+      - icon: mdi:lightbulb
+        name: Éclairage
+        show_name: false
+        tap_action:
+          action: navigate
+          navigation_path: '#activites'
+      - icon: mdi:cog
+        name: Réglages
+        show_name: false
+        tap_action:
+          action: navigate
+          navigation_path: '#activites'
+    - type: custom:signature-card
+      layout: weather
+      presentation: strip
+      entity: weather.qa_forecast
+      name: Météo
+      count: 3
+    - type: custom:signature-card
+      layout: activities
+      name: Activités
+      items:
+      - name: Télévision
+        entity: media_player.lab_tv
+        control: power
+        visibility:
+        - condition: state
+          entity: media_player.lab_tv
+          state_not: 'off'
+        icon: mdi:television
+      - name: Lecteur
+        entity: media_player.lab_stream
+        control: play_pause
+        visibility:
+        - condition: state
+          entity: media_player.lab_stream
+          state_not: 'off'
+        icon: mdi:play-box-outline
+      - name: Amplificateur
+        entity: media_player.lab_amp
+        control: volume
+        visibility:
+        - condition: state
+          entity: media_player.lab_amp
+          state_not: 'off'
+        icon: mdi:audio-video
+      hide_empty: true
+      grid_options:
+        columns: 12
+        rows: auto
+    - type: conditional
+      conditions:
+      - condition: screen
+        media_query: '(min-width: 700px)'
+      card:
+        type: horizontal-stack
+        cards:
+        - type: vertical-stack
+          cards:
+          - &id001
+            type: custom:signature-card
+            layout: header
+            name: Confort
+            variant: section
+          - &id002
+            type: horizontal-stack
+            cards:
+            - type: custom:signature-card
+              layout: square
+              name: Extérieur
+              entity: sensor.qa_outdoor
+              icon: mdi:tree
+            - type: custom:signature-card
+              layout: square
+              name: Intérieur
+              entity: sensor.lab_temperature
+              icon: mdi:home
+          - &id003
+            type: horizontal-stack
+            cards:
+            - type: custom:signature-card
+              layout: square
+              name: Pluie
+              entity: sensor.qa_rain
+              icon: mdi:weather-rainy
+            - type: custom:signature-card
+              layout: square
+              name: Vent
+              entity: sensor.qa_wind_speed
+              icon: mdi:windsock
+          - &id004
+            type: custom:signature-card
+            layout: compact
+            name: Air intérieur
+            entity: sensor.qa_air
+            icon: mdi:air-filter
+          - &id005
+            type: custom:signature-card
+            layout: compact
+            name: Présence
+            show_name: false
+            show_icon: false
+            show_state: false
+            sub_buttons:
+            - name: Maison
+              icon: mdi:account-circle
+              show_name: true
+              show_background: false
+              color: green
+            - name: Maison
+              icon: mdi:account-circle-outline
+              show_name: true
+              show_background: false
+              color: green
+            - name: Présent
+              icon: mdi:cat
+              show_name: true
+              show_background: false
+              color: green
+        - type: vertical-stack
+          cards:
+          - &id006
+            type: custom:signature-card
+            layout: header
+            name: Énergie & eau
+            variant: section
+          - &id007
+            type: custom:signature-card
+            layout: flow
+            name: Flux
+            slots: &id009
+              1:
+                name: Solaire
+                primary: sensor.qa_solar
+                icon: mdi:white-balance-sunny
+                tap_action:
+                  action: navigate
+                  navigation_path: '#activites'
+                color: '#ffb537'
+                secondary: Reste 0,0 kWh
+              2:
+                name: Réseau
+                primary: sensor.qa_network
+                icon: mdi:transmission-tower
+                color: '#53aec9'
+              3:
+                name: Batterie
+                primary: sensor.qa_battery
+                icon: mdi:battery
+                color: '#41aa79'
+                secondary: 37 %
+              4:
+                name: Gaz
+                primary: sensor.qa_gas
+                icon: mdi:fire
+                color: '#e7a544'
+              5:
+                name: Maison
+                primary: sensor.qa_home
+                icon: mdi:home
+                color: '#a290b6'
+              6:
+                name: Eau
+                primary: sensor.qa_water
+                icon: mdi:water
+                color: '#6ab5f4'
+            height: 205
+            alert_manager:
+              sensors:
+                active: sensor.qa_alert_active
+                pending: sensor.qa_alert_pending
+            grid_options:
+              columns: 12
+              rows: auto
+          - &id008
+            type: custom:signature-card
+            layout: compact
+            name: Échéance atteinte
+            entity: sensor.qa_charge
+            icon: mdi:car-electric
+    - type: conditional
+      conditions:
+      - condition: screen
+        media_query: '(max-width: 699px)'
+      card:
+        type: vertical-stack
+        cards:
+        - *id001
+        - *id002
+        - *id003
+        - *id004
+        - *id005
+        - *id006
+        - *id007
+        - *id008
+    - type: custom:signature-card
+      layout: navigation
+      items:
+      - name: Maison
+        icon: mdi:home
+        path: /signature-families/maison
+      - name: Détails
+        icon: mdi:view-dashboard
+        path: /signature-families/signature
+      - name: Activités
+        icon: mdi:television
+        path: '#activites'
+      footer_width: 320
+      footer_bottom_offset: 8
+    - &id018
+      type: custom:bubble-card
+      card_type: pop-up
+      hash: '#activites'
+      name: Activités
+      background_update: true
+      modules:
+      - signature_group
+      cards:
+      - type: custom:bubble-card
+        card_type: media-player
+        entity: media_player.lab_tv
+        name: Télévision
+        visibility:
+        - condition: state
+          entity: media_player.lab_tv
+          state_not: 'off'
+        modules:
+        - signature_compact
+      - type: custom:bubble-card
+        card_type: media-player
+        entity: media_player.lab_stream
+        name: Lecteur
+        visibility:
+        - condition: state
+          entity: media_player.lab_stream
+          state_not: 'off'
+        modules:
+        - signature_compact
+      - type: custom:bubble-card
+        card_type: media-player
+        entity: media_player.lab_amp
+        name: Amplificateur
+        visibility:
+        - condition: state
+          entity: media_player.lab_amp
+          state_not: 'off'
+        modules:
+        - signature_compact
+      grid_options:
+        columns: 12
+        rows: auto
+- title: Maison Bubble
+  path: maison-bubble
+  type: panel
+  cards:
+  - type: vertical-stack
+    cards:
+    - type: custom:bubble-card
+      card_type: button
+      button_type: name
+      name: Maison
+      card_layout: large
+      modules:
+      - signature_header
+      sub_button:
+        main:
+        - name: Présent
+          entity: input_boolean.lab_power
+          icon: mdi:home
+          show_name: true
+          show_background: true
+          color: green
+        - icon: mdi:garage
+          name: Garage
+          show_name: false
+          tap_action:
+            action: navigate
+            navigation_path: '#activites'
+        - icon: mdi:door
+          name: Entrée
+          show_name: false
+          tap_action:
+            action: navigate
+            navigation_path: '#activites'
+        - icon: mdi:lightbulb
+          name: Éclairage
+          show_name: false
+          tap_action:
+            action: navigate
+            navigation_path: '#activites'
+        - icon: mdi:cog
+          name: Réglages
+          show_name: false
+          tap_action:
+            action: navigate
+            navigation_path: '#activites'
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      name: Météo
+      card_layout: large
+      modules:
+      - signature_weather
+      entity: weather.qa_forecast
+      signature_weather:
+        layout: ribbon
+        count: 3
+    - type: custom:bubble-card
+      card_type: button
+      button_type: name
+      name: Activités
+      show_icon: false
+      show_name: false
+      show_state: false
+      scrolling_effect: false
+      button_action:
+        tap_action:
+          action: navigate
+          navigation_path: '#activites'
+      modules:
+      - signature_compact
+      - signature_group
+      signature_group:
+        presentation: chips
+        hide_empty: true
+      grid_options:
+        columns: 12
+        rows: auto
+    - type: conditional
+      conditions:
+      - condition: screen
+        media_query: '(min-width: 700px)'
+      card:
+        type: horizontal-stack
+        cards:
+        - type: vertical-stack
+          cards:
+          - &id010
+            type: custom:bubble-card
+            card_type: button
+            button_type: name
+            name: Confort
+            card_layout: large
+            modules:
+            - signature_header
+            signature_header:
+              variant: section
+          - &id011
+            type: horizontal-stack
+            cards:
+            - type: custom:bubble-card
+              card_type: button
+              button_type: state
+              name: Extérieur
+              card_layout: large
+              modules:
+              - signature_square
+              icon: mdi:tree
+              show_state: true
+              rows: 2
+              entity: sensor.qa_outdoor
+            - type: custom:bubble-card
+              card_type: button
+              button_type: state
+              name: Intérieur
+              card_layout: large
+              modules:
+              - signature_square
+              icon: mdi:home
+              show_state: true
+              rows: 2
+              entity: sensor.lab_temperature
+          - &id012
+            type: horizontal-stack
+            cards:
+            - type: custom:bubble-card
+              card_type: button
+              button_type: state
+              name: Pluie
+              card_layout: large
+              modules:
+              - signature_square
+              icon: mdi:weather-rainy
+              show_state: true
+              rows: 2
+              entity: sensor.qa_rain
+            - type: custom:bubble-card
+              card_type: button
+              button_type: state
+              name: Vent
+              card_layout: large
+              modules:
+              - signature_square
+              icon: mdi:windsock
+              show_state: true
+              rows: 2
+              entity: sensor.qa_wind_speed
+          - &id013
+            type: custom:bubble-card
+            card_type: button
+            button_type: state
+            name: Air intérieur
+            card_layout: large
+            modules:
+            - signature_compact
+            icon: mdi:air-filter
+            show_state: true
+            entity: sensor.qa_air
+            signature_compact:
+              compact_mode: value
+          - &id014
+            type: custom:bubble-card
+            card_type: button
+            button_type: name
+            name: Présence
+            card_layout: large
+            modules:
+            - signature_compact
+            show_name: false
+            show_icon: false
+            show_state: false
+            sub_button:
+              main:
+              - name: Maison
+                icon: mdi:account-circle
+                show_name: true
+                show_background: false
+                color: green
+              - name: Maison
+                icon: mdi:account-circle-outline
+                show_name: true
+                show_background: false
+                color: green
+              - name: Présent
+                icon: mdi:cat
+                show_name: true
+                show_background: false
+                color: green
+        - type: vertical-stack
+          cards:
+          - &id015
+            type: custom:bubble-card
+            card_type: button
+            button_type: name
+            name: Énergie & eau
+            card_layout: large
+            modules:
+            - signature_header
+            signature_header:
+              variant: section
+          - &id016
+            type: custom:bubble-card
+            card_type: button
+            button_type: state
+            name: Flux
+            card_layout: large
+            modules:
+            - signature_flow
+            entity: sensor.qa_power
+            signature_flow:
+              slots: *id009
+              height: 205
+            grid_options:
+              columns: 12
+              rows: auto
+          - &id017
+            type: custom:bubble-card
+            card_type: button
+            button_type: state
+            name: Échéance atteinte
+            card_layout: large
+            modules:
+            - signature_compact
+            icon: mdi:car-electric
+            show_state: true
+            entity: sensor.qa_charge
+            signature_compact:
+              compact_mode: value
+    - type: conditional
+      conditions:
+      - condition: screen
+        media_query: '(max-width: 699px)'
+      card:
+        type: vertical-stack
+        cards:
+        - *id010
+        - *id011
+        - *id012
+        - *id013
+        - *id014
+        - *id015
+        - *id016
+        - *id017
+    - type: custom:bubble-card
+      card_type: sub-buttons
+      card_layout: large
+      rows: 1
+      footer_mode: true
+      footer_full_width: false
+      footer_width: 320
+      footer_bottom_offset: 8
+      sub_button:
+        bottom:
+        - name: Maison
+          icon: mdi:home
+          show_name: false
+          show_background: false
+          tap_action:
+            action: navigate
+            navigation_path: /signature-families/maison-bubble
+        - name: Détails
+          icon: mdi:view-dashboard
+          show_name: false
+          show_background: false
+          tap_action:
+            action: navigate
+            navigation_path: /signature-families/bubble
+        - name: Activités
+          icon: mdi:television
+          show_name: false
+          show_background: false
+          tap_action:
+            action: navigate
+            navigation_path: '#activites'
+      modules:
+      - signature_navigation
+    - *id018
+- title: Signature
+  path: signature
+  subview: true
+  back_path: /signature-families/maison
+  type: sections
+  max_columns: 2
+  sections:
+  - type: grid
+    cards:
+    - type: custom:signature-card
+      layout: room
+      name: Séjour
+      icon: mdi:sofa
+      temperature_entity: sensor.lab_temperature
+      humidity_entity: sensor.lab_humidity
+      sub_buttons:
+      - &id019
+        entity: light.qa_hue
+        css_class: room-control-1
+        tap_action:
+          action: toggle
+      alert_manager:
+        sensors:
+          active: sensor.qa_alert_active
+          pending: sensor.qa_alert_pending
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:signature-card
+      layout: panel
+      name: Puissance
+      entity: sensor.qa_power
+      show_state: true
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:signature-card
+      layout: wind_rose
+      entity: input_number.qa_direction
+      speed_entity: sensor.qa_wind_speed
+      hours: 1
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - *id007
+  - type: grid
+    cards:
+    - type: custom:signature-card
+      layout: energy_balance
+      imports: &id020
+      - sensor.qa_grid_energy
+      solar: &id021
+      - sensor.qa_solar_energy
+      unit: kWh
+      time_zone: Europe/Paris
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:signature-card
+      layout: weather
+      presentation: summary
+      entity: weather.qa_forecast
+      name: Météo
+      count: 3
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:signature-card
+      layout: compact
+      name: Hue light
+      preset: hue
+      entity: light.qa_hue
+      mode: light
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:signature-card
+      layout: compact
+      name: Hue brightness
+      preset: hue
+      entity: light.qa_hue
+      mode: brightness
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:signature-card
+      layout: compact
+      preset: irrigation
+      entity: calendar.qa_garden
+      sub_buttons: []
+      role: next
+      popup: ''
+      calendar: calendar.qa_garden
+      stations:
+      - Potager
+      logging_entity: sensor.qa_log
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:signature-card
+      layout: compact
+      preset: irrigation
+      entity: calendar.qa_garden
+      sub_buttons: []
+      role: history
+      popup: ''
+      calendar: calendar.qa_garden
+      stations:
+      - Potager
+      logging_entity: sensor.qa_log
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:signature-card
+      layout: compact
+      name: Jours
+      preset: irrigation
+      role: weekdays
+      show_icon: false
+      show_state: false
+      sub_buttons:
+      - entity: input_boolean.qa_water_monday
+        name: L
+        show_name: true
+        css_class: irrigation-weekday
+        tap_action:
+          action: toggle
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:signature-card
+      layout: compact
+      entity: input_boolean.qa_pin
+      name: PIN QA
+      tap_action:
+        action: toggle
+      pin: &id023
+        code_hash: REPLACE_WITH_QA_PIN_SHA256
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:signature-card
+      layout: header
+      name: Réactions QA
+      reactions:
+        rules:
+        - trigger: event
+          event_type: signature_qa_reaction
+          action:
+            action: perform-action
+            perform_action: counter.increment
+            target:
+              entity_id: counter.qa_reactions
+      grid_options:
+        columns: 12
+        rows: auto
+- title: Signature-Modes
+  path: signature-modes
+  subview: true
+  back_path: /signature-families/maison
+  type: sections
+  max_columns: 2
+  sections:
+  - type: grid
+    cards:
+    - type: custom:signature-card
+      layout: weather
+      presentation: ranges
+      entity: weather.qa_forecast
+      name: Météo
+      count: 3
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:signature-card
+      layout: weather
+      presentation: ribbon
+      entity: weather.qa_forecast
+      name: Météo
+      count: 3
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:signature-card
+      layout: compact
+      name: Hue scene
+      preset: hue
+      entity: scene.qa_evening
+      mode: scene
+      selected: true
+      palette: '#6A2790, #D8662D, #FFBB43'
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:signature-card
+      layout: compact
+      name: Hue animation
+      preset: hue
+      entity: light.qa_hue
+      mode: animation
+      sub_buttons:
+      - name: Démarrer
+        icon: mdi:play
+        css_class: hue-animation-start
+        entity: input_boolean.qa_reaction
+        tap_action:
+          action: perform-action
+          perform_action: input_boolean.turn_on
+          target:
+            entity_id: input_boolean.qa_reaction
+      - name: Arrêter
+        icon: mdi:stop
+        css_class: hue-animation-stop
+        entity: input_boolean.qa_reaction
+        tap_action:
+          action: perform-action
+          perform_action: input_boolean.turn_off
+          target:
+            entity_id: input_boolean.qa_reaction
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:signature-card
+      layout: compact
+      name: Hue popup
+      preset: hue
+      entity: light.qa_hue
+      mode: popup
+      lights:
+      - light.qa_hue
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:signature-card
+      layout: compact
+      preset: irrigation
+      entity: calendar.qa_garden
+      sub_buttons: []
+      role: empty
+      popup: ''
+      calendar: calendar.qa_garden
+      stations:
+      - Potager
+      logging_entity: sensor.qa_log
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:signature-card
+      layout: panel
+      name: heading
+      entity: sensor.qa_power
+      variant: heading
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:signature-card
+      layout: panel
+      name: strip
+      entity: sensor.qa_power
+      variant: strip
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:signature-card
+      layout: room
+      name: illustrated
+      entity: sensor.qa_power
+      room_mode: illustrated
+      temperature_entity: sensor.lab_temperature
+      grid_options:
+        columns: 12
+        rows: auto
+- title: Bubble
+  path: bubble
+  subview: true
+  back_path: /signature-families/maison
+  type: sections
+  max_columns: 2
+  sections:
+  - type: grid
+    cards:
+    - type: custom:bubble-card
+      card_type: button
+      button_type: name
+      name: Séjour
+      card_layout: large
+      modules:
+      - signature_room
+      icon: mdi:sofa
+      sub_button:
+        main:
+        - entity: sensor.lab_temperature
+          css_class: room-temperature
+          show_state: true
+          show_icon: false
+        - entity: sensor.lab_humidity
+          css_class: room-humidity
+          show_state: true
+        - *id019
+      rows: 3
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      name: Puissance
+      card_layout: large
+      modules:
+      - signature_panel
+      rows: 2
+      show_state: true
+      entity: sensor.qa_power
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      name: Rose des vents
+      card_layout: large
+      modules:
+      - signature_wind_rose
+      entity: input_number.qa_direction
+      signature_wind_rose:
+        speed_entity: sensor.qa_wind_speed
+        hours: 1
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - *id016
+  - type: grid
+    cards:
+    - type: custom:bubble-card
+      card_type: button
+      button_type: name
+      name: Répartition maison
+      card_layout: large
+      modules:
+      - signature_energy_balance
+      signature_energy_balance:
+        imports: *id020
+        solar: *id021
+        unit: kWh
+        time_zone: Europe/Paris
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      name: Météo
+      card_layout: large
+      modules:
+      - signature_weather
+      entity: weather.qa_forecast
+      signature_weather:
+        layout: summary
+        count: 3
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      name: Hue light
+      card_layout: large
+      modules:
+      - signature_compact
+      - signature_hue
+      tap_action:
+        action: toggle
+      entity: light.qa_hue
+      signature_hue:
+        mode: light
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      name: Hue brightness
+      card_layout: large
+      modules:
+      - signature_compact
+      - signature_hue
+      sub_button:
+        main:
+        - entity: light.qa_hue
+          css_class: hue-brightness-value
+          show_state: true
+          show_icon: false
+          state_content: '{{ (state_attr(entity, ''brightness'') | int(0) / 255 * 100) | round(0) }} %'
+        bottom:
+        - entity: light.qa_hue
+          sub_button_type: slider
+          always_visible: true
+          fill_width: true
+          custom_height: 36
+          show_button_info: false
+          slider_value_position: hidden
+          allow_light_slider_to_0: true
+          tap_to_slide: true
+          relative_slide: false
+      show_state: false
+      entity: light.qa_hue
+      signature_hue:
+        mode: brightness
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      name: Potager
+      card_layout: large
+      modules:
+      - signature_compact
+      - signature_irrigation
+      show_state: true
+      sub_button:
+        main: []
+      signature_compact:
+        compact_mode: value
+        state: Lecture du calendrier
+      entity: calendar.qa_garden
+      signature_irrigation:
+        role: next
+        popup: ''
+        calendar: calendar.qa_garden
+        stations:
+        - Potager
+        logging_entity: sensor.qa_log
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      name: Potager
+      card_layout: large
+      modules:
+      - signature_compact
+      - signature_irrigation
+      show_state: true
+      sub_button:
+        main: []
+      signature_compact:
+        compact_mode: value
+        state: Lecture du calendrier
+      entity: calendar.qa_garden
+      signature_irrigation:
+        role: history
+        popup: ''
+        calendar: calendar.qa_garden
+        stations:
+        - Potager
+        logging_entity: sensor.qa_log
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:bubble-card
+      card_type: button
+      button_type: name
+      name: Jours
+      card_layout: large
+      modules:
+      - signature_compact
+      - signature_irrigation
+      show_icon: false
+      show_state: false
+      sub_button:
+        main:
+        - entity: input_boolean.qa_water_monday
+          name: L
+          show_name: true
+          css_class: irrigation-weekday
+          tap_action:
+            action: toggle
+      signature_compact:
+        compact_mode: name
+      signature_irrigation:
+        role: weekdays
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:bubble-card
+      card_type: button
+      button_type: switch
+      name: PIN QA
+      card_layout: large
+      modules:
+      - signature_compact
+      - signature_pin
+      button_action:
+        tap_action: &id022
+          action: toggle
+      tap_action: *id022
+      entity: input_boolean.qa_pin
+      signature_pin: *id023
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:bubble-card
+      card_type: button
+      button_type: name
+      name: Réactions QA
+      card_layout: large
+      modules:
+      - signature_header
+      - signature_reactions
+      signature_reactions:
+        rules:
+        - trigger: event
+          event_type: signature_qa_reaction
+          action:
+            action: perform-action
+            perform_action: counter.increment
+            target:
+              entity_id: counter.qa_reactions
+      grid_options:
+        columns: 12
+        rows: auto
+- title: Bubble-Modes
+  path: bubble-modes
+  subview: true
+  back_path: /signature-families/maison
+  type: sections
+  max_columns: 2
+  sections:
+  - type: grid
+    cards:
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      name: Météo
+      card_layout: large
+      modules:
+      - signature_weather
+      entity: weather.qa_forecast
+      signature_weather:
+        layout: ranges
+        count: 3
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      name: Météo
+      card_layout: large
+      modules:
+      - signature_weather
+      entity: weather.qa_forecast
+      signature_weather:
+        layout: ribbon
+        count: 3
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:bubble-card
+      card_type: button
+      button_type: name
+      name: Hue scene
+      card_layout: large
+      modules:
+      - signature_compact
+      - signature_hue
+      show_state: false
+      button_action:
+        tap_action:
+          action: perform-action
+          perform_action: scene.turn_on
+          target:
+            entity_id: scene.qa_evening
+      entity: scene.qa_evening
+      signature_hue:
+        mode: scene
+        selected: true
+        palette: '#6A2790, #D8662D, #FFBB43'
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      name: Hue animation
+      card_layout: large
+      modules:
+      - signature_compact
+      - signature_hue
+      sub_button:
+        main: &id024
+        - name: Démarrer
+          icon: mdi:play
+          css_class: hue-animation-start
+          entity: input_boolean.qa_reaction
+          tap_action:
+            action: perform-action
+            perform_action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.qa_reaction
+        - name: Arrêter
+          icon: mdi:stop
+          css_class: hue-animation-stop
+          entity: input_boolean.qa_reaction
+          tap_action:
+            action: perform-action
+            perform_action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.qa_reaction
+      entity: light.qa_hue
+      signature_hue:
+        mode: animation
+        sub_buttons: *id024
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      name: Hue popup
+      card_layout: large
+      modules:
+      - signature_compact
+      - signature_hue
+      entity: light.qa_hue
+      signature_hue:
+        mode: popup
+        lights:
+        - light.qa_hue
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      name: Potager
+      card_layout: large
+      modules:
+      - signature_compact
+      - signature_irrigation
+      show_state: true
+      sub_button:
+        main: []
+      signature_compact:
+        compact_mode: value
+        state: Lecture du calendrier
+      entity: calendar.qa_garden
+      signature_irrigation:
+        role: empty
+        popup: ''
+        calendar: calendar.qa_garden
+        stations:
+        - Potager
+        logging_entity: sensor.qa_log
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      name: heading
+      card_layout: large
+      modules:
+      - signature_panel
+      show_state: true
+      entity: sensor.qa_power
+      signature_panel:
+        variant: heading
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      name: strip
+      card_layout: large
+      modules:
+      - signature_panel
+      show_state: true
+      entity: sensor.qa_power
+      signature_panel:
+        variant: strip
+      grid_options:
+        columns: 12
+        rows: auto
+  - type: grid
+    cards:
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      name: illustrated
+      card_layout: large
+      modules:
+      - signature_room
+      show_state: true
+      entity: sensor.qa_power
+      signature_room:
+        room_mode: illustrated
+        temperature_entity: sensor.lab_temperature
+      grid_options:
+        columns: 12
+        rows: auto

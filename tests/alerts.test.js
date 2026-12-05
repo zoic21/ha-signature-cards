@@ -28,6 +28,13 @@ test('discover primary, secondary, target, grouped buttons and explicit external
   assert.equal(collectEntityIds({ text: "{{ states('sensor.power') }} {{ states.switch.lamp.state }}" }).length, 2);
 });
 
+test('a panel with calculated readings includes the entity-backed Recorder sources in its alert badge', () => {
+  const panel = {layout:'panel', statistics:{statistic_ids:[entity,'recorder:external']},
+    information:[{statistics:{statistic_ids:[second],subtract_statistic_ids:['sensor.offset'],part_statistic_ids:[second]}}]};
+  assert.deepEqual(collectEntityIds(panel), [entity, second, 'sensor.offset']);
+  assert.equal(selectAlert(hass([custom(second)]), panel)?.entity, second);
+});
+
 test('default badge is limited to custom rules and monitors secondary/sub-button entities', () => {
   const ha = hass([pack(), custom(second)], [custom()]);
   const config = { ...base, sub_buttons: [{ entity: second }] };

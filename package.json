@@ -1,6 +1,6 @@
 {
   "name": "ha-signature-cards",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Signature dashboard cards for Home Assistant",
   "type": "module",
@@ -9,7 +9,8 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "node scripts/build.mjs --check",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "test:browser": "node --test --test-concurrency=2 tests/browser/*.cjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2"
