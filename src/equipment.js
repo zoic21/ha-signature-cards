@@ -60,7 +60,7 @@ ha-card.irrigation-history{background:transparent;box-shadow:none;border:0;borde
 .grid .hue-tile{border:1px solid var(--divider-color)}
 .irrigation-next .frame{min-height:54px;padding-block:4px;padding-inline:9px 13px;display:flex;align-items:center;gap:10px}
 .irrigation-next .icon{flex:none;background:color-mix(in srgb,var(--accent) 16%,var(--surface))}
-.irrigation-next .reading{margin-inline-start:auto;display:grid;min-width:calc(var(--signature-compact-value-font-size,20px)*3.2);text-align:start;white-space:pre}
+.irrigation-next .reading{margin-inline-start:auto;display:grid;min-width:calc(var(--signature-compact-value-font-size,20px)*3.2);text-align:start;white-space:pre;line-height:1.3}
 .irrigation-empty .reading{color:var(--secondary-text-color);line-height:1.25}
 .irrigation-next .reading strong{font-size:var(--signature-compact-value-font-size,20px);font-weight:var(--signature-font-weight-normal,400)}
 .table-card{width:100%;border-spacing:0;font-size:var(--signature-secondary-font-size,13px)}

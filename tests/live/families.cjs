@@ -199,6 +199,11 @@ async function live() {
         assert.equal(await cards.nth(0).locator('.sw-canvas[data-layout="ranges"]').count(),1);
         assert.equal(await cards.nth(1).locator('.sw-canvas[data-layout="ribbon"]').count(),1);
         assert.ok(snap[2].text.includes('Hue scene'));assert.ok(snap[4].text.includes('Hue popup'));
+        const reading = kind === 'signature' ? '.heading .value' : '.bubble-state';
+        snap[6].readingTop = await cards.nth(6).locator(reading).evaluate(element => {
+          const card = element.getRootNode().querySelector('ha-card');
+          return Math.round(element.getBoundingClientRect().top - card.getBoundingClientRect().top);
+        });
         report.views[kind+'Modes']=snap;await photo('presentations-'+kind);
       });
     }
@@ -208,6 +213,11 @@ async function live() {
         const normalize=text=>norm(text).replace(/(\d)\s+(?=[°%])/g,'$1').replace(/^Potager /,'').replace(/^(QA Forecast|Météo) /,'');
         assert.equal(normalize(results.signature[index].text),normalize(results.bubble[index].text),'fixture index '+index);
       }
+      for (const [index,role] of [[7,'Luminosité Hue'],[8,'Prochain arrosage'],[10,'Jours d’arrosage']]) {
+        assert.equal(results.signature[index].height,results.bubble[index].height,role);
+      }
+      assert.equal(report.views.signatureModes[6].height,report.views.bubbleModes[6].height,'Panneau avec titre');
+      assert.equal(report.views.signatureModes[6].readingTop,report.views.bubbleModes[6].readingTop,'Position de la valeur du panneau');
     });
     await check('Alert Manager sur une mesure de pièce et une source du schéma de flux', async()=>{
       await goto('signature');const cards=getCards('signature');

@@ -60,13 +60,13 @@ export function roomPlan(config, hass) {
   return {illustrated, metrics, buttons:buttons.filter(b => b !== temperature && b !== humidity)};
 }
 export function panelMetrics(config, hass) {
-  const globalTitle = config.title || (config.variant === 'heading' ? config.name : '');
   const primary = config.primary_enabled == null || yes(config.primary_enabled);
   const items = [];
   if (primary && config.show_state !== false && (config.entity || config.state != null || config.statistics)) {
     const name = config.name ?? hass.states[config.entity]?.attributes.friendly_name;
     const showLabel = config.show_name !== false &&
-      (config.variant === 'strip' || (globalTitle && globalTitle !== name));
+      (config.variant === 'strip' || (config.variant === 'heading' && !config.title) ||
+       (config.title && config.title !== name));
     items.push({...config, label:showLabel ? name : '',
       icon:config.metric_icon, primary:true, slot:1, tap_action:config.value_tap_action});
   }
@@ -488,8 +488,9 @@ export function renderPanel(root, config, hass) {
     if (variant === 'strip' && item.column) return v.rows.get(Number(item.column))?.inline;
     return (counts.get(v.commands) || 0) < 3 ? v.commands : null;
   });
-  const title = config.title || (config.show_name !== false || variant === 'heading' ? config.name ?? hass.states[config.entity]?.attributes.friendly_name : '');
-  header(v,variant === 'strip' ? config.title : title,false);
+  const name = config.show_name !== false ? config.name ?? hass.states[config.entity]?.attributes.friendly_name : '';
+  const useNameAsTitle = variant === 'classic' || (variant === 'heading' && !metricItems.some(item => item.primary));
+  header(v,config.title || (useNameAsTitle ? name : ''),false);
   updateNative(v,media); progress(v,media);
   v.footer.hidden = v.commands.hidden && v.native.hidden;
 }
