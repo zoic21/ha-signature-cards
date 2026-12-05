@@ -10,6 +10,51 @@ const moduleCode = source && require(path.resolve(source, 'shared/test/module.cj
 const bundle = process.env.SIGNATURE_TEST_BUNDLE || path.resolve(__dirname, '../../dist/ha-signature-cards.js');
 const skip = source ? false : 'Set SIGNATURE_BUBBLE_SOURCE to a Bubble modules checkout.';
 
+test('Flow pauses outside the viewport or in a hidden tab and resumes with the latest readings', {skip}, async t => {
+  const page = await fixture(t, {prepare:null, viewport:{width:800,height:600}, reducedMotion:'no-preference'});
+  await page.addScriptTag({path:bundle,type:'module'});
+  await page.evaluate(() => {
+    const card = document.createElement('signature-card');
+    card.style.cssText = 'display:block;width:500px;margin-top:1000px';
+    card.setConfig({layout:'flow', slots:{2:{name:'Grid',primary:'sensor.grid'}}});
+    const reading = state => ({language:'en',states:{'sensor.grid':{state,attributes:{unit_of_measurement:'W'}}}});
+    card.hass = reading('500');
+    document.body.append(card);
+    window.flowTest = {
+      card, reading, arrows:() => card.shadowRoot.getAnimations().filter(a => a.effect.target.matches('.sf-flow')),
+      hidden(value) {
+        Object.defineProperty(document,'hidden',{configurable:true,value});
+        document.dispatchEvent(new Event('visibilitychange'));
+      }
+    };
+  });
+  const waitForState = state => page.waitForFunction(state => {
+    const arrows = flowTest.arrows();
+    return arrows.length > 0 && arrows.every(a => a.playState === state);
+  }, state);
+  await page.waitForFunction(() => flowTest.card.shadowRoot.querySelector('.sf-edge[data-direction="1"]'));
+  assert.equal(await page.evaluate(() => flowTest.arrows().length), 0);
+  await page.evaluate(() => flowTest.card.scrollIntoView());
+  await waitForState('running');
+  await page.evaluate(() => {flowTest.first = flowTest.arrows()[0]; window.scrollTo(0,0);});
+  await waitForState('paused');
+  await page.evaluate(() => {flowTest.card.hass = flowTest.reading('-500');});
+  await page.waitForFunction(() => flowTest.card.shadowRoot.querySelector('.sf-edge[data-direction="-1"]'));
+  await waitForState('paused');
+  await page.evaluate(() => {flowTest.hidden(true); flowTest.card.scrollIntoView();});
+  await waitForState('paused');
+  await page.evaluate(() => flowTest.hidden(false));
+  await waitForState('running');
+  assert.ok(await page.evaluate(() => flowTest.first === flowTest.arrows()[0] &&
+    flowTest.first.effect.getTiming().direction === 'reverse'));
+  await page.evaluate(() => flowTest.hidden(true));
+  await waitForState('paused');
+  await page.evaluate(() => {flowTest.hidden(false);});
+  await waitForState('running');
+  await page.evaluate(() => flowTest.card.remove());
+  await page.waitForFunction(() => flowTest.first.playState === 'idle');
+});
+
 test('Flow geometry, wires, texts, responsive rails and arrow directions match the published Bubble module', {skip}, async t => {
   const page = await fixture(t, {reducedMotion:'reduce'});
   await page.addScriptTag({path:bundle, type:'module'});

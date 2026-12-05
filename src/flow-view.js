@@ -32,6 +32,7 @@ export function createFlowView(root) {
   document.addEventListener('keydown', keyMode, true);
   document.addEventListener('pointerdown', pointerMode, true);
   current.motionPreference = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let inViewport = typeof IntersectionObserver !== 'function';
   const progress = particle => {
     const phase = (particle.animation?.currentTime ?? 0)%1000/1000;
     return particle.motionDirection < 0 ? 1-phase : phase;
@@ -46,6 +47,12 @@ export function createFlowView(root) {
         if (current.motionPreference?.matches) {particle.animation?.cancel(); particle.animation = null;}
         else if (particle.animation && particle.animation.playState !== 'paused') particle.animation.pause();
       });
+      return;
+    }
+    if (!current.motionPreference?.matches && (!inViewport || document.hidden)) {
+      for (const {animation} of edge.particles) {
+        if (animation && animation.playState !== 'paused') animation.pause();
+      }
       return;
     }
     // Keep a readable gap even on short mobile connections. Allocate only
@@ -213,8 +220,22 @@ export function createFlowView(root) {
   if (typeof ResizeObserver === 'function') {
     current.observer = new ResizeObserver(current.draw); current.observer.observe(canvas);
   }
+  if (typeof IntersectionObserver === 'function') {
+    current.visibilityObserver = new IntersectionObserver(entries => {
+      const {intersectionRect} = entries.at(-1);
+      const visible = intersectionRect.width > 0 && intersectionRect.height > 0;
+      if (inViewport === visible) return;
+      inViewport = visible;
+      current.motionChanged();
+    }, {threshold: Number.EPSILON});
+    current.visibilityObserver.observe(host);
+  }
+  document.addEventListener('visibilitychange', current.motionChanged);
   current.dispose = () => {
     current.observer?.disconnect();
+    current.visibilityObserver?.disconnect();
+    current.visibilityObserver?.takeRecords();
+    document.removeEventListener('visibilitychange', current.motionChanged);
     if (current.fitFrame !== undefined) cancelAnimationFrame(current.fitFrame);
     current.motionPreference?.removeEventListener('change', current.motionChanged);
     document.removeEventListener('keydown', keyMode, true);
