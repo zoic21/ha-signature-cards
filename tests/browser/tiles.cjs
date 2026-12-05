@@ -66,3 +66,44 @@ test('room and panel preserve geometry, linked actions, filtered controls and me
   assert.equal(result.events[1].tap_action.navigation_path,'#metric');
   assert.equal(result.events[2].tap_action.data.volume_level,.42);
 });
+
+test('Recorder-only panel changes day without hass updates and resumes exactly once after a hidden tab', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  const dir = path.resolve(__dirname,'../../src');
+  const bundle = esbuild.buildSync({entryPoints:[path.join(dir,'index.js')],format:'iife',bundle:true,write:false});
+  await page.clock.install({time:new Date('2026-03-01T23:59:30Z')});
+  await page.addScriptTag({content:bundle.outputFiles[0].text});
+  await page.evaluate(() => {
+    window.queries = [];
+    const panel = document.createElement('signature-card');
+    panel.setConfig({type:'custom:signature-card', layout:'panel', name:'Daily imports',
+      statistics:{statistic_ids:['utility:import'],decimals:0}});
+    panel.hass = {connection:{},states:{},themes:{},language:'en',config:{time_zone:'UTC'},
+      callWS:async message => {
+        window.queries.push(message);
+        return {'utility:import':[{start:message.start_time,change:window.queries.length * 10}]};
+      }};
+    document.body.append(panel);
+  });
+  const result = () => page.evaluate(() => ({
+    starts:window.queries.map(q => q.start_time),
+    value:document.querySelector('signature-card')?.shadowRoot.querySelector('.metric .number').textContent
+  }));
+  assert.equal((await result()).value,'10');
+  await page.clock.runFor(30100);
+  assert.deepEqual(await result(),{value:'20',starts:['2026-03-01T00:00:00.000Z','2026-03-02T00:00:00.000Z']});
+  await page.evaluate(() => {
+    Object.defineProperty(document,'hidden',{value:true,configurable:true});
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.clock.fastForward(120000);
+  assert.equal((await result()).starts.length,2);
+  await page.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  assert.equal((await result()).value,'30');
+  await page.evaluate(() => document.querySelector('signature-card').remove());
+  await page.clock.fastForward(120000);
+  assert.equal((await result()).starts.length,3);
+});

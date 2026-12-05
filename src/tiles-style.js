@@ -84,8 +84,13 @@ progress::-webkit-progress-value {background:var(--accent);border-radius:inherit
 .heading .name {font-size:clamp(20px,4cqw,26px)}
 .heading .number {font-size:18px}.heading .value {min-height:44px;align-items:center}
 .panel.strip {min-height:108px;padding:11px 15px}
-.panel.strip .body {grid-template-columns:minmax(0,1fr)}
-.strip .metric {position:relative}.strip .inline-commands {margin-top:4px}
+.panel.strip .body {display:flex;flex-direction:column;align-items:stretch;gap:0}
+.panel.strip .metrics {align-items:stretch;align-self:stretch;column-gap:20px}
+.strip .metric {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:16px minmax(34px,max-content) minmax(34px,max-content);align-items:center}
+.strip .label,.strip .value {grid-column:1/-1}
+.strip .label {grid-row:1}.strip .value {grid-row:2}
+.strip .detail {grid-row:3;grid-column:1}
+.strip .inline-commands {grid-row:3;grid-column:2;justify-self:end}
 .panel.media .number {font-size:18px}.panel.media .metrics {display:block}
 .media .art {overflow:hidden}
 .panel.media.aligned {min-height:132px;--art:76px}
@@ -103,9 +108,12 @@ progress::-webkit-progress-value {background:var(--accent);border-radius:inherit
 .media.art-tint::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,var(--surface),transparent),var(--media-image) center/cover;opacity:.13;border-radius:inherit;pointer-events:none}
 .multiline :is(.name,.detail,.label,.caption) {white-space:normal;overflow-wrap:anywhere}
 @container(max-width:520px) {
-  .panel.strip .metrics {display:grid;gap:6px}
-  .strip .metric {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
-  .strip .metric .inline-commands {grid-column:2;grid-row:1/4}
+  .panel.strip {padding-block:13px}
+  .panel.strip .metrics {display:grid;gap:4px}
+  .strip .metric {grid-template-columns:minmax(0,1fr) auto;grid-template-rows:16px minmax(36px,max-content);gap:4px}
+  .strip .label,.strip .value {grid-column:1}
+  .strip .detail {grid-row:1;grid-column:2;justify-self:end}
+  .strip .inline-commands {grid-row:2}
 }
 @container(max-width:300px){.room,.panel:not(.expanded){--art:min(var(--signature-illustration-size,80px),25cqw)}.metrics{gap:4px}}
 `;

@@ -73,7 +73,10 @@ export function panelMetrics(config, hass) {
   const primary = config.primary_enabled == null || yes(config.primary_enabled);
   const items = [];
   if (primary && config.show_state !== false && (config.entity || config.state != null || config.statistics)) {
-    items.push({...config, label:globalTitle && config.show_name !== false && globalTitle !== config.name ? config.name : '',
+    const name = config.name ?? hass.states[config.entity]?.attributes.friendly_name;
+    const showLabel = config.show_name !== false &&
+      (config.variant === 'strip' || (globalTitle && globalTitle !== name));
+    items.push({...config, label:showLabel ? name : '',
       icon:config.metric_icon, primary:true, slot:1, tap_action:config.value_tap_action});
   }
   for (const [i, spec] of (Array.isArray(config.information) ? config.information : []).entries()) {
@@ -235,9 +238,15 @@ function updateMetric(row, v, item) {
   const now = Date.now();
   let start;
   try { start = dayStart(now,zone); } catch { row.request = null; paintMetric(row,v,item,null); return; }
+  const key = JSON.stringify([hass.user?.id,zone,start,ids]);
+  const connection = hass.connection || hass;
+  if (row.statisticsKey !== key || row.connection !== connection) {
+    row.statisticsKey = key; row.connection = connection; row.changes = null;
+  }
+  if (document.hidden) { paintMetric(row,v,item,row.changes); return; }
   const request = getDailyChanges(hass,ids,zone,now);
   if (row.request !== request) {
-    row.request = request; row.changes = null;
+    row.request = request;
     request.then(changes => {
       if (row.request !== request || !row.el.isConnected || views.get(v.root) !== v) return;
       if (dayStart(Date.now(),zone) !== start) { updateMetric(row,v,row.item); return; }
@@ -246,6 +255,32 @@ function updateMetric(row, v, item) {
     });
   }
   paintMetric(row,v,item,row.changes);
+}
+
+// External statistics have no entity state to wake the card. Only visible
+// panels with a valid statistic need a timer, shared by all their metric rows.
+function syncStatisticClock(v) {
+  const enabled = [...v.rows.values()].some(row => statisticSpec(row.item?.statistics));
+  if (enabled === !!v.refreshStatistics) return;
+  if (enabled) {
+    v.refreshStatistics = () => {
+      clearTimeout(v.statisticsTimer);
+      if (document.hidden) return;
+      for (const row of v.rows.values()) {
+        if (row.item.statistics) updateMetric(row,v,row.item);
+      }
+      v.statisticsTimer = setTimeout(v.refreshStatistics,60000 - Date.now() % 60000 + 10);
+    };
+    document.addEventListener('visibilitychange',v.refreshStatistics);
+    if (!document.hidden)
+      v.statisticsTimer = setTimeout(v.refreshStatistics,60000 - Date.now() % 60000 + 10);
+  } else stopStatisticClock(v);
+}
+
+function stopStatisticClock(v) {
+  clearTimeout(v.statisticsTimer);
+  if (v.refreshStatistics) document.removeEventListener('visibilitychange',v.refreshStatistics);
+  v.refreshStatistics = null;
 }
 
 // Reordering only changed siblings keeps focused controls in their existing DOM.
@@ -265,6 +300,7 @@ function updateMetrics(v, items) {
   for (const [key,row] of v.rows) if (!keep.has(key)) {
     row.request = null; row.el.remove(); v.rows.delete(key);
   }
+  syncStatisticClock(v);
   v.metrics.hidden = items.length === 0;
 }
 function createSub(v, item) {
@@ -470,7 +506,7 @@ export function renderPanel(root, config, hass) {
     return (counts.get(v.commands) || 0) < 3 ? v.commands : null;
   });
   const title = config.title || (config.show_name !== false || variant === 'heading' ? config.name ?? hass.states[config.entity]?.attributes.friendly_name : '');
-  header(v,title,false);
+  header(v,variant === 'strip' ? config.title : title,false);
   updateNative(v,media); progress(v,media);
   v.footer.hidden = v.commands.hidden && v.native.hidden;
 }
@@ -479,6 +515,7 @@ export function disposeTiles(root) {
   const v = views.get(root);
   if (!v) return;
   views.delete(root);
+  stopStatisticClock(v);
   for (const row of v.rows.values()) row.request = null;
   clearInterval(v.tick);
   v.nativeControls?.dispose();

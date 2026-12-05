@@ -56,6 +56,9 @@ export const createPinKeypad = ({root, lang,
     input.focus();
   });
   dialog.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      event.preventDefault(); event.stopPropagation(); dismiss(); return;
+    }
     if (pending || locked || event.ctrlKey || event.metaKey || event.altKey) return;
     if (/^[0-9]$/.test(event.key)) { event.preventDefault(); enter(event.key); }
     else if (['Backspace','Delete'].includes(event.key)) {

@@ -13,7 +13,6 @@ import { resolveAccent } from "./appearance.js";
 import { matchesVisibility } from "./visibility.js";
 import {
   calendarReader,
-  calendarDays,
   calendarFormat,
   flag,
   irrigationDate,
@@ -28,6 +27,7 @@ const css =
   `
 :host([hidden]),[hidden]{display:none!important}
 ha-card.equipment{display:block;position:relative;padding:0;min-height:0}
+ha-card.irrigation-history{background:transparent;box-shadow:none;border:0;border-radius:0}
 .frame{padding:10px;display:grid;align-content:center;min-height:56px;box-sizing:border-box}
 .preset-main{width:100%;min-width:0;min-height:44px;text-align:start}
 .name{white-space:normal;overflow-wrap:anywhere;font-weight:var(--signature-font-weight-semibold,600)}
@@ -44,18 +44,24 @@ ha-card.equipment{display:block;position:relative;padding:0;min-height:0}
 .brightness .preset-main{min-height:54px;display:flex;align-items:center;gap:10px}
 .brightness output{margin-inline-start:auto;font-size:var(--signature-compact-value-font-size,20px)}
 .brightness input{display:block;width:100%;min-height:36px;margin:0;accent-color:var(--accent)}
-.group{padding:10px;display:grid;gap:8px}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-width:0}
+.group{padding:10px;display:grid;gap:8px;container-type:inline-size}
+.grid{display:grid;gap:6px;min-width:0}
+.grid.lights{grid-template-columns:repeat(4,minmax(0,1fr))}
+.grid.scenes{grid-template-columns:repeat(2,minmax(0,1fr))}
+@container(max-width:320px){.grid.lights{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .grid .hue-tile{border:1px solid var(--divider-color)}
-.irrigation-next{display:flex;align-items:center;gap:10px}
-.irrigation-next .reading{margin-inline-start:auto;display:grid;text-align:end;white-space:pre}
+.irrigation-next .frame{min-height:54px;padding-block:4px;display:flex;align-items:center;gap:10px}
+.irrigation-next .reading{margin-inline-start:auto;display:grid;text-align:end;white-space:pre;line-height:1.15}
+.irrigation-empty .reading{color:var(--secondary-text-color);line-height:1.25}
 .irrigation-next .reading strong{font-size:var(--signature-compact-value-font-size,20px)}
 .table-card{width:100%;border-spacing:0;font-size:var(--signature-secondary-font-size,13px)}
 .table-card td{padding:8px 6px;border-top:1px solid var(--divider-color)}
+.table-card td:first-child,.table-card td:nth-child(2),.table-card td:last-child{white-space:nowrap}
 .table-card td:last-child{text-align:end}
 .table-card td:nth-child(3){overflow-wrap:anywhere}
 .weekdays ha-card,ha-card.weekdays{display:flex;padding:12px;gap:6px;align-items:stretch}
 ha-card.weekdays .identity{width:100%;min-width:100%;pointer-events:none}
+ha-card.weekdays .name{font-size:var(--signature-caption-font-size,12px);font-weight:var(--signature-font-weight-normal,400);color:var(--secondary-text-color)}
 ha-card.weekdays .subs{width:100%;display:flex;justify-content:space-between}
 ha-card.weekdays .sub{flex:1 1 36px;min-height:44px}
 @media(pointer:coarse){ha-card.weekdays .sub{min-width:44px}}
@@ -110,7 +116,7 @@ function getView(root, kind) {
   disposeEquipment(root);
   const style = node("style");
   style.textContent = css;
-  const card = node("ha-card", "equipment");
+  const card = node("ha-card", "equipment " + kind);
   root.replaceChildren(style, card);
   view = { kind, card, root };
   views.set(root, view);
@@ -184,6 +190,14 @@ function delegated(root, config, hass, kind) {
       show_state: kind === "weekdays" ? false : config.show_state,
     };
   }
+  if (
+    kind === "animation" &&
+    config.entity?.startsWith("light.") &&
+    config.state == null &&
+    !config.attribute
+  ) {
+    view.compact.state = hueLightState(hass, config);
+  }
   renderCompact(root, view.compact, hass);
   if (!view.style?.isConnected || view.style.parentNode !== root) {
     view.style = node("style", "", root);
@@ -246,6 +260,25 @@ export function hueBrightness(entity) {
     ? Math.round((Math.max(0, Math.min(255, v)) * 100) / 255)
     : null;
 }
+export function hueLightState(hass, config) {
+  const { entity: id, attribute } = config;
+  if (config.state != null) return String(config.state);
+  if (attribute) return formatState(hass, id, attribute);
+  const light = hass.states?.[id];
+  const brightness = light?.attributes?.brightness;
+  // Bubble's default light state line uses HA's localized brightness. An
+  // explicit show_state requests the binary state instead. A raw zero is
+  // suppressed, while a positive raw value may legitimately round to 0%.
+  if (
+    !id?.startsWith("light.") || config.show_state === true ||
+    !["on", "off"].includes(light?.state) ||
+    !Number.isFinite(brightness) || brightness <= 0
+  ) return formatState(hass, id);
+  return hass.formatEntityAttributeValue?.(light, "brightness") ??
+    new Intl.NumberFormat(hass.locale?.language ?? hass.language, {
+      style: "percent", maximumFractionDigits: 0,
+    }).format(Math.min(brightness, 255) / 255);
+}
 export function brightnessAction(id, value) {
   const percent = Number(value);
   if (
@@ -294,7 +327,8 @@ function updateTile(v, host, config, hass) {
         }
       : more;
   } else {
-    text(v.state, formatState(hass, config.entity));
+    v.state.hidden = config.show_state === false;
+    text(v.state, hueLightState(hass, config));
     const color = entity?.attributes?.rgb_color;
     v.icon.icon = config.icon || entity?.attributes?.icon || "mdi:lightbulb";
     v.icon.style.color =
@@ -403,7 +437,7 @@ function updateGroup(v, config, hass) {
     ["scenes", "scene"],
   ]) {
     const items = Array.isArray(config[key]) ? config[key].map(asConfig) : [];
-    if (!v[key]) v[key] = node("div", "grid", v.group);
+    if (!v[key]) v[key] = node("div", "grid " + key, v.group);
     const grid = v[key];
     grid.hidden = !items.length;
     items.forEach((item, i) => {
@@ -517,7 +551,6 @@ function displayIrrigation(v, role, config, hass, reader) {
     if (!v.button) {
       v.button = node("button", "preset-main frame", v.card);
       if (role === "next") {
-        v.button.classList.add("irrigation-next");
         v.icon = createIcon("mdi:calendar-clock");
         v.button.append(v.icon);
       }
@@ -534,8 +567,7 @@ function displayIrrigation(v, role, config, hass, reader) {
     if (role === "next") {
       text(
         v.title,
-        config.name ??
-          trans(hass, "Prochain arrosage prévu", "Next irrigation"),
+        trans(hass, "Prochain arrosage prévu", "Next irrigation"),
       );
       const day = ready && next ? irrigationDay(next.start, tz) : null;
       text(
@@ -593,7 +625,7 @@ function displayIrrigation(v, role, config, hass, reader) {
                 "Historique temporairement indisponible",
                 "History temporarily unavailable",
               );
-      text(v.title, config.name ?? title);
+      text(v.title, title);
       text(v.sub, detail);
       text(v.value, "");
     }

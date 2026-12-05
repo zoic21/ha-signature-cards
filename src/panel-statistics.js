@@ -1,30 +1,8 @@
 // Home Assistant Recorder's five-minute changes are reset-aware. Never substitute
 // a current meter reading for the change since local midnight.
+import { civilDayStart as dayStart } from './civil-day.js';
+export { dayStart };
 const requests = new WeakMap();
-const formatters = new Map();
-
-export function dayStart(timestamp, timeZone) {
-  let formatter = formatters.get(timeZone);
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat('en-CA', {timeZone, year:'numeric', month:'2-digit',
-      day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'});
-    if (formatters.size >= 32) formatters.clear();
-    formatters.set(timeZone, formatter);
-  }
-  const parts = stamp => Object.fromEntries(formatter.formatToParts(stamp)
-    .filter(part => part.type !== 'literal').map(part => [part.type, Number(part.value)]));
-  const today = parts(timestamp);
-  const localMidnight = Date.UTC(today.year, today.month - 1, today.day);
-  let start = localMidnight;
-  for (let i = 0; i < 3; i++) {
-    const p = parts(start);
-    const offset = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - start;
-    const candidate = localMidnight - offset;
-    if (candidate === start) break;
-    start = candidate;
-  }
-  return start;
-}
 
 export function getDailyChanges(hass, ids, timeZone, now = Date.now()) {
   const sources = [...new Set(ids)].sort();
@@ -58,8 +36,8 @@ export function getDailyChanges(hass, ids, timeZone, now = Date.now()) {
 }
 
 function sourceIds(ids) {
-  if (!Array.isArray(ids) || !ids.every(id => typeof id === 'string' && id.trim())) return null;
-  return [...new Set(ids.map(id => id.trim()))];
+  if (!Array.isArray(ids) || !ids.every(id => typeof id === 'string' && id.length <= 200 && /^[a-zA-Z0-9_]+[.:][a-zA-Z0-9_.:-]+$/.test(id))) return null;
+  return [...new Set(ids)];
 }
 
 export function statisticSpec(options) {
@@ -85,5 +63,6 @@ export function statisticResult(spec, changes) {
     if (value <= 0) return null;
     value = Math.max(0, Math.min(100, 100 * (1 - sum(spec.part) / value)));
   }
-  return value * spec.factor;
+  const result = value * spec.factor;
+  return Number.isFinite(result) ? result : null;
 }

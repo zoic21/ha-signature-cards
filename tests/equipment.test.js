@@ -1,7 +1,9 @@
 import test from "node:test";
+import {dayStart} from "../src/panel-statistics.js";
 import assert from "node:assert/strict";
 import {
   hueBrightness,
+  hueLightState,
   huePalette,
   hueFlags,
   brightnessAction,
@@ -23,6 +25,35 @@ const event = (date, end, name = "Plantation", description = "Run Once") => ({
   end: { dateTime: end },
   summary: name,
   description,
+});
+
+test("Hue light state uses localized percentages, including grouped lights and the 0–1 boundary", () => {
+  const id = "light.groups";
+  const config = {entity: id};
+  const hass = {
+    language: "fr",
+    states: {},
+    formatEntityState: entity => ({on:"Allumé", off:"Éteint", unavailable:"Indisponible", unknown:"Inconnu"})[entity.state],
+  };
+  assert.equal(hueLightState(hass, config), "—");
+  for (const [state, raw, expected] of [
+    ["on", 1, "0 %"], ["on", 64, "25 %"], ["on", 127, "50 %"], ["on", 128, "50 %"],
+    ["on", 191, "75 %"], ["on", 200, "78 %"], ["on", 255, "100 %"],
+    ["on", 0, "Allumé"], ["on", undefined, "Allumé"], ["off", undefined, "Éteint"],
+    ["off", 128, "50 %"], ["unknown", 0, "Inconnu"], ["unavailable", 127, "Indisponible"],
+  ]) {
+    hass.states[id] = {state, attributes: {entity_id: ["light.a", "light.b"], brightness:raw}};
+    assert.equal(hueLightState(hass, config), expected, state+" / "+raw);
+  }
+  hass.states[id] = {state:"on", attributes:{brightness:128}};
+  hass.formatEntityAttributeValue = (entity, attribute) => {
+    assert.equal(entity, hass.states[id]);
+    assert.equal(attribute, "brightness");
+    return "localized";
+  };
+  assert.equal(hueLightState(hass, config), "localized");
+  assert.equal(hueLightState(hass, {...config, show_state:true}), "Allumé");
+  assert.equal(hueLightState(hass, {...config, state:"Séjour"}), "Séjour");
 });
 
 test("Hue brightness preserves zero, accurately converts 8-bit values and issues native commands", () => {
@@ -195,4 +226,15 @@ test("read failure backs off; stale response cannot override a missing calendar 
   assert.equal(r.status, "missing");
   r.remove(cb);
   assert.notEqual(r, calendarReader(f.hass, f.cfg));
+});
+
+test("Irrigation and Recorder use first valid civil instant for skipped and repeated midnights", () => {
+  for (const [zone, timestamp, expected] of [
+    ["Africa/Cairo", "2025-04-25T18:00Z", "2025-04-24T22:00Z"],
+    ["America/Havana", "2025-11-02T18:00Z", "2025-11-02T04:00Z"],
+  ]) {
+    assert.equal(dayStart(instant(timestamp), zone), instant(expected));
+    assert.equal(localMidnight(instant(timestamp), 0, zone), instant(expected));
+    assert.equal(localMidnight(instant(timestamp) + 86400000, -1, zone), instant(expected));
+  }
 });

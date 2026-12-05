@@ -1,4 +1,5 @@
 import { hashPin } from './pin-hash.js';
+import { reactionIsCurrent } from './reactions-session.js';
 import { createPinKeypad, keypadStyle } from './pin-keypad.js';
 
 export { hashPin };
@@ -42,12 +43,16 @@ function dialogContainer(host) {
   return { root, wrapper };
 }
 
-function request(runtime, origin, execute) {
+function request(runtime, origin, execute, stillValid) {
   const { host, options, user } = runtime;
   const { index, available } = controlContext(host, origin);
   if (!available) return;
   if (!requiresPin(options, user, index)) return execute();
-  if (runtime.pending) return;
+  if (runtime.pending) {
+    // Replace a stale invocation, while retaining a valid command the user is confirming.
+    if (!runtime.pending.current || runtime.pending.current()) return;
+    runtime.pending.dismiss();
+  }
   const { root, wrapper } = dialogContainer(host);
   const language = runtime.hass.language || runtime.hass.locale?.language || 'en';
   const french = language.startsWith('fr');
@@ -58,9 +63,10 @@ function request(runtime, origin, execute) {
     const current = () => {
       const currentTarget = controlContext(host, origin);
       return runtimes.get(host) === runtime && runtime.pending === ticket &&
-        currentTarget.available && currentTarget.index === index &&
+        currentTarget.available && currentTarget.index === index && (!stillValid || stillValid()) &&
         (!host.hass || (host.hass.user?.id === user && host.hass.connection === runtime.connection));
     };
+    ticket.current = current;
     const close = () => {
       if (runtime.pending === ticket) runtime.pending = undefined;
       wrapper.remove();
@@ -116,7 +122,6 @@ export function installPin(host, config, hass) {
     if (!requiresPin(options, runtime.user, index)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (runtime.pending) return;
     // Freeze the command and its target now, including recognition tokens that are
     // carried outside the service data by Signature Reactions.
     const detail = structuredClone(event.detail);
@@ -127,7 +132,7 @@ export function installPin(host, config, hass) {
       const replay = new CustomEvent(event.type, {detail, bubbles: true, composed: true, cancelable: true});
       authorized.add(replay);
       origin.dispatchEvent(replay);
-    });
+    }, detail?.[reactionIsCurrent]);
   };
   runtimes.set(host, runtime);
   for (const type of actionEvents) host.addEventListener(type, runtime.intercept, true);

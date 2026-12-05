@@ -68,11 +68,18 @@ test('Recorder changes share an in-flight call, exclude out-of-day rows and pres
 });
 
 test('daily statistics return no partial results, support signed differences and remaining percentages',() => {
-  const values = new Map([['solar',4],['grid',6],['export',2]]);
-  const daily=statisticSpec({statistic_ids:['solar','grid'],subtract_statistic_ids:['export'],factor:.5,negate:true});
+  const values = new Map([['sensor.solar',4],['sensor.grid',6],['utility:export',2]]);
+  const daily=statisticSpec({statistic_ids:['sensor.solar','sensor.grid'],subtract_statistic_ids:['utility:export'],factor:.5,negate:true});
   assert.equal(statisticResult(daily,values),-4);
-  assert.equal(statisticResult(daily,new Map([['solar',4]])),null);
-  const remaining=statisticSpec({statistic_ids:['solar','grid'],part_statistic_ids:['grid'],operation:'remaining_percentage'});
+  assert.equal(statisticResult(daily,new Map([['sensor.solar',4]])),null);
+  const remaining=statisticSpec({statistic_ids:['sensor.solar','sensor.grid'],part_statistic_ids:['sensor.grid'],operation:'remaining_percentage'});
   assert.equal(statisticResult(remaining,values),40);
-  assert.equal(statisticSpec({statistic_ids:['a'],subtract_statistic_ids:['a']}),null);
+  assert.equal(statisticSpec({statistic_ids:['sensor.a'],subtract_statistic_ids:['sensor.a']}),null);
+});
+
+test('statistics reject malformed IDs and nonfinite calculated totals', () => {
+  for (const id of ['unqualified','sensor. bad','sensor.'+'a'.repeat(200)])
+    assert.equal(statisticSpec({statistic_ids:[id]}),null);
+  const spec = statisticSpec({statistic_ids:['provider:energy'],factor:2});
+  assert.equal(statisticResult(spec,new Map([['provider:energy',Number.MAX_VALUE]])),null);
 });

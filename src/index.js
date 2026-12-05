@@ -5,7 +5,7 @@ import { collectEntityIds, alertSourceIds, retainTemplateEntities } from "./aler
 import { compileTemplates, watchTemplates } from "./templates.js";
 import "./editor.js";
 
-import { renderHeader, renderNavigation, disposeStructure } from "./structure.js";
+import { renderHeader, renderNavigation, disposeStructure, structureItems } from "./structure.js";
 import { renderRoom, renderPanel, disposeTiles } from "./tiles.js";
 import { renderWeather, disposeWeather } from "./weather.js";
 import { renderWindRose, disposeWindRose } from "./wind-rose.js";
@@ -26,7 +26,8 @@ const validEntity = id => typeof id === "string" && /^[a-z0-9_]+\.[a-z0-9_]+$/.t
 
 // Conditional thresholds can refer to an entity even when the key is named "above" or "below".
 function dependencies(config) {
-  const ids = new Set([...collectEntityIds(config), ...alertSourceIds(config)]);
+  const structure = ['header', 'navigation'].includes(config.layout) ? structureItems(config) : undefined;
+  const ids = new Set([...collectEntityIds(config), ...alertSourceIds(config, structure)]);
   const queries = new Set();
   let location = false;
   function walk(value) {

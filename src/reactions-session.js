@@ -1,6 +1,7 @@
 // The session is shared by equivalent cards on the same connection. No DOM scan
 // or entity subscription is needed to evaluate Home Assistant bus and Jinja rules.
 const sent = Symbol("signature-reaction-dispatched");
+export const reactionIsCurrent = Symbol("signature-reaction-is-current");
 const isTemplate = (value) => /\{[\{%#]/.test(value);
 
 export function createReactionsSession(
@@ -129,7 +130,7 @@ export function createReactionsSession(
   const dispatched = (event) => {
     if (!event.defaultPrevented) event.detail?.[sent]?.();
   };
-  const dispatch = (action, afterDispatch) => {
+  const dispatch = (action, afterDispatch, stillValid) => {
     const owner = live();
     if (!ready() || !owner || !action?.action || action.action === "none")
       return;
@@ -139,6 +140,9 @@ export function createReactionsSession(
       action: "tap",
       config: { entity: owner.config.entity, tap_action: action },
     };
+    // A PIN prompt can outlive the triggering edge, route, or active card.
+    const from = path();
+    detail[reactionIsCurrent] = () => ready() && isLive(owner) && path() === from && (!stillValid || stillValid());
     if (afterDispatch) detail[sent] = afterDispatch;
     owner.host.dispatchEvent(
       new CustomEvent("hass-action", {
@@ -255,7 +259,10 @@ export function createReactionsSession(
     const saved = activeReturn;
     if (!saved || !ready()) return;
     stopReturn();
-    if (!saved.expected || path() === saved.expected) dispatch(saved.action);
+    if (!saved.expected || path() === saved.expected) {
+      const generation = saved.entry.generation;
+      dispatch(saved.action, undefined, () => saved.entry.generation === generation);
+    }
     lastActivity = Date.now();
     scheduleIdle();
   };
@@ -318,8 +325,9 @@ export function createReactionsSession(
         : path()
       : undefined;
     const duration = entry.returnAfter;
+    const stillCurrent = () => generation === entry.generation;
     if (!returning) {
-      dispatch(action);
+      dispatch(action, undefined, stillCurrent);
       lastActivity = Date.now();
       scheduleIdle();
       return;
@@ -350,7 +358,7 @@ export function createReactionsSession(
       if (duration) activeReturn.timer = setTimeout(returnNow, duration);
       lastActivity = Date.now();
       scheduleIdle();
-    });
+    }, stillCurrent);
   };
   const fire = (entry, data) => {
     if (!ready()) return;

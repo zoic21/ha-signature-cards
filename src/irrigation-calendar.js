@@ -1,5 +1,7 @@
 // Adapted from Signature Irrigation 1.1.0. Midnight is a civil time in the
 // installation's timezone, so adjacent calendar days may be 23 or 25 hours.
+import { civilDayStart } from './civil-day.js';
+
 const formats = new Map();
 export function calendarFormat(locale, options) {
   const key = JSON.stringify([locale, options]);
@@ -28,17 +30,7 @@ function parts(date, tz) {
   );
 }
 export function localMidnight(date, shift, tz) {
-  const p = parts(date, tz);
-  const target = Date.UTC(p.year, p.month - 1, p.day + shift);
-  let result = target;
-  for (let i = 0; i < 3; i++) {
-    const q = parts(result, tz);
-    result =
-      target -
-      (Date.UTC(q.year, q.month - 1, q.day, q.hour, q.minute, q.second) -
-        result);
-  }
-  return result;
+  return civilDayStart(date, tz, shift);
 }
 const dayText = (date, tz) =>
   calendarFormat("en-CA", {

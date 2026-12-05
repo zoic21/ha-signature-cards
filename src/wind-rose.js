@@ -118,7 +118,12 @@ function createWindRose(root) {
   };
   r.dispose = () => {
     r.disposed = true; r.generation++; r.clearTimer(); r.cache.clear(); r.resize.disconnect();
+    r.connection?.removeEventListener?.('ready',r.retryHistory);
     document.removeEventListener('visibilitychange',r.visibility); host.remove();
+  };
+  r.retryHistory = () => {
+    if (r.phase !== 'error' || r.disposed) return;
+    r.retryAt = 0; r.load();
   };
   r.visibility = () => { if (document.hidden) r.clearTimer(); else if (r.active()) r.load(); };
   document.addEventListener('visibilitychange',r.visibility);
@@ -268,7 +273,12 @@ export function renderWindRose(root, config, hass) {
   const defaultPeriod = [1,24,168].includes(Number(options.hours)) ? Number(options.hours) : 24;
   const showPeriodButtons = options.show_period_buttons !== false;
   const key = [directionEntity,speedEntity,speedUnit,offset,calmThreshold].join('|');
-  if (r.dataKey !== key || r.connection !== hass.connection) {
+  const connectionChanged = r.connection !== hass.connection;
+  if (connectionChanged) {
+    r.connection?.removeEventListener?.('ready',r.retryHistory);
+    hass.connection?.addEventListener?.('ready',r.retryHistory);
+  }
+  if (r.dataKey !== key || connectionChanged) {
     r.generation++; r.inFlight = false; r.retryAt = 0; r.cache.clear(); r.selected = null; r.hovered = null; r.renderKey = null;
     r.dataKey = key; r.connection = hass.connection; r.loadKey = null;
   }

@@ -59,6 +59,7 @@ function createWeather(root) {
   r.dispose = () => {
     r.disposed = true;
     r.stopSubscription();
+    r.connection?.removeEventListener?.('ready',r.retryForecast);
     clearTimeout(r.clockTimer);
     document.removeEventListener('visibilitychange', r.visibility);
     host.remove();
@@ -71,12 +72,21 @@ function createWeather(root) {
   };
   r.visibility = () => { if (!document.hidden) r.render(true); r.scheduleClock(); };
   document.addEventListener('visibilitychange', r.visibility);
+  r.retryForecast = () => {
+    // HA restores established subscriptions. Only a rejected request needs a new one.
+    if (r.phase !== 'error' || r.disposed) return;
+    r.subscriptionKey = null;
+    r.subscribe(); r.render();
+  };
   r.subscribe = () => {
     if (r.phase === 'error' && r.weather !== r.failedWeather) r.subscriptionKey = null;
     const key = [r.connection,r.entity,r.period,Boolean(available(r.weather)),r.types.includes(r.period)];
     if (r.subscriptionKey && key.every((value,i) => value === r.subscriptionKey[i])) return;
     r.stopSubscription(); r.subscriptionKey = key;
     r.phase = !available(r.weather) ? 'unavailable' : !r.types.includes(r.period) ? 'unsupported' : 'loading';
+    // An unavailable provider invalidates every cached period, including unselected tabs.
+    if (r.phase === 'unavailable') r.forecasts = {};
+    else if (r.phase === 'unsupported') delete r.forecasts[r.period];
     if (r.phase !== 'loading' || !r.connection?.subscribeMessage) { if (r.phase === 'loading') r.phase = 'unavailable'; return; }
     const s = r.subscription = {active:true};
     r.connection.subscribeMessage(event => {
@@ -142,7 +152,7 @@ function createWeather(root) {
     if (r.disposed) return;
     const locals = Object.values(r.options.local || {}).map(source => r.hass.states[typeof source === 'string' ? source : source?.entity]);
     const now = new Date();
-    const inputs = [r.optionsKey,r.weather,r.language,r.numberFormat,r.timeZone,r.hass.locale?.time_format,
+    const inputs = [r.optionsKey,r.weather,r.language,r.numberFormat,r.timeZone,r.hass.locale?.time_format,r.hass.config?.unit_system?.temperature,
       r.forecasts[r.period],r.period,r.phase,r.selected,Math.floor(now.getTime()/3600000),...locals];
     if (!force && r.inputs && inputs.length === r.inputs.length && inputs.every((value,i) => value === r.inputs[i])) return;
     r.inputs = inputs;
@@ -322,8 +332,10 @@ export function renderWeather(root, config, hass) {
   const entity = runtime.options.entity || config.entity;
   const connection = hass.connection;
   if (runtime.entity !== entity || runtime.connection !== connection) {
+    runtime.connection?.removeEventListener?.('ready',runtime.retryForecast);
     runtime.stopSubscription(); runtime.subscriptionKey = null; runtime.forecasts = {}; runtime.selected = 0; runtime.selectedDate = null;
     runtime.entity = entity; runtime.connection = connection; runtime.period = null;
+    connection?.addEventListener?.('ready',runtime.retryForecast);
   }
   runtime.weather = hass.states[entity];
   const features = Number(runtime.weather?.attributes?.supported_features) || 0;

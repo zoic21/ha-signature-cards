@@ -63,10 +63,35 @@ test('standalone Hue controls size, native actions and scene status at mobile wi
   assert.ok(await cards.nth(3).locator('.switch').isDisabled());
 });
 
+test('Hue brightness state updates in a light tile, animation and a nested group',{skip},async t=>{
+  const page=await start(t);
+  await page.evaluate(()=>{
+    const {add,hass}=window.qa;
+    hass.formatEntityState=e=>({on:'Allumé',off:'Éteint'})[e.state]||e.state;
+    for (const mode of ['light','animation','popup']) {
+      add({preset:'hue',mode,entity:'light.test',lights:['light.test']});
+    }
+  });
+  const cards=page.locator('signature-card');
+  const states=[cards.nth(0).locator('.state'),cards.nth(1).locator('.secondary'),cards.nth(2).locator('.hue-tile .state')];
+  for (const [level,state,expected] of [[127,'on','50 %'],[191,'on','75 %'],[undefined,'on','Allumé'],[undefined,'off','Éteint'],[undefined,'missing','—']]) {
+    await page.evaluate(([level,state])=>{
+      const {hass}=window.qa, id='light.test';
+      const states={...hass.states};
+      if(state==='missing') delete states[id];
+      else states[id]={...states[id],state,attributes:{...states[id].attributes,brightness:level}};
+      window.qa.hass={...hass,states};
+      document.querySelectorAll('signature-card').forEach(el=>{el.hass=window.qa.hass;});
+    },[level,state]);
+    for(const reading of states) await reading.filter({hasText:expected}).waitFor();
+  }
+  assert.ok(await cards.nth(0).locator('.hue-tile').isDisabled());
+});
+
 test('visible irrigation roles share the calendar reader, hide correct companions and preserve 44px weekday targets',{skip},async t=>{
   const page=await start(t);
   await page.evaluate(()=>{
-    for(const role of ['next','history','empty'])window.qa.add({preset:'irrigation',role,calendar:'calendar.test',logging_entity:'switch.logs',stations:['zone']});
+    for(const role of ['next','history','empty'])window.qa.add({preset:'irrigation',role,name:'Potager',calendar:'calendar.test',logging_entity:'switch.logs',stations:['zone']});
     window.qa.add({preset:'irrigation',role:'weekdays',name:'Jours',sub_buttons:[{name:'Lun.',entity:'switch.pump',tap_action:{action:'toggle'}}]});
     window.qa.add({preset:'irrigation',role:'history',calendar:'calendar.test',stations:['Zone'],popup:'#unused'});
   });
@@ -75,9 +100,19 @@ test('visible irrigation roles share the calendar reader, hide correct companion
   assert.equal(await page.evaluate(()=>window.qa.calls.length),1);
   assert.equal(await cards.nth(1).locator('tr').count(),1);
   assert.match(await cards.nth(1).locator('tr').innerText(),/Manuel/);
+  assert.equal(await cards.nth(0).locator('.name').innerText(),'Prochain arrosage prévu');
+  assert.equal(await cards.nth(0).locator('ha-card').evaluate(el=>el.offsetHeight),56);
   assert.match(await cards.nth(0).locator('.reading').innerText(),/Demain/);
   assert.ok(await cards.nth(2).evaluate(e=>e.hidden));assert.ok(await cards.nth(4).evaluate(e=>e.hidden));
   const day=cards.nth(3).locator('.sub');assert.ok(await day.evaluate(el=>el.offsetHeight>=44));await day.click();
   assert.equal(await page.evaluate(()=>window.qa.actions.at(-1).action),'toggle');
+  await page.evaluate(()=>{
+    const {hass}=window.qa;
+    const states={...hass.states};delete states['calendar.test'];
+    document.querySelectorAll('signature-card').forEach(el=>{el.hass={...hass,states};});
+  });
+  await cards.nth(2).getByText('Calendrier introuvable').waitFor();
+  assert.ok(await cards.nth(1).evaluate(e=>e.hidden));
+  assert.equal(await cards.nth(0).locator('.reading').innerText(),'Indisponible');
   await page.evaluate(()=>document.querySelector('main').replaceChildren());
 });
