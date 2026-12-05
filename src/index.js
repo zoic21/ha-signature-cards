@@ -1,3 +1,4 @@
+import {watchControlVisibility} from './visibility.js';
 import { renderHistory, disposeHistory } from "./daily-history.js";
 import { renderCompact, disposeCompact } from "./compact.js";
 import { renderSquare } from "./square.js";
@@ -126,6 +127,10 @@ class SignatureCard extends HTMLElement {
         this._schedule();
       });
       this._templateChanged = true;
+      if (!['activities','header','navigation'].includes(this._layout)) {
+        const refresh = () => { this._dirty = true; this._schedule(); };
+        this._listeners.push(watchControlVisibility(this._config,hass.connection,refresh));
+      }
       if (this._layout !== "activities") {
         for (const query of this._watch.queries) {
           const media = matchMedia(query);

@@ -64,3 +64,33 @@ test('daily history reads only on opening, shows positive days and expands the t
   await page.locator('button.toggle').click();
   assert.equal(await page.locator('tbody tr').count(),4);
 });
+
+test('two cards share a template subscription and show a sub-button on the first true result', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  await page.setContent('<signature-card></signature-card><signature-card></signature-card>');
+  await page.addScriptTag({path:path.resolve(__dirname,'../../dist/ha-signature-cards.js'),type:'module'});
+  await page.evaluate(() => {
+    window.subscriptions = [];
+    const hass = {states:{'sensor.sample':{entity_id:'sensor.sample',state:'1',attributes:{}}},
+      connection:{subscribeMessage:async (cb, msg) => {
+        const entry = {cb,msg}; subscriptions.push(entry); return () => entry.closed = true;
+      }}};
+    for (const host of document.querySelectorAll('signature-card')) {
+      host.setConfig({layout:'compact',entity:'sensor.sample',sub_buttons:[
+        {name:'Remote',visibility:[{condition:'template',value_template:'{{ true }}'}]},
+        {name:'Local',visibility:{condition:'state',entity:'sensor.sample',state:'1'}}]});
+      host.hass = hass;
+    }
+  });
+  const remote = page.getByRole('button',{name:'Remote',exact:true});
+  assert.equal(await remote.count(),0);
+  assert.equal(await page.getByRole('button',{name:'Local',exact:true}).count(),2);
+  assert.equal(await page.evaluate(()=>subscriptions.length),1);
+  await page.evaluate(()=>subscriptions[0].cb({result:true}));
+  await remote.first().waitFor();
+  assert.equal(await remote.count(),2);
+  await page.evaluate(()=>document.querySelector('signature-card').remove());
+  assert.equal(await page.evaluate(()=>subscriptions[0].closed),undefined);
+  await page.evaluate(()=>document.querySelector('signature-card').remove());
+  assert.equal(await page.evaluate(()=>subscriptions[0].closed),true);
+});

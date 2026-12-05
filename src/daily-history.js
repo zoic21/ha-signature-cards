@@ -2,6 +2,7 @@ import {node,text} from './card-dom.js';
 import {civilDayStart} from './civil-day.js';
 
 const views = new WeakMap();
+const recent = new WeakMap();
 const css = `
 :host{display:block;color:var(--primary-text-color)}
 table{width:100%;border-spacing:0;font:inherit;font-size:13px;font-variant-numeric:tabular-nums}
@@ -26,12 +27,30 @@ export async function readDailyHistory(hass, config, now) {
     hass.callWS({type:'recorder/statistic_during_period',statistic_id:config.entity,
       fixed_period:{start_time:iso(today),end_time:iso(now)},...common})
   ]);
-  const daily = history[config.entity] || [];
+  if (!history || typeof history !== 'object' || Array.isArray(history) ||
+      !current || typeof current !== 'object' || Array.isArray(current)) throw Error('Invalid recorder response');
+  const daily = history[config.entity] ?? [];
+  if (!Array.isArray(daily)) throw Error('Invalid daily statistics');
   const rows = daily.map(({start,change}) => ({start:typeof start === 'number' ? start : Date.parse(start),change}))
     .filter(row => row.start >= first && row.start < today);
   rows.push({start:today,change:current.change});
   return rows.filter(row => Number.isFinite(row.change) && (!config.positive_only || row.change > 0))
     .sort((a,b) => b.start-a.start);
+}
+
+// Keep identical overlapping queries shared when dashboards mount several
+// copies. Each table still owns its expansion state and refresh clock.
+function cachedHistory(hass, config, now, today) {
+  const connection = hass.connection || hass;
+  let cache = recent.get(connection);
+  if (!cache) recent.set(connection,cache = new Map());
+  const key = JSON.stringify([config.entity,config.days,config.units,config.positive_only,hass.config?.time_zone,today]);
+  const entry = cache.get(key);
+  if (entry && now - entry.at < 30000) return entry.result;
+  if (cache.size >= 64) cache.delete(cache.keys().next().value);
+  const result = readDailyHistory(hass,config,now);
+  cache.set(key,{at:now,result});
+  return result;
 }
 
 function mount(root) {
@@ -83,10 +102,16 @@ function mount(root) {
     const now = Date.now(), age = now - (view.lastRead || 0);
     const stamp = view.hass.states?.[view.config.entity]?.last_updated;
     const interval = view.failed ? 60000 : stamp !== view.stamp ? 30000 : 300000;
-    if (age < interval) { view.timer = setTimeout(refresh, interval-age); return; }
+    const zone = view.hass.config?.time_zone || 'UTC';
+    const today = civilDayStart(now,zone);
+    if (view.today === today && age < interval) {
+      view.timer = setTimeout(refresh,Math.min(interval-age,civilDayStart(now,zone,1)-now));
+      return;
+    }
+    view.today = today;
     view.pending = true; view.lastRead = now; view.stamp = stamp;
     try {
-      view.rows = await readDailyHistory(view.hass,view.config,now);
+      view.rows = await cachedHistory(view.hass,view.config,now,today);
       view.failed = false;
     } catch { view.rows = []; view.failed = true; }
     if (views.get(root) !== view) return;

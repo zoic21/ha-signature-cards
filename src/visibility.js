@@ -51,7 +51,7 @@ function evaluate(hass, rule, defaultEntity, remote) {
   if (!rule || typeof rule !== "object") return undefined;
   if (rule.enabled === false) return true;
   const type = rule.condition ?? "state";
-  if (isServerCondition(rule)) return remote?.(rule);
+  if (isServerCondition(rule)) return remote ? remote(rule) : remoteVisibility(hass.connection,rule,defaultEntity);
   if (["and", "or", "not"].includes(type)) {
     if (!Array.isArray(rule.conditions)) return undefined;
     const values = rule.conditions.filter(child => child?.enabled !== false)
@@ -95,5 +95,61 @@ function evaluate(hass, rule, defaultEntity, remote) {
 
 export function matchesVisibility(hass, conditions, entityId, remote) {
   if (conditions == null) return true;
-  return Array.isArray(conditions) && conditions.every(rule => evaluate(hass, rule, entityId, remote) === true);
+  if (!Array.isArray(conditions)) return typeof conditions === 'object' && evaluate(hass,conditions,entityId,remote) === true;
+  return conditions.every(rule => evaluate(hass, rule, entityId, remote) === true);
+}
+
+// A subscription belongs to a HA connection. Several cards may display the
+// same control in different views or popups and share its current result.
+const pools = new WeakMap();
+
+function remoteVisibility(connection, rule, entity) {
+  return pools.get(connection)?.get(JSON.stringify(serverCondition(rule,entity)))?.result;
+}
+
+export function watchControlVisibility(config, connection, refresh) {
+  if (!connection?.subscribeMessage) return () => {};
+  let pool = pools.get(connection);
+  if (!pool) pools.set(connection,pool = new Map());
+  const keys = new Set();
+  function visit(rule, entity) {
+    if (!rule || typeof rule !== 'object' || rule.enabled === false) return;
+    if (Array.isArray(rule)) { rule.forEach(child => visit(child,entity)); return; }
+    if (!isServerCondition(rule)) { visit(rule.conditions,entity); return; }
+    const normalized = serverCondition(rule,entity);
+    const key = JSON.stringify(normalized);
+    if (keys.has(key)) return;
+    keys.add(key);
+    let entry = pool.get(key);
+    if (!entry) {
+      entry = {listeners:new Set()};
+      pool.set(key,entry);
+      entry.subscription = Promise.resolve().then(() => connection.subscribeMessage(msg => {
+        if (typeof msg.result !== 'boolean' || entry.result === msg.result) return;
+        entry.result = msg.result;
+        for (const listener of entry.listeners) listener();
+      },{type:'subscribe_condition',condition:normalized})).catch(() => undefined);
+    }
+    entry.listeners.add(refresh);
+  }
+  function walk(value, parentEntity) {
+    if (!value || typeof value !== 'object') return;
+    if (Array.isArray(value)) { value.forEach(item => walk(item,parentEntity)); return; }
+    const entity = value.entity || parentEntity;
+    visit(value.visibility ?? value.conditions,entity);
+    for (const key of ['main','bottom','group','buttons','sub_buttons','sub_button','information'])
+      walk(value[key],entity);
+  }
+  for (const key of ['sub_buttons','sub_button','information']) walk(config[key],config.entity);
+  return () => {
+    for (const key of keys) {
+      const entry = pool.get(key);
+      if (!entry) continue;
+      entry.listeners.delete(refresh);
+      if (!entry.listeners.size) {
+        pool.delete(key);
+        entry.subscription.then(stop => stop?.()).catch(() => {});
+      }
+    }
+  };
 }
