@@ -119,7 +119,11 @@ test('illustrated room typography, unit baseline and control grid match the publ
   const page=await start(t);
   const room=example('room');
   room.signature_room.room_mode='illustrated';
-  const [b,s]=await pair(page,room,{layout:'room',room_mode:'illustrated',name:room.name,sub_buttons:room.sub_button.main},['room']);
+  const buttons = room.sub_button.main.map(button => ({...button,background:'#368ACB'}));
+  const [b,s]=await pair(page,room,{layout:'room',room_mode:'illustrated',name:room.name,sub_buttons:buttons},['room']);
+  const command=s.locator('.commands .sub').first();
+  assert.equal(await css(command,'backgroundColor'),'rgba(0, 0, 0, 0)');
+  assert.notEqual(await css(command.locator('.glyph'),'backgroundColor'),'rgba(0, 0, 0, 0)');
   await b.evaluate(host=>{
     const style=document.createElement('style');
     style.textContent='*,*::before,*::after{transition:none!important;animation:none!important}';

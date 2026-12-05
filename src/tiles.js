@@ -334,7 +334,6 @@ function updateSub(entry, v, item) {
   const role = item.type === 'switch' ? 'switch' : 'button';
   e.className = ['sub',item.type || '',checked ? 'active' : ''].join(' ');
   e.classList.toggle('flat',item.show_background === false);
-  e.style.backgroundColor = item.show_background !== false ? resolveAccent(item.background,'') : '';
   e.setAttribute('role',role);
   if (role === 'switch') e.setAttribute('aria-checked',String(checked)); else e.removeAttribute('aria-checked');
   const label = [];
