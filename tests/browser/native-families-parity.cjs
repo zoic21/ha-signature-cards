@@ -146,6 +146,11 @@ test('illustrated room typography, unit baseline and control grid match the publ
       const actual=await relativeBox(s.locator(current).first()), expected=await relativeBox(b.locator(original));
       actual.forEach((v,i)=>assert.ok(Math.abs(v-expected[i])<=1,current+' at '+width+': '+actual+' / '+expected));
     }
+    const divider=(loc,pseudo)=>loc.evaluate((el,pseudo)=>{
+      const owner=el.getBoundingClientRect(),card=el.getRootNode().host.getBoundingClientRect(),style=getComputedStyle(el,pseudo);
+      return [owner.x-card.x+el.clientLeft+parseFloat(style.left),parseFloat(style.width)];
+    },pseudo);
+    assert.deepEqual(await divider(s.locator('.footer'),'::before'),await divider(b.locator('.bubble-container'),'::after'));
   }
   await page.evaluate(()=>{
     const id='sensor.living_room_temperature';

@@ -1,4 +1,4 @@
-/*! Signature Cards v1.2.3 | GPL-3.0-only */
+/*! Signature Cards v1.2.4 | GPL-3.0-only */
 function Wa(e,t){return(Array.isArray(t)?t:[t]).flatMap(i=>{let r=typeof i=="string"&&e.states?.[i];return r?[i,r.state]:[i]})}function wn(e,t){let n=e.states?.[t]?.state??t;return typeof n!="number"&&typeof n!="string"||String(n).trim()===""?NaN:Number(n)}var Da=new Set(["state","numeric_state","and","or","not","user","screen","location","view_columns"]);function tt(e){return typeof e?.condition=="string"&&(!Da.has(e.condition)||e.condition==="numeric_state"&&typeof e.value_template=="string")}function nt(e,t){if(e.condition==="time"&&Array.isArray(e.weekdays)){let{weekdays:c,...u}=e;return c.length&&(u.weekday=c),u}if(e.condition!=="numeric_state"||typeof e.value_template!="string")return e;let{entity:n,entity_id:i,value_template:r,...a}=e,o=i??n??t,l="{% set value = "+(e.attribute?"state.attributes.get("+JSON.stringify(e.attribute)+")":"state.state")+" %}{% set entity_id = state.entity_id %}"+r,d=c=>({...a,entity_id:c,value_template:l});return Array.isArray(o)?{condition:"or",conditions:o.map(d)}:d(o)}function Ra(e){return e.includes(!1)?!1:e.includes(void 0)?void 0:!0}function qa(e){return e.includes(!0)?!0:e.includes(void 0)?void 0:!1}function _n(e,t,n,i){if(!t||typeof t!="object")return;if(t.enabled===!1)return!0;let r=t.condition??"state";if(tt(t))return i?i(t):Ba(e.connection,t,n);if(["and","or","not"].includes(r)){if(!Array.isArray(t.conditions))return;let o=t.conditions.filter(l=>l?.enabled!==!1).map(l=>_n(e,l,n,i));if(r==="and")return Ra(o);let s=qa(o);return r==="not"&&s!==void 0?!s:s}if(r==="view_columns")return!0;if(r==="user")return Array.isArray(t.users)&&t.users.includes(e.user?.id);if(r==="screen")return typeof t.media_query=="string"&&!!globalThis.matchMedia?.(t.media_query).matches;if(r==="location"){let o=e.user?.id,s=o&&Object.values(e.states??{}).find(l=>l.entity_id?.startsWith("person.")&&l.attributes?.user_id===o);return!!s&&Array.isArray(t.locations)&&t.locations.includes(s.state)}let a=t.entity??t.entity_id??n;if(r==="state"){if(typeof a!="string")return;let o=e.states?.[a],s=o&&t.attribute?o.attributes?.[t.attribute]:o?.state??"unavailable";if(t.state==null&&t.state_not==null)return;let l=Wa(e,t.state??t.state_not).some(d=>s!=null&&d!=null&&String(s)===String(d));return t.state!=null?l:!l}if(r==="numeric_state"){if(t.above==null&&t.below==null)return;let o=t.below==null?1/0:wn(e,t.below),s=t.above==null?-1/0:wn(e,t.above);return(Array.isArray(a)?a:[a]).some(l=>{let d=e.states?.[l],c=wn(e,t.attribute?d?.attributes?.[t.attribute]:d?.state);return Number.isFinite(c)&&c>s&&c<o})}}function _e(e,t,n,i){return t==null?!0:Array.isArray(t)?t.every(r=>_n(e,r,n,i)===!0):typeof t=="object"&&_n(e,t,n,i)===!0}var kn=new WeakMap;function Ba(e,t,n){return kn.get(e)?.get(JSON.stringify(nt(t,n)))?.result}function _i(e,t,n){if(!t?.subscribeMessage)return()=>{};let i=kn.get(t);i||kn.set(t,i=new Map);let r=new Set;function a(s,l){if(!s||typeof s!="object"||s.enabled===!1)return;if(Array.isArray(s)){s.forEach(h=>a(h,l));return}if(!tt(s)){a(s.conditions,l);return}let d=nt(s,l),c=JSON.stringify(d);if(r.has(c))return;r.add(c);let u=i.get(c);u||(u={listeners:new Set},i.set(c,u),u.subscription=Promise.resolve().then(()=>t.subscribeMessage(h=>{if(!(typeof h.result!="boolean"||u.result===h.result)){u.result=h.result;for(let m of u.listeners)m()}},{type:"subscribe_condition",condition:d})).catch(()=>{})),u.listeners.add(n)}function o(s,l){if(!s||typeof s!="object")return;if(Array.isArray(s)){s.forEach(c=>o(c,l));return}let d=s.entity||l;a(s.visibility??s.conditions,d);for(let c of["main","bottom","group","buttons","sub_buttons","sub_button","information"])o(s[c],d)}for(let s of["sub_buttons","sub_button","information"])o(e[s],e.entity);return()=>{for(let s of r){let l=i.get(s);l&&(l.listeners.delete(n),l.listeners.size||(i.delete(s),l.subscription.then(d=>d?.()).catch(()=>{})))}}}function k(e,t,n){let i=document.createElement(e);return t&&(i.className=t),e==="button"&&(i.type="button"),n?.append(i),i}function q(e,t){let n=String(t??"");e.textContent!==n&&(e.textContent=n)}function $e(e,t){let n=e.root.host;(t?!e.ownsHidden:n.hidden)||(e.ownsHidden=!t,n.hidden=!t,n.dispatchEvent(new CustomEvent("card-visibility-changed",{detail:{value:t},bubbles:!0,composed:!0})))}var Tt=new Map,Sn=36e5,Va=24*Sn;function ke(e,t,n=0){let i=Tt.get(t);i||(i={formatter:new Intl.DateTimeFormat("en-CA",{timeZone:t,year:"numeric",month:"2-digit",day:"2-digit"}),dates:new Map},Tt.size>=32&&Tt.clear(),Tt.set(t,i));let r=l=>{let d=i.formatter.formatToParts(l),c=u=>Number(d.find(h=>h.type===u).value);return Date.UTC(c("year"),c("month")-1,c("day"))},a=r(e)+n*Va;if(i.dates.has(a))return i.dates.get(a);let o=(a-36*Sn)/1e3,s=(a+36*Sn)/1e3;for(;o+1<s;){let l=Math.floor((o+s)/2);r(l*1e3)<a?o=l:s=l}return i.dates.size>=64&&i.dates.clear(),i.dates.set(a,s*1e3),s*1e3}var ht=new WeakMap,ki=new WeakMap,Ha=`
 :host{display:block;color:var(--primary-text-color)}
 table{width:100%;border-spacing:0;font:inherit;font-size:13px;font-variant-numeric:tabular-nums}
@@ -339,7 +339,7 @@ progress {flex:1;min-width:0;width:100%;height:4px;accent-color:var(--accent);bo
 progress::-webkit-progress-bar {background:var(--control-surface)}
 progress::-webkit-progress-value {background:var(--accent);border-radius:inherit}
 .room {min-height:156px;padding:8px;gap:5px}
-.room.illustrated {padding-block:6px 8px;row-gap:0;min-height:max(148px,calc(var(--art) + 68px))}
+.room.illustrated {padding-block:6px 8px;grid-template-rows:minmax(min-content,1fr) auto;row-gap:0;min-height:max(148px,calc(var(--art) + 68px))}
 .room .body {padding:2px 4px;align-items:center}
 .room.illustrated .body {padding-block:0;grid-template-rows:minmax(38px,auto) minmax(32px,1fr) auto;row-gap:2px}
 .room.illustrated .header {align-self:start;margin-block-start:6px}
@@ -347,7 +347,9 @@ progress::-webkit-progress-value {background:var(--accent);border-radius:inherit
 .room.illustrated .body:has(.room-temperature):has(>.detail:not([hidden])) {grid-template-rows:46px minmax(36px,1fr) auto}
 .room.illustrated .metrics:has(.room-temperature) {align-self:start;margin-inline-start:-4px}
 .room.illustrated .room-temperature .value {padding-inline:4px}
-.room.illustrated {--art:min(var(--signature-illustration-size,80px),max(0px,100cqw - 112px))}
+.room.illustrated {--art:min(var(--signature-illustration-size,80px),max(0px,100cqw - 114px))}
+.room.illustrated .art {align-self:center;transform:translateY(-2px)}
+.room.illustrated:has(.footer[hidden]) .art {transform:translateY(1px)}
 .room .name {white-space:normal;overflow-wrap:anywhere;line-height:19px;letter-spacing:-.2px;font-weight:var(--signature-font-weight-semibold,600)}
 .room-temperature .value {height:36px;align-items:center}
 /* Container units use the host width. The reference measures inside the two 1px borders. */
@@ -366,11 +368,17 @@ progress::-webkit-progress-value {background:var(--accent);border-radius:inherit
 .room .room-humidity .number,.room .state .number {font-size:17px}
 .room.state-value .state .number {font-size:var(--signature-value-font-size,28px)}
 .room .footer {align-self:end;width:100%;padding-top:5px}
-.room .footer.divider {border-top:1px solid var(--divider-color,color-mix(in srgb,var(--ink) 12%,transparent))}
+.room .footer.divider {border-top:1px solid transparent}
+.room .footer.divider::before {
+  content:"";position:absolute;inset-block-start:1px;
+  inset-inline:calc(var(--signature-divider-inset,16px) - 8px);height:1px;
+  background:var(--signature-divider-color,color-mix(in srgb,var(--ink) 8%,transparent));pointer-events:none;
+}
 .room .commands {display:grid;width:100%;grid-template-columns:repeat(var(--columns,4),minmax(0,1fr));gap:4px;align-items:center}
 .room.illustrated .commands:not(:has(.caption:not([hidden]))) {column-gap:0}
 .room .commands .sub {min-width:0;height:44px;min-height:44px;background:transparent;overflow:hidden}
 .room .commands .sub .glyph {height:36px;width:36px;max-width:100%;border-radius:50%}
+.room .commands .sub:has(.caption[hidden]) .glyph {--mdc-icon-size:20px}
 .room .commands .command .glyph {height:24px;width:24px}
 .room .metrics.in-header {grid-row:1;align-self:start;justify-self:end}
 .room .header.with-metrics {padding-right:clamp(48px,24cqw,110px)}

@@ -60,7 +60,7 @@ progress {flex:1;min-width:0;width:100%;height:4px;accent-color:var(--accent);bo
 progress::-webkit-progress-bar {background:var(--control-surface)}
 progress::-webkit-progress-value {background:var(--accent);border-radius:inherit}
 .room {min-height:156px;padding:8px;gap:5px}
-.room.illustrated {padding-block:6px 8px;row-gap:0;min-height:max(148px,calc(var(--art) + 68px))}
+.room.illustrated {padding-block:6px 8px;grid-template-rows:minmax(min-content,1fr) auto;row-gap:0;min-height:max(148px,calc(var(--art) + 68px))}
 .room .body {padding:2px 4px;align-items:center}
 .room.illustrated .body {padding-block:0;grid-template-rows:minmax(38px,auto) minmax(32px,1fr) auto;row-gap:2px}
 .room.illustrated .header {align-self:start;margin-block-start:6px}
@@ -68,7 +68,9 @@ progress::-webkit-progress-value {background:var(--accent);border-radius:inherit
 .room.illustrated .body:has(.room-temperature):has(>.detail:not([hidden])) {grid-template-rows:46px minmax(36px,1fr) auto}
 .room.illustrated .metrics:has(.room-temperature) {align-self:start;margin-inline-start:-4px}
 .room.illustrated .room-temperature .value {padding-inline:4px}
-.room.illustrated {--art:min(var(--signature-illustration-size,80px),max(0px,100cqw - 112px))}
+.room.illustrated {--art:min(var(--signature-illustration-size,80px),max(0px,100cqw - 114px))}
+.room.illustrated .art {align-self:center;transform:translateY(-2px)}
+.room.illustrated:has(.footer[hidden]) .art {transform:translateY(1px)}
 .room .name {white-space:normal;overflow-wrap:anywhere;line-height:19px;letter-spacing:-.2px;font-weight:var(--signature-font-weight-semibold,600)}
 .room-temperature .value {height:36px;align-items:center}
 /* Container units use the host width. The reference measures inside the two 1px borders. */
@@ -87,11 +89,17 @@ progress::-webkit-progress-value {background:var(--accent);border-radius:inherit
 .room .room-humidity .number,.room .state .number {font-size:17px}
 .room.state-value .state .number {font-size:var(--signature-value-font-size,28px)}
 .room .footer {align-self:end;width:100%;padding-top:5px}
-.room .footer.divider {border-top:1px solid var(--divider-color,color-mix(in srgb,var(--ink) 12%,transparent))}
+.room .footer.divider {border-top:1px solid transparent}
+.room .footer.divider::before {
+  content:"";position:absolute;inset-block-start:1px;
+  inset-inline:calc(var(--signature-divider-inset,16px) - 8px);height:1px;
+  background:var(--signature-divider-color,color-mix(in srgb,var(--ink) 8%,transparent));pointer-events:none;
+}
 .room .commands {display:grid;width:100%;grid-template-columns:repeat(var(--columns,4),minmax(0,1fr));gap:4px;align-items:center}
 .room.illustrated .commands:not(:has(.caption:not([hidden]))) {column-gap:0}
 .room .commands .sub {min-width:0;height:44px;min-height:44px;background:transparent;overflow:hidden}
 .room .commands .sub .glyph {height:36px;width:36px;max-width:100%;border-radius:50%}
+.room .commands .sub:has(.caption[hidden]) .glyph {--mdc-icon-size:20px}
 .room .commands .command .glyph {height:24px;width:24px}
 .room .metrics.in-header {grid-row:1;align-self:start;justify-self:end}
 .room .header.with-metrics {padding-right:clamp(48px,24cqw,110px)}
