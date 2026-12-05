@@ -85,3 +85,24 @@ test('the carousel uses the same elapsed playback time as the player and freezes
   await page.clock.runFor(3000);
   assert.equal(await detail.textContent(),'Concert · 2:30');
 });
+
+test('compact reserves space for wrapped commands and bounds portraits before styles arrive', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  await page.evaluate(() => {
+    window.mount({layout:'compact',commands_only:true,sub_buttons:[
+      {entity:'person.sample',show_icon:true,show_name:true,name:'Présence'},
+      {entity:'input_select.house',icon:'mdi:power',show_icon:false,show_name:true,name:'Lun'}
+    ]});
+    window.state('person.sample','home',{entity_picture:'https://example.test/portrait.svg'});
+  });
+  const result = await page.locator('signature-card').evaluate(host => {
+    const card = host.shadowRoot.querySelector('ha-card');
+    const icon = card.querySelector('.sub-icon');
+    return {rows:host.getGridOptions().rows, size:[icon.offsetWidth,icon.offsetHeight],
+      icons:card.querySelectorAll('.sub-icon').length, transparent:getComputedStyle(card).backgroundColor};
+  });
+  assert.equal(result.rows,'auto');
+  assert.deepEqual(result.size,[18,18]);
+  assert.equal(result.icons,1);
+  assert.equal(result.transparent,'rgba(0, 0, 0, 0)');
+});

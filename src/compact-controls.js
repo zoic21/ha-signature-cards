@@ -1,3 +1,4 @@
+import {entitySelect} from './entity-select.js';
 import { createIcon, runAction } from './common.js';
 import { numericValue } from './appearance.js';
 
@@ -165,22 +166,9 @@ export function mountControls(parent, config, host) {
       named(volume,'Volume'); volume.setAttribute('aria-valuetext',`${volume.value} %`);
     });
   } else if (kind === 'select') {
-    const select = document.createElement('select'); parent.append(select);
-    select.addEventListener('change',() => {
-      const sent = call('select_option', {option:select.value});
-      if (sent === false) select.value = entity?.state ?? '';
-    });
-    let lastOptions;
-    refreshers.push(() => {
-      const options = entity?.attributes?.options || [];
-      const signature = JSON.stringify(options);
-      if (signature !== lastOptions) {
-        select.replaceChildren(...options.map((name) => new Option(name,name)));
-        lastOptions = signature;
-      }
-      named(select,config.name || entity?.attributes?.friendly_name || entityId);
-      select.value = entity?.state ?? ''; select.disabled = unavailable || !options.length;
-    });
+    const select = entitySelect(host);
+    parent.append(select.el);
+    refreshers.push(() => select.update(hass,entityId,config.name,unavailable,config));
   }
   return { update:refresh, dispose() { clearTimeout(pending?.timer); } };
 }

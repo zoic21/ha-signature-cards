@@ -1,8 +1,11 @@
+import {selectorStyles} from './entity-select.js';
+
 export const tileStyles = `
 :host {display:block;min-width:0;container-type:inline-size}
 * {box-sizing:border-box}
 [hidden] {display:none!important}
 ha-card {
+  --radius:var(--signature-card-border-radius,22px);
   --surface:var(--signature-card-background,var(--ha-card-background,var(--card-background-color,#fff)));
   --ink:var(--primary-text-color,#202124);
   --muted:var(--secondary-text-color,#72777c);
@@ -10,13 +13,13 @@ ha-card {
   --art:var(--signature-illustration-size,80px);
   display:grid;position:relative;min-width:0;isolation:isolate;color:var(--ink);
   background:var(--surface);border:1px solid var(--signature-card-border-color,color-mix(in srgb,var(--ink) 5%,transparent));
-  border-radius:var(--signature-card-border-radius,22px);box-shadow:var(--signature-card-box-shadow,var(--ha-card-box-shadow,0 2px 10px rgb(0 0 0/.035)));
+  border-radius:var(--radius);box-shadow:var(--signature-card-box-shadow,var(--ha-card-box-shadow,0 2px 10px rgb(0 0 0/.035)));
   font-family:var(--signature-font-family,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif);
 }
 button,select,input {font:inherit;color:inherit}
 button {border:0;background:transparent;padding:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible,select:focus-visible,input:focus-visible {outline:2px solid var(--primary-color,#2196f3);outline-offset:-2px}
-.surface {position:absolute;inset:0;border-radius:inherit;width:100%;height:100%;z-index:0}
+.surface {position:absolute;inset:0;border-radius:max(0px,calc(var(--radius) - 1px));width:100%;height:100%;z-index:0}
 @media (hover:hover){ha-card:not(.no-hover) .surface:hover {background:color-mix(in srgb,var(--ink) calc(100% * var(--signature-card-hover-opacity,.03)),transparent)}}
 .body,.footer,.progress {position:relative;pointer-events:none;min-width:0}
 .body button,.body select,.body input,.footer button,.footer input,.footer select {pointer-events:auto}
@@ -52,6 +55,8 @@ button:focus-visible,select:focus-visible,input:focus-visible {outline:2px solid
 .sub.command {min-height:44px;min-width:44px;flex-direction:column;gap:1px}
 .sub:disabled,.native button:disabled,.native input:disabled {opacity:.55;cursor:default}
 .sub.active {background:color-mix(in srgb,var(--accent) 15%,var(--surface))}
+.sub.flat {background:transparent}
+${selectorStyles}
 .sub[role=switch] {padding-inline:6px}
 .sub[role=switch]::after {content:"";width:21px;height:12px;border-radius:10px;background:radial-gradient(circle at 6px 6px,white 4px,transparent 4.5px),var(--muted)}
 .sub[role=switch][aria-checked=true]::after {background:radial-gradient(circle at 15px 6px,white 4px,transparent 4.5px),var(--accent)}
@@ -130,7 +135,8 @@ progress::-webkit-progress-value {background:var(--accent);border-radius:inherit
 .heading .number {font-size:calc(var(--signature-secondary-font-size,13px) + 3px)}
 .heading .value ha-icon {--mdc-icon-size:14px}
 .heading .number,.heading .unit {line-height:1.15}
-.heading .body.has-art>.badges {top:-8px;right:-12px;background:none;padding:0;height:44px}
+.heading .badges {background:none;padding:0;height:44px}
+.heading .body.has-art>.badges {top:-8px;right:-12px}
 .heading .body.has-art>.badges.with-alert {right:20px}
 .heading .badges .sub,.heading .badges .sub .glyph {width:44px;max-width:44px;height:44px;--mdc-icon-size:18px}
 @container(min-width:521px) and (max-width:760px) {

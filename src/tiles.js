@@ -325,13 +325,16 @@ function updateSub(entry, v, item) {
   e.setAttribute('aria-label',name || 'Commande');
   e.title = name;
   if (entry.selector) {
-    entry.update(hass,item.entity,name,isDisabled);
+    entry.update(hass,item.entity,name,isDisabled,item);
+    e.classList.toggle('flat',item.show_background === false);
     return;
   }
   const checked = item.active == null ? !!state && !isOff(state.state) : yes(item.active);
   const badge = item.type === 'badge' || cssToken(item,'room-status');
   const role = item.type === 'switch' ? 'switch' : 'button';
   e.className = ['sub',item.type || '',checked ? 'active' : ''].join(' ');
+  e.classList.toggle('flat',item.show_background === false);
+  e.style.backgroundColor = item.show_background !== false ? resolveAccent(item.background,'') : '';
   e.setAttribute('role',role);
   if (role === 'switch') e.setAttribute('aria-checked',String(checked)); else e.removeAttribute('aria-checked');
   const label = [];

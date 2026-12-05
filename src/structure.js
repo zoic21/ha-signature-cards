@@ -1,5 +1,6 @@
+import {entitySelect} from './entity-select.js';
 import { node, text } from './card-dom.js';
-import { bindActions, createIcon, createArtwork, formatState, runAction } from "./common.js";
+import { bindActions, createIcon, createArtwork, formatState } from "./common.js";
 import { applyIndicatorStyle, resolveAccent } from "./appearance.js";
 import { activityAlertPolicy, makeAlertBadge } from "./alerts.js";
 import { matchesVisibility, isServerCondition, serverCondition } from "./visibility.js";
@@ -131,34 +132,23 @@ function mountRow(view) {
 
 function selectRow(view, row, enabled) {
   if (!enabled) {
-    if (row.wrapper) {
-      row.wrapper.replaceWith(row.control);
-      row.chevron.remove();
-      row.wrapper = row.select = row.chevron = row._options = undefined;
+    if (row.selector) {
+      row.selector.el.replaceWith(row.control);
+      row.selector.chevron.remove();
+      row.selector = undefined;
       row.control.classList.remove("select-face");
+      row.control.removeAttribute("slot");
+      row.control.removeAttribute("tabindex");
     }
-    row.control.removeAttribute("tabindex");
     return;
   }
-  if (row.select) return;
-  // A sibling select avoids nesting interactive controls inside a button.
-  const wrapper = node("div","item select-item");
-  row.control.replaceWith(wrapper);
-  wrapper.append(row.control);
-  row.wrapper = wrapper;
+  if (row.selector) return;
+  const marker = document.createComment("");
+  row.control.replaceWith(marker);
+  row.selector = entitySelect(view.root.host,row.control);
+  row.selector.el.className = "item select-item selector";
   row.control.classList.add("select-face");
-  row.chevron = createIcon("mdi:chevron-down");
-  row.chevron.className = "chevron";
-  row.control.append(row.chevron);
-  row.select = node("select","",wrapper);
-  row.select.addEventListener("change", () => {
-    const {entity} = row.item;
-    const domain = entity.split(".")[0];
-    const option = row.select.value;
-    row.select.value = view.hass.states?.[entity]?.state ?? "";
-    runAction(view.hass,view.root.host,entity,{action:"perform-action",perform_action:domain+".select_option",
-      target:{entity_id:entity},data:{option}}, row.select);
-  });
+  marker.replaceWith(row.selector.el);
 }
 
 function updateGlyph(slot,hass,id,item) {
@@ -194,7 +184,7 @@ function updateRow(view,row,item,nav,index) {
   selectRow(view,row,selects);
   row.item = item;
   row.control.dataset.pinIndex = String(index + 1);
-  const surface = row.wrapper || row.control;
+  const surface = row.selector?.el || row.control;
   surface.dataset.classes = item.css_class || '';
   if (item.feedback_entity) {
     const stamp = Date.parse(hass.states?.[item.feedback_entity]?.state);
@@ -204,7 +194,7 @@ function updateRow(view,row,item,nav,index) {
     surface.toggleAttribute('data-feedback',active);
     if (active) row.feedbackTimer = setTimeout(() => surface.removeAttribute('data-feedback'),remaining);
   } else surface.removeAttribute('data-feedback');
-  if (row.select) row.select.dataset.pinIndex = row.control.dataset.pinIndex;
+  if (row.selector) row.selector.el.dataset.pinIndex = row.control.dataset.pinIndex;
   const name = item.name ?? entity?.attributes?.friendly_name ?? "";
   const reading = item.show_state || item.show_attribute || item.attribute || selects
     ? formatState(hass,id,item.attribute) : "";
@@ -215,30 +205,20 @@ function updateRow(view,row,item,nav,index) {
   row.control.setAttribute("aria-label",label); row.control.title = label;
   updateGlyph(row.art,hass,id,item);
   row.control.classList.toggle("metric", view.variant === "section" && item.type === "metric");
-  if (selects) {
-    const options = entity?.attributes?.options || [];
-    if (row._options !== options) {
-      row.select.replaceChildren(...options.map(value => new Option(value,value)));
-      row._options = options;
-    }
-    row.select.value = entity?.state ?? "";
-    row.select.setAttribute("aria-label",label);
-    row.select.disabled = !options.length;
-    row.control.tabIndex = -1;
-    row.control.setAttribute("aria-hidden","true");
-  } else row.control.removeAttribute("aria-hidden");
+  if (selects) row.selector.update(hass,id,label);
   if (!nav) {
     applyIndicatorStyle(row.art,{...item, show_background:false},hass,id);
     if (!item.color && !item.icon_color && !item.color_thresholds) row.art.style.color = "";
     const background = item.color_thresholds ? row.art.style.color : resolveAccent(item.background || item.color, "");
-    const surface = row.wrapper || row.control;
     surface.style.backgroundColor = item.show_background === false || item.color_thresholds?.background === false ? "transparent"
       : typeof item.background === 'string' && item.background.startsWith('color-mix(') ? item.background
       : background ? `color-mix(in srgb, ${background} 16%, var(--surface))` : "";
     surface.style.opacity = item.opacity == null ? "" : String(clamp(item.opacity,1,0,1));
   }
-  bindActions(row.control,hass,root.host,id,item);
-  row.control.disabled = selects || (item.tap_action?.action === "none" && !item.hold_action && !item.double_tap_action);
+  if (!selects) {
+    bindActions(row.control,hass,root.host,id,item);
+    row.control.disabled = item.tap_action?.action === "none" && !item.hold_action && !item.double_tap_action;
+  }
   updateBadge(row.badge,hass,activityAlertPolicy(config.alert_manager,item.alert_manager),id);
 }
 
@@ -291,13 +271,13 @@ function paint(view) {
     const row = view.rows[index] ?? (view.rows[index] = mountRow(view));
     const show = matchesVisibility(hass,item.visibility,item.entity,rule=>view.rules.get(rules.get(rule))?.result);
     if (show) updateRow(view,row,item,nav,index);
-    (row.wrapper || row.control).hidden = !show;
+    (row.selector?.el || row.control).hidden = !show;
     if (show) visible.push({...item,index});
   });
   while (view.rows.length>items.length) {
     const row=view.rows.pop();
     clearTimeout(row.feedbackTimer);
-    (row.wrapper || row.control).remove();
+    (row.selector?.el || row.control).remove();
   }
   view.group.hidden = !visible.length;
   view.visible = visible;

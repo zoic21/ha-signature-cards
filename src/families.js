@@ -44,6 +44,9 @@ export function gridOptions(config) {
   const kind = rendererOf(config);
   if (kind === 'square') return {columns:6, rows:2, min_columns:3, min_rows:2};
   if (kind === 'room') return {columns:6, rows:'auto', min_columns:3, min_rows:1};
-  const fixed = ['compact','activities','energy_balance'].includes(kind) || (kind === 'weather' && (config.presentation ?? 'strip') === 'strip');
+  const compact = kind === 'compact' && !(config.commands_only || config.range || config.multiline
+    || (config.layout === 'compact' && Array.isArray(config.sub_buttons) && config.sub_buttons.some(item => /^bottom-/.test(item?.group_name ?? ''))));
+  const fixed = compact || ['activities','energy_balance'].includes(kind)
+    || (kind === 'weather' && (config.presentation ?? 'strip') === 'strip');
   return {columns:12, rows:fixed ? 1 : 'auto', min_columns:kind === 'activities' ? 4 : 3, min_rows:1};
 }

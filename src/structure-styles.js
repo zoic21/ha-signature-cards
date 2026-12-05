@@ -1,3 +1,5 @@
+import {selectorStyles} from './entity-select.js';
+
 export const structureStyles = `
 :host {display:block;min-width:0}
 *,*::before,*::after {box-sizing:border-box}
@@ -25,7 +27,7 @@ h1,h2 {font:inherit;margin:0}
 .item {position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;max-width:100%;min-width:0}
 .item .caption {min-width:0;overflow-wrap:anywhere;color:var(--primary-text-color)}
 .item .status {position:absolute;inset-block-start:2px;inset-inline-end:2px}
-.item select {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+${selectorStyles}
 .structure-header .item {
   background:var(--ha-card-background,var(--card-background-color,var(--secondary-background-color)));
   border-radius:var(--signature-header-button-border-radius,24px);color:var(--primary-text-color);
@@ -33,7 +35,8 @@ h1,h2 {font:inherit;margin:0}
   font-weight:var(--signature-font-weight-normal,400);
 }
 .structure-header .select-item {padding:0!important}
-.structure-header .select-item .select-face {width:100%;height:100%;background:transparent;border-radius:inherit}
+.structure-header .select-item :is(.selector-dropdown,.select-face) {width:100%;height:100%;background:transparent;border-radius:inherit}
+.structure-header .select-item .select-face {padding-inline:10px}
 .chevron {--mdc-icon-size:16px}
 .page {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;padding:6px 0}
 .page .heading {font-size:var(--signature-header-font-size,38px);font-weight:var(--signature-font-weight-bold,700);line-height:1.15;letter-spacing:-1.2px}

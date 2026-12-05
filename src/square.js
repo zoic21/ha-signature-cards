@@ -9,18 +9,19 @@ const css = `
 :host { display:block; min-width:0; height:100% }
 * { box-sizing:border-box }
 ha-card {
+  --radius:var(--signature-card-border-radius,22px);
   --square-surface:var(--signature-card-background,var(--ha-card-background,var(--card-background-color,#fff)));
   display:block; position:relative; isolation:isolate; height:100%; min-height:120px;
   background:var(--square-surface); color:var(--primary-text-color);
   border:1px solid var(--signature-card-border-color,color-mix(in srgb,var(--primary-text-color) 5%,transparent));
-  border-radius:var(--signature-card-border-radius,22px);
+  border-radius:var(--radius);
   box-shadow:var(--signature-card-box-shadow,var(--ha-card-box-shadow,0 2px 10px rgb(0 0 0 / .035)));
   font-family:var(--signature-font-family,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif);
 }
 ha-card.tint { background:color-mix(in srgb,var(--dp-accent) 16%,var(--square-surface)) }
 button { margin:0; padding:0; border:0; font:inherit; color:inherit; background:none; cursor:pointer; text-align:start; touch-action:manipulation }
 button:focus-visible { outline:2px solid var(--primary-color,#03a9f4); outline-offset:-2px }
-.surface { position:absolute; inset:0; width:100%; height:100%; border-radius:inherit }
+.surface { position:absolute; inset:0; width:100%; height:100%; border-radius:max(0px,calc(var(--radius) - 1px)) }
 @media (hover:hover) { .square:not(.no-hover) .surface:hover { background:color-mix(in srgb,currentColor calc(var(--signature-card-hover-opacity,.04) * 100%),transparent) } }
 .body { position:absolute; inset:9px; display:grid; min-width:0; pointer-events:none; grid-template-columns:36px minmax(0,1fr);
   grid-template-rows:36px minmax(0,1fr) max(16px,calc(var(--signature-caption-font-size,12px) * 1.2)); gap:3px 10px }
