@@ -16,7 +16,7 @@ button:focus-visible,select:focus-visible,.item:has(select:focus-visible) {
 h1,h2 {font:inherit;margin:0}
 .structure-header {container-type:inline-size}
 .heading {display:flex;align-items:center;text-align:start;min-width:0}
-.heading button {text-align:inherit;display:flex;align-items:center;min-width:0;max-width:100%;border-radius:8px}
+.heading button {text-align:inherit;letter-spacing:inherit;display:flex;align-items:center;min-width:0;max-width:100%;border-radius:8px}
 .heading .label {color:inherit;overflow-wrap:anywhere;white-space:normal}
 .glyph {flex:none;display:inline-flex;align-items:center;justify-content:center;position:relative}
 .heading .glyph {margin-inline-end:9px}
@@ -38,6 +38,9 @@ h1,h2 {font:inherit;margin:0}
 .page {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;padding:6px 0}
 .page .heading {font-size:var(--signature-header-font-size,38px);font-weight:var(--signature-font-weight-bold,700);line-height:1.15;letter-spacing:-1.2px}
 .page .group {justify-content:flex-end}
+.page .item {gap:4px}
+.page .item .caption {line-height:1.1}
+.page .item:has(>.caption:not([hidden]))>.glyph {--mdc-icon-size:16px;width:16px;height:16px}
 .heading .glyph {--mdc-icon-size:24px}
 .group .glyph {--mdc-icon-size:20px}
 .section {display:flex;flex-wrap:wrap;align-items:center;min-height:32px;row-gap:8px}
@@ -49,10 +52,10 @@ h1,h2 {font:inherit;margin:0}
 @container(max-width:900px){.page {grid-template-columns:minmax(0,1fr);gap:12px}.page .group{justify-content:flex-start}}
 @container(max-width:600px){.page .heading{font-size:var(--signature-header-small-font-size,32px);letter-spacing:-.8px}.page .item{padding:0 10px}}
 @media(max-width:600px){
-  .page {display:flex;flex-wrap:wrap;column-gap:8px;row-gap:12px}
+  .page {display:flex;flex-wrap:wrap;column-gap:24px;row-gap:12px}
   .page .heading {flex:100000 0 auto;width:max-content;max-width:100%}
-  .page .group {flex:0 1 auto;width:max-content;max-width:100%;justify-content:flex-end}
-  .page .item {flex:0 0 auto;min-width:0;padding-inline:9px;gap:4px}
+  .page .group {flex:1 0 auto;width:max-content;max-width:100%;justify-content:space-between}
+  .page .group>.item {flex:1 0 0;min-width:max-content}
 }
 .structure-nav {
   --radius:var(--signature-card-border-radius,22px);--rim:color-mix(in srgb,var(--surface) 90%,#fff);

@@ -170,10 +170,11 @@ function scaledArt(v, options, visible) {
   return !!visible;
 }
 
-function newMetric(v) {
+function newMetric(item) {
   const el = elt('div','metric');
   const label = elt('div','label',el), value = elt('button','value',el), glyph = elt('span','metric-icon',value);
-  const number = elt('span','number',value), unit = elt('span','unit',value), detail = elt('button','detail',el);
+  const reading = item.cls === 'room-temperature' ? elt('span','temperature-reading',value) : value;
+  const number = elt('span','number',reading), unit = elt('span','unit',reading), detail = elt('button','detail',el);
   const inline = elt('div','inline-commands',el);
   return {el,label,value,glyph,number,unit,detail,inline};
 }
@@ -195,10 +196,21 @@ function paintMetric(row, v, item, changes) {
   let reading;
   if (item.statistics) reading = formatStatistic(hass,item.statistics,statisticResult(statisticSpec(item.statistics),changes));
   else reading = item.state != null ? customReading(item.state,item.unit) : stateParts(hass,item.entity,item.attribute);
-  text(row.number,reading.value); text(row.unit,item.unit ?? reading.unit);
+  const unit = item.unit ?? reading.unit;
+  let suffix = unit;
+  if (item.cls === 'room-temperature') {
+    // Keep the separator HA chose for this locale inside the smaller unit span.
+    const formatted = reading.text ?? item.state;
+    if (unit) {
+      const hasFormattedUnit = typeof formatted === 'string' && formatted.startsWith(reading.value) && formatted.endsWith(unit);
+      suffix = hasFormattedUnit ? formatted.slice(reading.value.length) : ' ' + unit;
+    }
+    row.el.classList.toggle('text-reading', !/^[+\-−]?\d+(?:[.,]\d+)?$/.test(reading.value));
+  }
+  text(row.number,reading.value); text(row.unit,suffix);
   const infoAction = item.tap_action ?? (validEntity(item.entity) ? more : none);
   actions(row.value,v,item.entity,{...item,tap_action:infoAction,hold_action:item.hold_action ?? (validEntity(item.entity) ? more : none)},infoAction);
-  row.value.setAttribute('aria-label',[item.label,reading.value,item.unit ?? reading.unit].filter(Boolean).join(' '));
+  row.value.setAttribute('aria-label',[item.label,reading.value,unit].filter(Boolean).join(' '));
   const secondary = readSecondary(hass,item.secondary,item.entity);
   if (item.secondary_statistics && item.statistics) {
     const parts = formatStatistic(hass,item.secondary_statistics,statisticResult(statisticSpec(item.secondary_statistics),row.secondaryValid ? changes : null));
@@ -285,7 +297,7 @@ function updateMetrics(v, items) {
     const key = item.slot ?? item.cls ?? index;
     keep.add(key);
     let row = v.rows.get(key);
-    if (!row) v.rows.set(key,row = newMetric(v));
+    if (!row) v.rows.set(key,row = newMetric(item));
     place(v.metrics,row.el,index);
     updateMetric(row,v,item);
   });

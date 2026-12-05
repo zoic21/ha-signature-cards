@@ -30,6 +30,7 @@ async function start(t,width=390) {
       constructor(){super();this.attachShadow({mode:'open'}).innerHTML='<style>:host{display:block;position:relative}</style><slot></slot>';}
     });
     customElements.define('ha-icon',class extends HTMLElement {
+      constructor(){super();this.attachShadow({mode:'open'}).innerHTML='<style>:host{display:inline-flex;width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px)}</style>';}
       set icon(v){this.setAttribute('icon',v);} get icon(){return this.getAttribute('icon');}
     });
     customElements.define('ha-ripple',class extends HTMLElement {});
@@ -87,6 +88,9 @@ test('published Header and Navigation examples retain title, action order, activ
     let [b,s]=await pair(page,header,{layout:'header',name:header.name,sub_buttons:header.sub_button.main},['header']);
     assert.equal(await s.locator('h1').innerText(),await b.locator('.bubble-name').innerText());
     assert.equal(await css(s.locator('h1'),'fontSize'),await css(b.locator('.bubble-name'),'fontSize'));
+    assert.equal(await css(s.locator('h1 .label'),'letterSpacing'),await css(b.locator('.bubble-name'),'letterSpacing'));
+    assert.equal(await css(s.locator('.item .caption'),'lineHeight'),await css(b.locator('.bubble-sub-button-name-container'),'lineHeight'));
+    assert.equal(await css(s.locator('.item .glyph'),'width'),await css(b.locator('.bubble-sub-button-icon'),'width'));
     assert.equal(await height(s.getByRole('button',{name:'Réglages'})),await height(b.locator('.bubble-sub-button')));
     const nav=example('navigation');
     [b,s]=await pair(page,nav,{layout:'navigation',items:nav.sub_button.bottom},['navigation']);
@@ -109,6 +113,51 @@ test('published Header and Navigation examples retain title, action order, activ
     });
     assert.deepEqual(destinations,nav.sub_button.bottom.map(i=>i.tap_action.navigation_path));
   }
+});
+
+test('illustrated room typography, unit baseline and control grid match the published room', {skip}, async t=>{
+  const page=await start(t);
+  const room=example('room');
+  room.signature_room.room_mode='illustrated';
+  const [b,s]=await pair(page,room,{layout:'room',room_mode:'illustrated',name:room.name,sub_buttons:room.sub_button.main},['room']);
+  await b.evaluate(host=>{
+    const style=document.createElement('style');
+    style.textContent='*,*::before,*::after{transition:none!important;animation:none!important}';
+    host.shadowRoot.append(style);
+  });
+  const relativeBox = loc => loc.evaluate(el=>{
+    const box=el.getBoundingClientRect();
+    const card=el.getRootNode().host.getBoundingClientRect();
+    return [box.x-card.x,box.y-card.y,box.width,box.height];
+  });
+  for (const width of [170,183,234]) {
+    await page.evaluate(w=>document.querySelector('#cards').style.width=w+'px',width);
+    await b.locator('.dp-room-value').waitFor();
+    assert.equal(await height(s.locator('ha-card')),await height(b.locator('.bubble-container')));
+    for (const [current,original] of [['.name','.bubble-name'],['.number','.dp-room-value'],['.unit','.dp-room-unit']]) {
+      const actual=s.locator(current).first(), expected=b.locator(original);
+      for (const prop of ['fontSize','fontWeight','letterSpacing','lineHeight'])
+        assert.equal(await css(actual,prop),await css(expected,prop),current+' '+prop+' at '+width);
+      assert.equal(await actual.textContent(),await expected.textContent());
+    }
+    // Both spans share the same inline formatting context, even when the responsive
+    // value reaches its maximum size and the smaller unit shifts on its baseline.
+    for (const [current,original] of [['.number','.dp-room-value'],['.unit','.dp-room-unit'],['.commands .sub','.room-control-1']]) {
+      const actual=await relativeBox(s.locator(current).first()), expected=await relativeBox(b.locator(original));
+      actual.forEach((v,i)=>assert.ok(Math.abs(v-expected[i])<=1,current+' at '+width+': '+actual+' / '+expected));
+    }
+  }
+  await page.evaluate(()=>{
+    const id='sensor.living_room_temperature';
+    const states={...hass.states,[id]:{...hass.states[id],state:'unavailable'}};
+    window.hass={...hass,states}; bubble.hass=signature.hass=hass;
+  });
+  const value=s.locator('.room-temperature .number');
+  await page.waitForFunction(()=>signature.shadowRoot.querySelector('.text-reading'));
+  await b.locator('ha-card[data-dp-room-temperature-text="yes"]').waitFor();
+  assert.equal(await css(value,'fontSize'),await css(b.locator('.room-temperature'),'fontSize'));
+  assert.equal(await value.textContent(),'unavailable');
+  assert.equal(await s.locator('.room-temperature .unit').textContent(),'');
 });
 
 test('native Room and Panel preserve localized readings and reactive controls across the strip breakpoint', {skip}, async t=>{
