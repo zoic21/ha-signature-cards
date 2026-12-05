@@ -10,7 +10,7 @@ Signature Cards 1.1 réunit **onze présentations dans cinq familles**, avec une
 | Météo | Prévisions, Rose des vents | Afficher les prévisions et explorer le vent enregistré |
 | Flux et bilans | Schéma de flux, Bilan journalier | Visualiser les flux instantanés et la répartition de la consommation du jour |
 
-![Cartes Signature Compact, Carré et Activités dans un tableau de bord Home Assistant](docs/images/apercu.png)
+![Vue Maison dans Home Assistant en 1024 × 768 avec météo, carrousel, confort, flux et navigation](docs/images/maison-signature-ipad-1.1.png)
 
 ## Installer avec HACS
 
