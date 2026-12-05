@@ -144,7 +144,7 @@ items:
     control: volume
 ```
 
-Laissez `control` en mode `auto` pour suivre les capacités de l’entité, ou choisissez `power`, `play_pause`, `volume` ou `none`. En mode explicite, une commande indisponible est désactivée. Les filtres `visibility` s’appliquent à chaque élément. `hide_empty: true` libère la ligne lorsque tous les éléments sont masqués. Sur tablette, la hauteur du carrousel et celle du bandeau météo sont chacune de 52 px. La place restante dépend des marges du tableau de bord, de sa barre de navigation et de la taille de l’écran.
+Laissez `control` en mode `auto` pour suivre les capacités de l’entité, ou choisissez `power`, `play_pause`, `volume` ou `none`. En mode explicite, une commande indisponible est désactivée. Les filtres `visibility` s’appliquent à chaque élément. `hide_empty: true` libère la ligne lorsque tous les éléments sont masqués. Le carrousel et le bandeau météo compact occupent chacun 52 px. La variante météo avec un emplacement de message adapte sa hauteur sur les écrans étroits. La place restante dépend des marges du tableau de bord, de sa barre de navigation et de la taille de l’écran.
 
 ## Structure du dashboard
 
@@ -184,7 +184,7 @@ items:
 
 ### Prévisions
 
-Choisissez une entité `weather` qui fournit les prévisions voulues. Le **Bandeau tablette** (`strip`) affiche l’heure, la date et trois prévisions par défaut sur 52 px. `show_clock: false` laisse toute la place aux prévisions. Pour reprendre les messages de la tablette, choisissez une **Entité du message** (`message_entity`). Lorsqu’elle contient du texte, le bandeau l’affiche à côté de deux prévisions. Dès que le message est vide ou indisponible, le bandeau retrouve son nombre de prévisions habituel. Le **Ruban** (`ribbon`), les **Plages de température** (`ranges`) et la **Synthèse** (`summary`) permettent de sélectionner une prévision et de consulter son détail.
+Choisissez une entité `weather` qui fournit les prévisions voulues. Le **Bandeau tablette** (`strip`) affiche l’heure, la date et trois prévisions par défaut sur 52 px. `show_clock: false` laisse toute la place aux prévisions. Pour reprendre les messages de la tablette, choisissez une **Entité du message** (`message_entity`). Avec cette option, jusqu’à 800 px de largeur, le bandeau place les températures sous le jour et adapte sa hauteur pour garder les trois emplacements visibles. Lorsqu’elle contient du texte, le bandeau l’affiche à côté de deux prévisions. Dès que le message est vide ou indisponible, le bandeau retrouve son nombre de prévisions habituel. Le **Ruban** (`ribbon`), les **Plages de température** (`ranges`) et la **Synthèse** (`summary`) permettent de sélectionner une prévision et de consulter son détail.
 
 ```yaml
 type: custom:signature-card

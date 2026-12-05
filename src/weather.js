@@ -161,6 +161,7 @@ function createWeather(root) {
       r.forecasts[r.period],r.period,r.phase,r.selected,Math.floor(now.getTime()/3600000),...locals];
     if (!force && r.inputs && inputs.length === r.inputs.length && inputs.every((value,i) => value === r.inputs[i])) return;
     r.inputs = inputs;
+    canvas.classList.toggle('message-slot', r.layout === 'strip' && !!r.options.message_entity);
     message.hidden = !messageText;
     text(messageLabel, messageText);
     if (messageText) {

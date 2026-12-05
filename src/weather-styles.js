@@ -415,4 +415,33 @@ ha-card {
   .sw-canvas[data-layout="strip"] .sw-high { font-size: 20px; }
   .sw-canvas[data-layout="strip"] .sw-entry:has(.sw-low:not([hidden])) .sw-high::before { margin-inline-end: 8px; }
 }
+.sw-canvas.message-slot .sw-clock {flex:0 0 max(78px,25%)}
+.sw-canvas.message-slot .sw-clock time {font-size:22px;font-weight:500;line-height:1}
+.sw-canvas.message-slot .sw-clock span {margin-top:3px}
+.sw-canvas.message-slot .sw-forecast {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(max-content,1fr);gap:0;padding-inline:8px;align-content:center}
+.sw-canvas.message-slot .sw-entry:has(.sw-low:not([hidden])) .sw-high::before {content:none}
+@container (min-width:801px) {
+  .sw-canvas.message-slot .sw-entry {display:grid;grid-template-columns:28px max-content max-content max-content}
+  .sw-canvas.message-slot .sw-low::after {content:'/';margin-inline-start:8px;opacity:.55}
+}
+@container (max-width:800px) {
+  /* The notice replaces a forecast. Keep all three slots in view and let the
+     two lines of each forecast determine the height for the current theme. */
+  .sw-canvas.message-slot:has(.sw-entry:not([hidden])) {min-height:min-content}
+  .sw-canvas.message-slot .sw-forecast {padding-block:6px;align-self:center}
+  .sw-canvas.message-slot .sw-entry {
+    display:grid;grid-template-columns:max-content max-content;gap:4px 8px;
+    align-content:center;justify-content:center;padding:2px 0!important;
+  }
+  .sw-canvas.message-slot .sw-entry-icon {grid-area:1/1;--mdc-icon-size:28px;line-height:1}
+  .sw-canvas.message-slot .sw-entry-label {grid-area:1/2;font-size:var(--signature-secondary-font-size,13px)}
+  .sw-canvas.message-slot .sw-low {grid-area:2/1;text-align:right}
+  .sw-canvas.message-slot .sw-high {grid-area:2/2;font-size:18px;text-align:left}
+}
+@container (max-width:360px) {
+  .sw-canvas.message-slot .sw-forecast {padding-inline:4px}
+  .sw-canvas.message-slot .sw-entry {column-gap:4px}
+  .sw-canvas.message-slot .sw-entry-icon {--mdc-icon-size:20px}
+  .sw-canvas.message-slot .sw-high {font-size:16px}
+}
 `;

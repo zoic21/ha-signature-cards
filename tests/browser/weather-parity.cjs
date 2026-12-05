@@ -73,8 +73,14 @@ test('forecasts match Bubble for all three existing views and retain a 52px tabl
         root.querySelectorAll('.sw-entry:not([hidden])').length,root.querySelector('ha-card').offsetHeight];
     });
     const clock = root.querySelector('.sw-clock time').textContent;
+    root.host.style.width='390px';
+    const narrowHeight=root.querySelector('ha-card').offsetHeight;
+    const entry=root.querySelector('.sw-entry');
+    const stacked=entry.querySelector('.sw-high').getBoundingClientRect().top>=entry.querySelector('.sw-entry-icon').getBoundingClientRect().bottom;
+    const forecast=root.querySelector('.sw-forecast');
+    const fits=forecast.scrollWidth<=forecast.clientWidth+1;
     weatherCards.disposeWeather(root);await Promise.resolve();
-    return {readings,heights,clock,history,messages,total:requests.length,closed,extra:requests.length-before};
+    return {readings,heights,clock,history,messages,narrowHeight,stacked,fits,total:requests.length,closed,extra:requests.length-before};
   },references.loadModule('signature-weather').code);
   assert.deepEqual(result.messages.slice(0,2),[
     [false,'Collecte demain','mdi:message-text-outline',2,52],
@@ -83,6 +89,7 @@ test('forecasts match Bubble for all three existing views and retain a 52px tabl
   assert.ok(result.messages.slice(2).every(([hidden,label,,count,height])=>hidden && !label && count===3 && height===52));
   assert.ok(result.readings.every(row=>row.same&&row.sameLocal));
   assert.deepEqual(result.heights,[52,52,52]); assert.match(result.clock,/\d/);
+  assert.ok(result.narrowHeight>52 && result.stacked && result.fits);
   assert.equal(result.history,0); assert.equal(result.extra,1); assert.equal(result.closed,result.total);
 });
 

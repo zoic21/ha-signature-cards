@@ -16,8 +16,8 @@ button:focus-visible,select:focus-visible,.item:has(select:focus-visible) {
 h1,h2 {font:inherit;margin:0}
 .structure-header {container-type:inline-size}
 .heading {display:flex;align-items:center;text-align:start;min-width:0}
-.heading button {text-align:inherit;letter-spacing:inherit;display:flex;align-items:center;min-width:0;max-width:100%;border-radius:8px}
-.heading .label {color:inherit;overflow-wrap:anywhere;white-space:normal}
+.heading button {text-align:inherit;letter-spacing:inherit;display:flex;align-items:center;min-width:0;width:100%;border-radius:8px}
+.heading .label {color:inherit;flex:1;min-width:0;overflow-wrap:anywhere;white-space:normal}
 .glyph {flex:none;display:inline-flex;align-items:center;justify-content:center;position:relative}
 .heading .glyph {margin-inline-end:9px}
 .heading .status {position:relative;display:inline-flex;width:12px;flex:none}
