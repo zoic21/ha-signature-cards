@@ -55,6 +55,12 @@ export function dataSections(layout) {
         field('deadband','Seuil minimal d’animation','Animation deadband',num(0,null,'any'))]),
       ...slots.map(([fr,en],i) => section('slot'+(i+1), (i+1)+' · '+fr,(i+1)+' · '+en,['slots',String(i+1)],slotFields)),
     ];
+    case 'daily_history': return [
+      section('main','','',root,[field('days','Nombre de jours','Days',num(1,366)),
+        field('visible_rows','Lignes visibles','Visible rows',num(1,366)),
+        field('positive_only','Valeurs positives uniquement','Positive values only',toggle),
+        field('value_label','Titre de la colonne','Value column title'),field('unit','Unité','Unit')]),
+    ];
     case 'energy_balance': return [
       section('main','','',root,[...groupFields.map(([key,fr,en]) => field(key,fr,en,entities)),
         field('unit','Unité des compteurs','Counter unit'),field('time_zone','Fuseau horaire','Time zone')]),

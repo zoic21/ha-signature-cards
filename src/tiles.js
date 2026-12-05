@@ -1,3 +1,4 @@
+import {entitySelect} from './entity-select.js';
 import { node as elt, text } from './card-dom.js';
 import {mediaPosition, mediaClock} from './media-time.js';
 import {bindActions, createArtwork, createIcon, formatState, runAction} from './common.js';
@@ -297,21 +298,7 @@ function updateMetrics(v, items) {
 function createSub(v, item) {
   const selector = item.sub_button_type === 'select' || item.type === 'select';
   if (selector) {
-    const el = elt('select','sub selector');
-    const entry = {el,selector};
-    el.addEventListener('change',() => {
-      const current = entry.item;
-      if (el.disabled || !current) return;
-      const domain = current.entity.split('.')[0];
-      const service = domain === 'media_player' ? 'select_source' : 'select_option';
-      const sent = runAction(v.hass,v.root.host,current.entity,{action:'perform-action',perform_action:domain + '.' + service,
-        target:{entity_id:current.entity},data:{[service === 'select_source' ? 'source' : 'option']:el.value}},el);
-      if (sent === false) {
-        const reported = v.hass.states[current.entity];
-        el.value = (domain === 'media_player' ? reported?.attributes.source : reported?.state) ?? '';
-      }
-    });
-    return entry;
+    return {...entitySelect(v.root.host),selector};
   }
   const el = elt('button','sub'), glyph = elt('span','glyph',el), caption = elt('span','caption',el);
   return {el,glyph,caption,selector:false};
@@ -321,16 +308,12 @@ function updateSub(entry, v, item) {
   const name = item.name ?? state?.attributes.friendly_name ?? item.entity ?? '';
   const isDisabled = item.disabled != null && item.disabled !== false && item.disabled !== 'false';
   entry.item = item;
+  e.dataset.classes = item.css_class || '';
   e.dataset.pinIndex = item.index;
   e.setAttribute('aria-label',name || 'Commande');
   e.title = name;
   if (entry.selector) {
-    const media = item.entity?.startsWith('media_player.');
-    const values = state?.attributes[media ? 'source_list' : 'options'] || [];
-    const key = JSON.stringify(values);
-    if (key !== entry.list) { e.replaceChildren(...values.map(s => new Option(s,s))); entry.list = key; }
-    e.value = (media ? state?.attributes.source : state?.state) ?? '';
-    e.disabled = isDisabled || !values.length || !['media_player','select','input_select'].includes(item.entity?.split('.')[0]);
+    entry.update(hass,item.entity,name,isDisabled);
     return;
   }
   const checked = item.active == null ? !!state && !isOff(state.state) : yes(item.active);

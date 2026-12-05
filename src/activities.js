@@ -44,6 +44,14 @@ button:focus-visible,input:focus-visible,.rail:focus-visible {outline:2px solid 
 :host(:dir(rtl)) .step ha-icon {transform:scaleX(-1)}
 @container(max-width:700px){.rail {grid-auto-columns:calc((100% - 7px)/2)}}
 @container(max-width:530px){.rail,.rail:has(>:nth-child(2):last-child) {grid-auto-columns:calc(100% - 22px)}}
+.chips {height:56px;position:relative;box-sizing:border-box;padding:0 9px;gap:8px;border-radius:var(--signature-card-border-radius,22px);background:var(--signature-card-background,var(--ha-card-background,var(--card-background-color)))}
+.chips .rail {display:flex;align-items:center;gap:8px;overflow:hidden;height:100%}
+.chips .activity {height:36px;flex:none;max-width:180px;padding:0 10px 0 4px;box-shadow:none;border:0;border-radius:12px;background:var(--signature-control-background,var(--secondary-background-color))}
+.chips .main {min-height:0}.chips .name {font-weight:500;font-size:14px}.chips .art {flex:0 0 32px;width:32px;height:32px}
+.chips :is(.detail,.step,.command,.volume){display:none}
+.chip-link {position:absolute;inset:0;z-index:1;width:100%;border-radius:inherit}
+.chip-tail {display:flex;align-items:center;gap:8px;--mdc-icon-size:20px}
+.chip-count {display:grid;place-items:center;min-width:36px;height:36px;border-radius:12px;background:var(--signature-control-background,var(--secondary-background-color))}
 @media(pointer:coarse){.step {display:none}}
 `;
 
@@ -238,8 +246,32 @@ function updateRow(row, item, config, hass, labels) {
   }
 }
 
+function textCount(node,count) {
+  node.hidden = !count;
+  node.textContent = count ? '+' + count : '';
+}
+
 function updateNavigation(view) {
   const { rail, prev, next } = view;
+  if (view.chips) {
+    // Keep chips measurable while clipping those that do not fit. Reserve the
+    // counter only when the complete list would exceed the available width.
+    const chips = [...rail.children];
+    const widths = chips.map(el => el.getBoundingClientRect().width);
+    const total = widths.reduce((a,b) => a+b,0) + Math.max(0,widths.length-1)*8;
+    const capacity = view.frame.clientWidth - 18 - 28;
+    const reserve = total > capacity ? Math.max(36,view.count.offsetWidth) + 8 : 0;
+    let used = 0, hidden = 0;
+    widths.forEach((width,i) => {
+      used += width + (i ? 8 : 0);
+      const overflow = used > capacity-reserve;
+      chips[i].style.visibility = overflow ? 'hidden' : '';
+      if (overflow) hidden++;
+    });
+    textCount(view.count,hidden);
+    prev.hidden = next.hidden = true;
+    return;
+  }
   const overflow = rail.scrollWidth > rail.clientWidth + 1;
   prev.hidden = next.hidden = !overflow;
   const pos = Math.abs(rail.scrollLeft);
@@ -263,8 +295,12 @@ function createView(root) {
   prev.append(createIcon("mdi:chevron-left")); next.append(createIcon("mdi:chevron-right"));
   prev.hidden = next.hidden = true;
   frame.append(prev, rail, next, empty);
+  const tail = node('span','chip-tail',frame);
+  const count = node('span','chip-count',tail);
+  tail.append(createIcon('mdi:chevron-right'));
+  const link = node('button','chip-link',frame);
   root.replaceChildren(style, frame);
-  const view = { root, frame, rail, prev, next, empty, rows: new Map(), subscriptions: new Map() };
+  const view = { root, frame, rail, prev, next, empty, tail, count, link, rows: new Map(), subscriptions: new Map() };
   prev.addEventListener("click", () => page(view, -1));
   next.addEventListener("click", () => page(view, 1));
   rail.addEventListener("scroll", () => updateNavigation(view), { passive: true });
@@ -371,6 +407,14 @@ export function renderActivities(root, config, hass) {
   view.prev.setAttribute("aria-label", labels[2]);
   view.next.setAttribute("aria-label", labels[3]);
   view.rail.setAttribute("aria-label", config.name ?? labels[0]);
+  view.chips = config.presentation === 'chips';
+  view.frame.classList.toggle('chips',view.chips);
+  view.link.hidden = view.tail.hidden = !view.chips;
+  view.rail.inert = view.chips;
+  if (view.chips) {
+    view.link.setAttribute('aria-label',config.name || labels[0]);
+    bindActions(view.link,hass,root.host,config.entity,config);
+  }
   const visible = new Map();
   for (const [index, item] of (config.items ?? []).entries()) {
     if (typeof item?.entity === "string" && matchesVisibility(hass, item.visibility, item.entity,
@@ -379,6 +423,7 @@ export function renderActivities(root, config, hass) {
   for (const [index, row] of view.rows) {
     if (!visible.has(index)) {
       clearTimeout(row.reconcile);
+      view.observer.unobserve(row.el);
       row.el.remove();
       view.rows.delete(index);
     }
@@ -390,8 +435,10 @@ export function renderActivities(root, config, hass) {
       row = makeRow(root.host);
       row.el.dataset.pinIndex = String(index + 1);
       view.rows.set(index, row);
+      view.observer.observe(row.el);
       view.rail.insertBefore(row.el, previous ? previous.nextElementSibling : view.rail.firstElementChild);
     }
+    if (!view.chips) row.el.style.visibility = "";
     updateRow(row, item, config, hass, labels);
     previous = row.el;
   }

@@ -194,6 +194,16 @@ function updateRow(view,row,item,nav,index) {
   selectRow(view,row,selects);
   row.item = item;
   row.control.dataset.pinIndex = String(index + 1);
+  const surface = row.wrapper || row.control;
+  surface.dataset.classes = item.css_class || '';
+  if (item.feedback_entity) {
+    const stamp = Date.parse(hass.states?.[item.feedback_entity]?.state);
+    const remaining = stamp + (Number(item.feedback_seconds) || 3) * 1000 - Date.now();
+    clearTimeout(row.feedbackTimer);
+    const active = Number.isFinite(stamp) && stamp <= Date.now() && remaining > 0;
+    surface.toggleAttribute('data-feedback',active);
+    if (active) row.feedbackTimer = setTimeout(() => surface.removeAttribute('data-feedback'),remaining);
+  } else surface.removeAttribute('data-feedback');
   if (row.select) row.select.dataset.pinIndex = row.control.dataset.pinIndex;
   const name = item.name ?? entity?.attributes?.friendly_name ?? "";
   const reading = item.show_state || item.show_attribute || item.attribute || selects
@@ -223,6 +233,7 @@ function updateRow(view,row,item,nav,index) {
     const background = item.color_thresholds ? row.art.style.color : resolveAccent(item.background || item.color, "");
     const surface = row.wrapper || row.control;
     surface.style.backgroundColor = item.show_background === false || item.color_thresholds?.background === false ? "transparent"
+      : typeof item.background === 'string' && item.background.startsWith('color-mix(') ? item.background
       : background ? `color-mix(in srgb, ${background} 16%, var(--surface))` : "";
     surface.style.opacity = item.opacity == null ? "" : String(clamp(item.opacity,1,0,1));
   }
@@ -285,6 +296,7 @@ function paint(view) {
   });
   while (view.rows.length>items.length) {
     const row=view.rows.pop();
+    clearTimeout(row.feedbackTimer);
     (row.wrapper || row.control).remove();
   }
   view.group.hidden = !visible.length;
@@ -332,6 +344,7 @@ export function disposeStructure(root) {
   const view = views.get(root);
   if (!view) return;
   views.delete(root);
+  for (const row of view.rows) clearTimeout(row.feedbackTimer);
   view.stopRoutes?.();
   view.observer?.disconnect();
   for (const entry of view.rules.values()) entry.release();

@@ -1,6 +1,6 @@
 # Signature Cards
 
-Signature Cards 1.1 réunit **onze présentations dans cinq familles**, avec une seule carte à installer dans Home Assistant et un seul type YAML, `custom:signature-card`. Les préréglages Hue et Arrosage ajoutent des fonctions spécialisées à Compact et Panneau. Les popups Bubble existantes peuvent rester accessibles depuis un bouton. Les présentations Signature fonctionnent aussi dans un tableau de bord sans Bubble Card.
+Signature Cards 1.2 réunit **douze présentations dans cinq familles**, avec une seule carte à installer dans Home Assistant et un seul type YAML, `custom:signature-card`. Les préréglages Hue et Arrosage ajoutent des fonctions spécialisées à Compact et Panneau. Les popups Bubble existantes peuvent rester accessibles depuis un bouton. Les présentations Signature fonctionnent aussi dans un tableau de bord sans Bubble Card.
 
 | Famille dans l’éditeur | Présentations | À quoi elles servent |
 | --- | --- | --- |
@@ -62,3 +62,28 @@ Les sources par défaut sont `sensor.alert_manager_main_active` et `sensor.alert
 - [Consulter les essais, les comparaisons et les limites de la version 1.1](docs/validation-1.1.md)
 - La version 1.0 proposait Compact, Carré et Activités. Ses [configurations détaillées](docs/cartes.md) et son [rapport de validation](docs/validation.md) documentent cette première version.
 - [Licence GPL-3.0](LICENSE)
+
+## Personnalisation avancée
+
+Le champ **CSS personnalisé** de l’éditeur (clé YAML `styles`) s’applique à une seule carte. Il accepte les modèles Jinja de Home Assistant. Chaque mise à jour conserve la feuille de style dans le Shadow DOM de la carte. Pour cibler un sous-bouton, donnez-lui une `css_class` puis utilisez le sélecteur `[data-classes~="nom"]`.
+
+```yaml
+type: custom:signature-card
+layout: compact
+entity: sensor.releve
+sub_buttons:
+  - entity: input_select.programme
+    type: select
+    css_class: programme
+styles: |
+  [data-classes~="programme"] { font-weight: 600 }
+```
+
+| Option | Comportement |
+| --- | --- |
+| `compact.icon_actions` | Accepte `tap_action`, `hold_action`, `double_tap_action` et un `label` accessible. Les actions de surface restent configurées à la racine. |
+| `compact.commands_only` | Affiche une rangée de commandes sans identité principale. Les sous-boutons partageant un `group_name` occupent un même groupe CSS `.lane[data-group]`. |
+| `compact.range` | Curseur pour un helper `input_text`, `input_number` ou `number`. Configurer `entity`, `min`, `max`, `step`, et éventuellement `unit` et `label`. Pour un helper texte, `end_value` ajoute un dernier cran nommé après le maximum numérique. |
+| `header.sub_buttons[].feedback_entity` | Lorsque l’état de cette entité contient un horodatage récent, le bouton porte l’attribut CSS `data-feedback` pendant `feedback_seconds` secondes (3 par défaut). |
+| `activities.presentation: chips` | Résumé sur une ligne avec illustrations, compteur de débordement et action de surface. Les conditions des éléments restent actives. |
+| `layout: daily_history` | Tableau des variations Recorder d’une statistique cumulative. Paramètres principaux : `entity`, `days`, `visible_rows`, `positive_only`, `value_label`, `unit` et `units` pour la conversion Recorder. Le champ facultatif `popup` limite les requêtes à l’ouverture du fragment indiqué. |

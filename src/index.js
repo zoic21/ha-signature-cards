@@ -1,3 +1,4 @@
+import { renderHistory, disposeHistory } from "./daily-history.js";
 import { renderCompact, disposeCompact } from "./compact.js";
 import { renderSquare } from "./square.js";
 import { renderActivities, disposeActivities } from "./activities.js";
@@ -15,11 +16,11 @@ import { installPin, disposePin } from "./pin.js";
 import { updateReactions, disposeReactions } from "./reactions.js";
 import { rendererOf, validateConfig, gridOptions } from "./families.js";
 
-const renderers = {compact:renderCompact, square:renderSquare, activities:renderActivities,
+const renderers = {daily_history:renderHistory, compact:renderCompact, square:renderSquare, activities:renderActivities,
   room:renderRoom, panel:renderPanel, header:renderHeader, navigation:renderNavigation,
   weather:renderWeather, wind_rose:renderWindRose, flow:renderFlow, energy_balance:renderEnergyBalance,
   hue:renderHue, irrigation:renderIrrigation};
-const disposers = {compact:disposeCompact, activities:disposeActivities, room:disposeTiles, panel:disposeTiles,
+const disposers = {daily_history:disposeHistory, compact:disposeCompact, activities:disposeActivities, room:disposeTiles, panel:disposeTiles,
   header:disposeStructure, navigation:disposeStructure, weather:disposeWeather, wind_rose:disposeWindRose,
   flow:disposeFlow, energy_balance:disposeFlow, hue:disposeEquipment, irrigation:disposeEquipment};
 const validEntity = id => typeof id === "string" && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(id);
@@ -148,6 +149,16 @@ class SignatureCard extends HTMLElement {
       this._templateChanged = false;
       this._renderConfig = this._fields.length ? structuredClone(this._templates.config) : this._config;
       if (this._fields.length) retainTemplateEntities(this._config, this._renderConfig);
+    }
+    // A constructed sheet remains scoped to this instance across renderer remounts.
+    const styles = this._renderConfig.styles || "";
+    if (styles !== this._styles) {
+      this._styles = styles;
+      if (styles || this._sheet) {
+        this._sheet ??= new CSSStyleSheet();
+        this._sheet.replaceSync(styles);
+        this.shadowRoot.adoptedStyleSheets = styles ? [this._sheet] : [];
+      }
     }
     this._last = hass;
     renderers[this._layout](this.shadowRoot, this._renderConfig, hass, this._config);

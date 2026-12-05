@@ -82,6 +82,7 @@ export function editField(config, key, value, hass) {
         next.items = [{name:french ? 'Accueil' : 'Home',icon:'mdi:home',path:path && path !== '/' ? path : '/lovelace/0'}];
       }
       if (value === 'activities' && Array.isArray(next.items)) next.items = next.items.filter(item => item?.entity);
+      if (value === 'daily_history' && !next.entity) next.entity = Object.keys(hass?.states || {}).find(id => id.startsWith('sensor.'));
       if (value === 'weather' && !next.entity?.startsWith('weather.')) next.entity = Object.keys(hass?.states || {}).find(id => id.startsWith('weather.'));
       if (value === 'wind_rose' && !next.entity?.startsWith('sensor.')) next.entity = Object.keys(hass?.states || {}).find(id => id.startsWith('sensor.') && /wind|direction/.test(id));
       if (value === 'activities' && !Array.isArray(next.items)) next.items = next.entity ? [{entity: next.entity}] : [];
@@ -137,6 +138,7 @@ export function editField(config, key, value, hass) {
 
 const labels = {
   ...equipmentLabels,
+  styles:['CSS personnalisé','Custom CSS'],
   layout:['Présentation','Layout'], entity:['Entité','Entity'], name:['Nom','Name'], icon:['Icône','Icon'],
   alert_badge:["Afficher le badge d’alerte",'Show alert badge'], hide_empty:['Masquer le carrousel vide','Hide empty carousel'],
   secondary_text:['Texte secondaire personnalisé','Custom secondary text'], secondary_entity:['Entité secondaire','Secondary entity'],
@@ -171,6 +173,7 @@ function field(name, lng, options) {
   const values = options ?? choices[name];
   let selector;
   if (values) selector = {select:{mode:'dropdown', options:values.map(([value,fr,en]) => ({value, label:lng ? en : fr}))}};
+  else if (name === 'styles') selector = {text:{multiline:true}};
   else if (name === 'path') selector = {navigation:{}};
   else if (name === 'calendar') selector = {entity:{domain:'calendar'}};
   else if (name === 'entity' || name.endsWith('_entity')) selector = {entity:{}};
@@ -450,6 +453,7 @@ class SignatureCardEditor extends HTMLElement {
       const usesButtons = !config.preset || (config.preset === 'hue' && config.mode === 'animation')
         || (config.preset === 'irrigation' && config.role === 'weekdays');
       if (!dataView && usesButtons) this._list(body,listKey);
+      this._form(this._details(body,t('styles'),'styles'),['styles'],read,save);
       for (const option of ['pin','reactions']) {
         const panel = this._details(body,t(option),option);
         const make = () => {

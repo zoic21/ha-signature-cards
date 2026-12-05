@@ -22,7 +22,7 @@ export const layoutChoices = [
   choice('panel','Panneau','Panel'), choice('activities','Carrousel','Carousel'),
   choice('header','En-tête','Header'),choice('navigation','Barre de navigation','Navigation bar'),
   choice('weather','Prévisions','Forecast'), choice('wind_rose','Rose des vents','Wind rose'),
-  choice('flow','Schéma de flux','Flow diagram'), choice('energy_balance','Bilan journalier','Daily balance')
+  choice('daily_history','Historique journalier','Daily history'), choice('flow','Schéma de flux','Flow diagram'), choice('energy_balance','Bilan journalier','Daily balance')
 ];
 export const presetChoices = [choice('default','Aucun','None'),choice('hue','Éclairage Hue','Hue lighting'),choice('irrigation','Arrosage','Irrigation')];
 const opt = (...values) => values.map(v=>Array.isArray(v)?choice(...v):choice(v,v,v));

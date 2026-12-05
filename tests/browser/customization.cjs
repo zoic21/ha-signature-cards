@@ -1,0 +1,66 @@
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const {test} = require('node:test');
+const source = process.env.SIGNATURE_BUBBLE_SOURCE;
+const fixture = source && require(path.resolve(source,'styles/test/browser.cjs')).fixture;
+
+test('scoped styles, icon gestures, options and a terminal range value survive state changes', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  await page.setContent('<signature-card></signature-card><signature-card></signature-card>');
+  await page.addScriptTag({path:path.resolve(__dirname,'../../dist/ha-signature-cards.js'),type:'module'});
+  await page.evaluate(() => {
+    const [card,other] = document.querySelectorAll('signature-card');
+    const config = {entity:'sensor.target',name:'Target', styles:'ha-card{--probe:yes}',
+      tap_action:{action:'more-info'},icon_actions:{tap_action:{action:'navigate',navigation_path:'#details'}},
+      sub_buttons:[{type:'select',entity:'input_select.mode'}],
+      range:{entity:'input_text.target',min:5,max:20,step:5,end_value:'Auto',unit:'W'}};
+    card.setConfig(config); other.setConfig({entity:config.entity});
+    const states = Object.fromEntries([['sensor.target','10',{}],['input_text.target','17',{}],
+      ['input_select.mode','A',{options:['A','B']}]].map(([id,state,attributes]) => [id,{entity_id:id,state,attributes}]));
+    card.hass = other.hass = {connection:{},states};
+    window.calls = [];
+    document.addEventListener('hass-action', event => {window.calls.push(event.detail.config.tap_action);});
+    window.report = value => {
+      const current = card.hass.states['input_text.target'];
+      card.hass = {...card.hass,states:{...card.hass.states,'input_text.target':{...current,state:value}}};
+    };
+  });
+  const first = page.locator('signature-card').first();
+  const marker = await page.locator('ha-card').evaluateAll(cards => cards.map(c => getComputedStyle(c).getPropertyValue('--probe').trim()));
+  assert.deepEqual(marker,['yes','']);
+  await first.locator('.icon').click();
+  assert.equal(await page.evaluate(()=>calls.at(-1).navigation_path),'#details');
+  await first.locator('select').selectOption('B');
+  assert.equal(await page.evaluate(()=>calls.at(-1).data.option),'B');
+  assert.equal(await first.locator('output').innerText(),'17 W');
+  const range = first.locator('input[type=range]');
+  await range.focus(); await range.press('End');
+  assert.equal(await page.evaluate(()=>calls.at(-1).data.value),'Auto');
+  await page.evaluate(()=>report('Auto'));
+  assert.equal(await range.isEnabled(),true);
+  assert.equal(await first.locator('output').innerText(),'Auto');
+});
+
+test('daily history reads only on opening, shows positive days and expands the table', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  await page.setContent('<signature-card></signature-card>');
+  await page.addScriptTag({path:path.resolve(__dirname,'../../dist/ha-signature-cards.js'),type:'module'});
+  await page.evaluate(() => {
+    const card = document.querySelector('signature-card');
+    card.setConfig({layout:'daily_history',entity:'sensor.energy',name:'Energy',popup:'#details',visible_rows:2,positive_only:true});
+    window.requests = [];
+    card.hass = {connection:{},config:{time_zone:'Europe/Paris'},states:{},callWS:async message => {
+      requests.push(message);
+      if (message.statistic_id) return {change:12};
+      const end = Date.parse(message.end_time);
+      return {'sensor.energy':[0,1,2,3].map((n) => ({start:end-(n+1)*86400000,change:n}))};
+    }};
+  });
+  await page.waitForTimeout(20);
+  assert.equal(await page.evaluate(()=>requests.length),0);
+  await page.evaluate(()=>{location.hash='details';});
+  await page.waitForFunction(()=>document.querySelector('signature-card').shadowRoot.querySelector('tbody').rows.length===2);
+  assert.equal(await page.evaluate(()=>requests.length),2);
+  await page.locator('button.toggle').click();
+  assert.equal(await page.locator('tbody tr').count(),4);
+});

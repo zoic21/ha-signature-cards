@@ -21,6 +21,10 @@ ha-card.tinted { background:color-mix(in srgb,var(--accent) 16%,var(--surface));
 @media(prefers-reduced-motion:reduce) { .gauge::before { transition:none; } }
 button,select,input { font:inherit; color:inherit; }
 button { appearance:none; border:0; border-radius:var(--pill); background:transparent; padding:0; cursor:pointer; }
+button.icon { position:relative; pointer-events:auto; }
+.lane { display:flex; flex-wrap:wrap; align-items:center; gap:inherit; }
+.range { display:grid; gap:4px; width:100%; }
+.range input[type=range] { width:100%; }
 button:disabled,select:disabled,input:disabled { opacity:.4; cursor:default; }
 button:focus-visible,select:focus-visible,input:focus-visible { outline:2px solid var(--primary-color,#2196f3); outline-offset:-2px; }
 .main { position:absolute; inset:0; width:100%; border-radius:inherit; z-index:0; }

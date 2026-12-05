@@ -1,9 +1,11 @@
+import {entitySelect} from './entity-select.js';
 import { node, text as setText } from './card-dom.js';
 import { bindActions, collectEntityIds, createArtwork, createIcon, makeAlertBadge } from './common.js';
 import { applyAlertTint } from './alerts.js';
 import { applyIndicatorStyle, numericValue, resolveAccent } from './appearance.js';
 import { stateParts, readSecondary } from './value.js';
 import { controlKind, mountControls } from './compact-controls.js';
+import { mountRange } from './range.js';
 import { compactStyles } from './compact-styles.js';
 import { matchesVisibility } from './visibility.js';
 
@@ -68,12 +70,23 @@ function subOptions(config) {
 
 function mountSub(parent, iconBox, opts, host, config, index) {
   const id = opts.entity || config.entity;
+  if (opts.type === 'select') {
+    const select = entitySelect(host);
+    parent.append(select.el);
+    select.el.dataset.pinIndex = String(index + 1);
+    select.el.dataset.classes = opts.css_class || '';
+    return hass => {
+      select.el.hidden = !matchesVisibility(hass,opts.visibility ?? opts.conditions,id);
+      select.update(hass,id,opts.name);
+    };
+  }
   const mode = opts.type === 'mode_badge' && config.show_icon !== false;
   const toggle = opts.type === 'switch' || opts.type === 'toggle';
   const sub = node('button',mode ? 'mode-badge' : toggle ? 'switch' : 'sub',mode ? iconBox : parent);
+  sub.dataset.classes = opts.css_class || '';
   sub.dataset.pinIndex = String(index + 1);
   const graphic = !toggle && !mode && (opts.icon || opts.show_icon === true || (!opts.show_state && !opts.name)) ? node('span','sub-icon',sub) : null;
-  const caption = !toggle ? node('span','',sub) : null;
+  const caption = !toggle ? node('span','caption',sub) : null;
   let lastIcon;
   sub.classList.toggle('flat',!!opts && (opts.show_background === false || opts.color_thresholds?.background === false));
   if (toggle) sub.setAttribute('role','switch');
@@ -117,7 +130,7 @@ function mount(root, config) {
   const main = node('button','main',card);
   const identity = node('div','identity',card);
   const iconBox = node('span','icon-box',identity);
-  const artwork = node('span','icon',iconBox);
+  const artwork = node(config.icon_actions ? 'button' : 'span','icon',iconBox);
   const words = node('span','words',identity);
   const name = node('span','name',words);
   const secondary = node('button','secondary',words);
@@ -126,8 +139,20 @@ function mount(root, config) {
   const reading = node('span','reading',value); const unit = node('span','unit',value);
   const subs = node('div','subs',card); const controls = node('div','controls',card);
   if (config.sub_buttons_position === 'end') card.append(subs);
+  const range = config.range && mountRange(card,config.range,root.host);
   const native = mountControls(controls,config,root.host);
-  const subUpdates = subOptions(config).map((opts,index) => mountSub(subs,iconBox,opts,root.host,config,index));
+  const entries = subOptions(config);
+  const groups = new Map();
+  function group(position) {
+    if (!position) return subs;
+    if (!groups.has(position)) {
+      const lane = node('div','lane',subs);
+      lane.dataset.group = position;
+      groups.set(position,lane);
+    }
+    return groups.get(position);
+  }
+  const subUpdates = entries.map((opts,index) => mountSub(group(opts.group_name),iconBox,opts,root.host,config,index));
   const ids = collectEntityIds(config);
   let lastArt, badge;
   function update(hass) {
@@ -173,6 +198,11 @@ function mount(root, config) {
     secondary.tabIndex = detail.entity ? 0 : -1;
     if (detail.entity) bindActions(secondary,hass,root.host,detail.entity,{tap_action:moreInfo});
     secondaryText(secondary,detail.text,config.secondary_bold);
+    identity.hidden = !!config.commands_only;
+    if (config.icon_actions) {
+      artwork.setAttribute('aria-label',config.icon_actions.label || primary);
+      bindActions(artwork,hass,root.host,id,config.icon_actions);
+    }
     const artworkKey = [!!entity,entity?.attributes?.entity_picture,entity?.attributes?.icon,hass.themes?.darkMode];
     if (!lastArt || artworkKey.some((key,i) => key !== lastArt[i])) {
       artwork.replaceChildren(createArtwork(hass,id,config)); lastArt = artworkKey;
@@ -186,10 +216,12 @@ function mount(root, config) {
     else iconBox.style.minWidth = '';
     iconBox.hidden = artwork.hidden && !badge;
     for (const refreshSub of subUpdates) refreshSub(hass);
+    for (const lane of groups.values()) lane.hidden = ![...lane.children].some(child => !child.hidden);
     subs.hidden = ![...subs.children].some((item) => !item.hidden);
+    range?.update(hass);
     native.update(hass); applyAlertTint(card,hass,config,ids);
   }
-  return { config,card,update,dispose:native.dispose };
+  return { config,card,update,dispose() { native.dispose(); range?.dispose(); } };
 }
 
 export function renderCompact(root, config, hass) {

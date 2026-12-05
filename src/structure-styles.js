@@ -49,10 +49,10 @@ h1,h2 {font:inherit;margin:0}
 @container(max-width:900px){.page {grid-template-columns:minmax(0,1fr);gap:12px}.page .group{justify-content:flex-start}}
 @container(max-width:600px){.page .heading{font-size:var(--signature-header-small-font-size,32px);letter-spacing:-.8px}.page .item{padding:0 10px}}
 @media(max-width:600px){
-  .page {display:flex;flex-wrap:wrap;column-gap:24px;row-gap:12px}
+  .page {display:flex;flex-wrap:wrap;column-gap:8px;row-gap:12px}
   .page .heading {flex:100000 0 auto;width:max-content;max-width:100%}
-  .page .group {flex:1 0 auto;width:max-content;max-width:100%;justify-content:space-between}
-  .page .item {flex:1 0 0;min-width:fit-content}
+  .page .group {flex:0 1 auto;width:max-content;max-width:100%;justify-content:flex-end}
+  .page .item {flex:0 0 auto;min-width:0;padding-inline:9px;gap:4px}
 }
 .structure-nav {
   --radius:var(--signature-card-border-radius,22px);--rim:color-mix(in srgb,var(--surface) 90%,#fff);

@@ -3,7 +3,7 @@ export const families = {
   activities: ['activities'],
   structure: ['header','navigation'],
   weather: ['weather','wind_rose'],
-  flow: ['flow','energy_balance'],
+  flow: ['flow','energy_balance','daily_history'],
 };
 
 export const familyOf = layout => Object.keys(families).find(key => families[key].includes(layout)) ?? 'tiles';
@@ -21,8 +21,17 @@ export function validateConfig(config) {
   if (config.preset && !['hue','irrigation'].includes(config.preset)) throw Error('Signature Cards: unknown equipment preset.');
   if (config.preset && !['compact','panel'].includes(layout)) throw Error('Signature Cards: equipment presets use compact or panel.');
   if (config.entity && !entityId(config.entity)) throw Error('Signature Cards: invalid entity.');
+  if (config.styles != null && typeof config.styles !== 'string') throw Error('Signature Cards: styles must be CSS text.');
+  if (config.range) {
+    const {entity, min, max, step = 1, end_value} = config.range;
+    if (layout !== 'compact' || !/^(?:input_text|input_number|number)\.[a-z0-9_]+$/.test(entity)
+        || ![min,max,step].every(Number.isFinite) || step <= 0 || min >= max
+        || (end_value != null && (!entity.startsWith('input_text.') || typeof end_value !== 'string'
+          || !end_value.length || !Number.isInteger((max - min) / step))))
+      throw Error('Signature Cards: invalid range control.');
+  }
   if (config.preset) return;
-  if (layout === 'square' || (layout === 'compact' && config.state == null && !config.name)) {
+  if (['square','daily_history'].includes(layout) || (layout === 'compact' && config.state == null && !config.name && !config.commands_only)) {
     if (!entityId(config.entity)) throw Error('Signature Cards: choose an entity.');
   }
   if (layout === 'activities' && (!Array.isArray(config.items) || config.items.some(item => !entityId(item?.entity)))) {
