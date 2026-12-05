@@ -43,20 +43,26 @@ ha-card.irrigation-history{background:transparent;box-shadow:none;border:0;borde
 .scene .name{width:100%;box-sizing:border-box;min-height:38px;padding:4px 8px;background:var(--surface);font-size:var(--signature-secondary-font-size,13px)}
 .scene[aria-pressed=true]::after{content:'✓';position:absolute;inset-block-start:8px;inset-inline-end:8px;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:#000b;color:#fff}
 .badge-slot{position:absolute;inset-block-start:2px;inset-inline-start:2px;pointer-events:none}
-.brightness{display:grid;align-content:start;height:104px;padding:0 10px 10px;gap:2px}
-.brightness .preset-main{min-height:54px;display:flex;align-items:center;gap:10px}
-.brightness output{margin-inline-start:auto;font-size:var(--signature-compact-value-font-size,20px)}
-.brightness input{display:block;width:100%;min-height:36px;margin:0;accent-color:var(--accent)}
+.brightness{--track-color:color-mix(in srgb,var(--accent) 16%,var(--surface));display:grid;align-content:start;height:104px;padding:0 10px 10px;gap:2px}
+.brightness .preset-main{min-height:56px;display:flex;align-items:center;gap:10px}
+.brightness .icon{background:var(--track-color);flex:none}
+.brightness output{margin-inline-start:auto;display:grid;place-items:center;align-self:start;margin-block-start:1px;width:44px;height:36px;border-radius:var(--pill);background:var(--command);font-size:var(--signature-caption-font-size,12px)}
+.brightness input{appearance:none;display:block;width:100%;height:36px;margin:0;padding:0;border:0;border-radius:var(--signature-control-border-radius,14px);background:linear-gradient(to right,var(--accent) var(--brightness),var(--track-color) var(--brightness));cursor:pointer}
+.brightness input:dir(rtl){background:linear-gradient(to left,var(--accent) var(--brightness),var(--track-color) var(--brightness))}
+.brightness input::-webkit-slider-thumb{appearance:none;width:4px;height:24px;border:0;border-radius:4px;background:var(--primary-text-color)}
+.brightness input::-moz-range-thumb{width:4px;height:24px;border:0;border-radius:4px;background:var(--primary-text-color)}
+@media(forced-colors:active){.brightness input,.brightness input::-webkit-slider-thumb{appearance:auto}}
 .group{padding:10px;display:grid;gap:8px;container-type:inline-size}
 .grid{display:grid;gap:6px;min-width:0}
 .grid.lights{grid-template-columns:repeat(4,minmax(0,1fr))}
 .grid.scenes{grid-template-columns:repeat(2,minmax(0,1fr))}
 @container(max-width:320px){.grid.lights{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .grid .hue-tile{border:1px solid var(--divider-color)}
-.irrigation-next .frame{min-height:54px;padding-block:4px;display:flex;align-items:center;gap:10px}
-.irrigation-next .reading{margin-inline-start:auto;display:grid;text-align:end;white-space:pre;line-height:1.15}
+.irrigation-next .frame{min-height:54px;padding-block:4px;padding-inline:9px 13px;display:flex;align-items:center;gap:10px}
+.irrigation-next .icon{flex:none;background:color-mix(in srgb,var(--accent) 16%,var(--surface))}
+.irrigation-next .reading{margin-inline-start:auto;display:grid;min-width:calc(var(--signature-compact-value-font-size,20px)*3.2);text-align:start;white-space:pre}
 .irrigation-empty .reading{color:var(--secondary-text-color);line-height:1.25}
-.irrigation-next .reading strong{font-size:var(--signature-compact-value-font-size,20px)}
+.irrigation-next .reading strong{font-size:var(--signature-compact-value-font-size,20px);font-weight:var(--signature-font-weight-normal,400)}
 .table-card{width:100%;border-spacing:0;font-size:var(--signature-secondary-font-size,13px)}
 .table-card td{padding:8px 6px;border-top:1px solid var(--divider-color)}
 .table-card td:first-child,.table-card td:nth-child(2),.table-card td:last-child{white-space:nowrap}
@@ -67,6 +73,8 @@ ha-card.weekdays .identity{width:100%;min-width:100%;pointer-events:none}
 ha-card.weekdays .name{box-sizing:content-box;padding-block:2px;font-size:var(--signature-caption-font-size,12px);line-height:max(16px,1.1em);font-weight:var(--signature-font-weight-normal,400);color:var(--secondary-text-color)}
 ha-card.weekdays .subs{width:100%;display:flex;justify-content:space-between;gap:4px}
 ha-card.weekdays .sub{flex:1 0 34px;min-width:34px;padding-inline:5px;font-size:var(--signature-caption-font-size,12px)}
+ha-card.weekdays .sub[aria-pressed=false]:not(.flat){background:var(--surface)}
+ha-card.weekdays .sub ha-state-icon,ha-card.weekdays .sub ha-icon{--mdc-icon-size:16px}
 ha-card.weekdays .sub[aria-pressed=true]:not(.flat){background:color-mix(in srgb,var(--accent) 18%,var(--surface));color:var(--accent)}
 @media(pointer:coarse){ha-card.weekdays .sub{flex-basis:44px;min-width:44px;min-height:44px}}
 `;
@@ -136,6 +144,11 @@ function delegated(root, config, hass, kind) {
     const buttons = entries
       .flatMap((row) => row?.buttons ?? [row])
       .map(asConfig);
+    if (kind === "weekdays") {
+      buttons.forEach((button, index) => {
+        buttons[index] = { ...button, show_icon: button.show_icon ?? !!button.entity };
+      });
+    }
     if (
       kind === "animation" &&
       !buttons.length &&
@@ -337,8 +350,8 @@ function updateTile(v, host, config, hass) {
 function brightness(parent, host) {
   const wrap = node("div", "brightness", parent),
     button = node("button", "preset-main", wrap);
-  const icon = createIcon("mdi:brightness-6");
-  button.append(icon);
+  const icon = createIcon("mdi:lightbulb");
+  node("span", "icon", button).append(icon);
   const name = node("span", "name", button),
     out = node("output", "", button),
     input = node("input", "", wrap);
@@ -347,7 +360,7 @@ function brightness(parent, host) {
   input.max = "100";
   input.step = "1";
   input.dataset.pinIndex = "1";
-  const view = { wrap, button, name, out, input };
+  const view = { wrap, button, name, out, input, icon };
   input.addEventListener("pointerdown", () => {
     view.dragging = true;
   });
@@ -356,6 +369,7 @@ function brightness(parent, host) {
     updateBrightness(view, host, view.config, view.hass);
   });
   input.addEventListener("input", () => {
+    input.style.setProperty("--brightness", input.value + "%");
     text(out, input.value + " %");
   });
   input.addEventListener("change", () => {
@@ -387,11 +401,13 @@ function updateBrightness(v, host, config, hass) {
       modes.length > 0 &&
       modes.every((mode) => mode === "onoff" || mode === "unknown"));
   v.wrap.style.setProperty("--accent", resolveAccent(config.color));
+  v.icon.icon = config.icon || entity?.attributes?.icon || "mdi:lightbulb";
   const name =
     config.name ?? entity?.attributes?.friendly_name ?? config.entity ?? "";
   text(v.name, name);
   if (!v.dragging) {
     v.input.value = String(value ?? 0);
+    v.input.style.setProperty("--brightness", v.input.value + "%");
     text(v.out, value == null ? "—" : value + " %");
   }
   v.input.setAttribute(
@@ -541,7 +557,7 @@ function displayIrrigation(v, role, config, hass, reader) {
       v.button = node("button", "preset-main frame", v.card);
       if (role === "next") {
         v.icon = createIcon("mdi:calendar-clock");
-        v.button.append(v.icon);
+        node("span", "icon", v.button).append(v.icon);
       }
       v.title = node("span", "name", v.button);
       v.reading = node("span", "reading", v.button);
@@ -554,6 +570,7 @@ function displayIrrigation(v, role, config, hass, reader) {
       tap_action: config.tap_action ?? (calendar ? more : { action: "none" }),
     });
     if (role === "next") {
+      v.button.style.setProperty("--accent", resolveAccent(config.color, ready ? "#29958a" : "#818181"));
       text(
         v.title,
         trans(hass, "Prochain arrosage prévu", "Next irrigation"),

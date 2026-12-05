@@ -53,6 +53,8 @@ test('a cancelled PIN restores the reported selection, volume and brightness wit
   assert.deepEqual(await page.evaluate(()=>window.commands),[]);
   assert.deepEqual(readings,cases.map(c=>c[2]));
   const control = page.locator('signature-card input[type=range]');
+  assert.equal(await control.evaluate(el=>el.style.getPropertyValue('--brightness')),'50%');
+  assert.equal(await page.locator('signature-card .brightness output').textContent(),'50 %');
   await control.press('Home');
   const input = page.getByRole('dialog').locator('input');
   await input.focus(); await input.pressSequentially('1234'); await input.press('Enter');
