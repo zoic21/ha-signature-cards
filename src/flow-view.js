@@ -202,6 +202,7 @@ export function createFlowView(root) {
     const value = create('span', 'sf-value');
     const number = create('span'); const unit = create('span', 'sf-unit'); value.append(number, unit);
     const secondary = create('span', 'sf-secondary');
+    for (const target of [el, value, secondary]) target.dataset.pinIndex = String(key);
     content.append(label, value, secondary); el.append(iconBox, content); canvas.appendChild(el);
     current.nodes[key] = {el, icon, label, value, number, unit, secondary, iconBox};
     const line = create('path', 'sf-line', true), group = create('g', 'sf-edge', true);

@@ -226,7 +226,7 @@ function updateSubButtons(view, root, config, hass) {
     badge.replaceChildren(...(alert ? [alert] : []));
     bindActions(element,hass,root.host,button.entity,actionsFor(button));
   }
-  buttons.hidden = visible.length === 0;
+  buttons.toggleAttribute('hidden', visible.length === 0);
   const measure = config.controls === 'measure';
   const corner = squareCornerBadge(config, all);
   buttons.classList.toggle('measure',measure);
@@ -254,9 +254,9 @@ export function renderSquare(root, config, hass) {
     const result = setArtwork(art,hass,id,config);
     illustrated = !!result && (result.localName === 'img' || !!result.querySelector('img'));
   }
-  art.hidden = !illustrated;
+  art.toggleAttribute('hidden', !illustrated);
   // A standalone image already identifies the tile. Explicit show_icon retains both.
-  icon.hidden = config.show_icon === false || (config.show_icon !== true && !!illustration);
+  icon.toggleAttribute('hidden', config.show_icon === false || (config.show_icon !== true && !!illustration));
   if (!icon.hidden) {
     setArtwork(icon,hass,id,{icon:config.icon});
     applyIndicatorStyle(icon,config,hass,id);
@@ -272,22 +272,24 @@ export function renderSquare(root, config, hass) {
   const border = resolveAccent(config.border_color,'');
   card.style.boxShadow = border ? 'inset 0 0 0 2px ' + border : '';
   text(title,name);
-  title.hidden = config.show_name === false;
-  title.title = name;
+  title.toggleAttribute('hidden', config.show_name === false);
+  if (title.title !== name) title.title = name;
   text(number,mainValue.value);
   text(unit,units);
-  value.hidden = config.show_state === false || mainValue.value === '';
-  value.title = [mainValue.value,units].filter(Boolean).join(' ');
-  value.setAttribute('aria-label',[name,value.title].filter(Boolean).join(' · '));
+  value.toggleAttribute('hidden', config.show_state === false || mainValue.value === '');
+  const valueTitle = [mainValue.value,units].filter(Boolean).join(' ');
+  if (value.title !== valueTitle) value.title = valueTitle;
+  const valueLabel = [name,valueTitle].filter(Boolean).join(' · ');
+  if (value.ariaLabel !== valueLabel) value.ariaLabel = valueLabel;
   bindActions(value,hass,root.host,id,details);
-  secondary.hidden = !hasSecondary;
+  secondary.toggleAttribute('hidden', !hasSecondary);
   secondaryText(secondary,secondaryValue.text,config.secondary_bold === true);
-  secondary.title = secondaryValue.text;
+  if (secondary.title !== secondaryValue.text) secondary.title = secondaryValue.text;
   // A plain detail lets taps fall through to the tile. A linked detail opens its own entity.
-  secondary.disabled = !secondaryValue.entity;
+  secondary.toggleAttribute('disabled', !secondaryValue.entity);
   secondary.style.pointerEvents = secondaryValue.entity ? '' : 'none';
   if (secondaryValue.entity) bindActions(secondary,hass,root.host,secondaryValue.entity,details);
-  surface.setAttribute('aria-label',name);
+  if (surface.ariaLabel !== name) surface.ariaLabel = name;
   bindActions(surface,hass,root.host,id,config);
   updateSubButtons(v,root,config,hass);
   const ids = collectEntityIds(config);

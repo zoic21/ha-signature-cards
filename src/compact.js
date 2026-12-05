@@ -1,3 +1,4 @@
+import { node, text as setText } from './card-dom.js';
 import { bindActions, collectEntityIds, createArtwork, createIcon, makeAlertBadge } from './common.js';
 import { applyAlertTint } from './alerts.js';
 import { applyIndicatorStyle, numericValue, resolveAccent } from './appearance.js';
@@ -41,18 +42,6 @@ export function fillPercentage(hass, config) {
   if (fill.reference_entity && (source?.attributes?.unit_of_measurement ?? '') !== (reference?.attributes?.unit_of_measurement ?? '')) return null;
   if (current === null || max === null || max <= 0) return null;
   return Math.min(100, Math.max(0, current / max * 100));
-}
-
-function node(type, className, parent) {
-  const element = document.createElement(type);
-  if (className) element.className = className;
-  if (type === 'button') element.type = 'button';
-  parent?.append(element);
-  return element;
-}
-
-function setText(element, text) {
-  if (element.textContent !== text) element.textContent = text;
 }
 
 function secondaryText(element, text, bold) {

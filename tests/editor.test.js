@@ -70,3 +70,24 @@ test('cold editor loads the native form once across concurrent opens and reuses 
     if (previous) Object.defineProperty(globalThis,'window',previous); else delete globalThis.window;
   }
 });
+
+test('secondary entity and text can be picked, edited or cleared without losing existing details', () => {
+  const secondary = {secondary:'sensor.humidity'};
+  const withAttribute = editField(secondary,'secondary_attribute','friendly_name');
+  assert.deepEqual(withAttribute.secondary,{entity:'sensor.humidity',attribute:'friendly_name'});
+  assert.equal(editField(secondary,'secondary_entity','').secondary,undefined);
+  const old = {secondary:{entity:'sensor.humidity',prefix:'~'}};
+  const text = editField(old,'secondary_text','Surveillance');
+  assert.deepEqual(text.secondary,{entity:'sensor.humidity',prefix:'~',text:'Surveillance'});
+  assert.deepEqual(editField(text,'secondary_text','').secondary,old.secondary);
+});
+
+test('equipment forms show controls used by the selected presentation', async () => {
+  const { equipmentFields } = await import('../src/equipment-fields.js');
+  const keys = config => equipmentFields(config).map(field=>Array.isArray(field) ? field[0] : field);
+  assert.deepEqual(keys({layout:'panel',entity:'sensor.temperature'}),['variant','information']);
+  assert.deepEqual(keys({layout:'panel',entity:'media_player.tv'}),['media_layout']);
+  assert.deepEqual(keys({layout:'panel',entity:'media_player.tv',media_layout:'aligned'}),['media_layout','media_progress']);
+  assert.deepEqual(keys({preset:'irrigation',role:'weekdays'}),['role']);
+  assert.ok(keys({preset:'irrigation',role:'history'}).includes('calendar'));
+});

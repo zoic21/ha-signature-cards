@@ -65,10 +65,22 @@ test('forecasts match Bubble for all three existing views and retain a 52px tabl
     weatherCards.renderWeather(root,config,hass);requests.at(-1).cb({forecast:forecasts});
     weatherCards.renderWeather(root,config,{...hass,states:{...hass.states,unrelated:{state:'x'}}});
     const heights=[320,390,1024].map(width=>{root.host.style.width=width+'px';return root.querySelector('ha-card').getBoundingClientRect().height;});
+    const messageConfig = {...config, message_entity:'input_text.notice'};
+    const messages = ['Collecte demain','Anniversaire de Camille','unavailable',''].map(state => {
+      weatherCards.renderWeather(root,messageConfig,{...hass,states:{...hass.states,'input_text.notice':{state}}});
+      const row=root.querySelector('.sw-message');
+      return [row.hidden, row.textContent, row.querySelector('ha-icon').icon,
+        root.querySelectorAll('.sw-entry:not([hidden])').length,root.querySelector('ha-card').offsetHeight];
+    });
     const clock = root.querySelector('.sw-clock time').textContent;
     weatherCards.disposeWeather(root);await Promise.resolve();
-    return {readings,heights,clock,history,total:requests.length,closed,extra:requests.length-before};
+    return {readings,heights,clock,history,messages,total:requests.length,closed,extra:requests.length-before};
   },references.loadModule('signature-weather').code);
+  assert.deepEqual(result.messages.slice(0,2),[
+    [false,'Collecte demain','mdi:message-text-outline',2,52],
+    [false,'Anniversaire de Camille','mdi:cake-variant-outline',2,52],
+  ]);
+  assert.ok(result.messages.slice(2).every(([hidden,label,,count,height])=>hidden && !label && count===3 && height===52));
   assert.ok(result.readings.every(row=>row.same&&row.sameLocal));
   assert.deepEqual(result.heights,[52,52,52]); assert.match(result.clock,/\d/);
   assert.equal(result.history,0); assert.equal(result.extra,1); assert.equal(result.closed,result.total);

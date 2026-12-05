@@ -358,6 +358,16 @@ ha-card {
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
 }
+.sw-message:not([hidden]) {
+  flex: 0 1 25%; min-width: 0; align-self: center; display: flex; align-items: center;
+  justify-content: center; gap: 6px; height: 44px; padding-inline: 8px; box-sizing: border-box;
+  border-inline-start: 1px solid var(--sw-divider); font-size: var(--signature-secondary-font-size,13px);
+}
+.sw-message ha-icon { flex: 0 0 20px; --mdc-icon-size: 20px; color: #b97918; }
+.sw-message span {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  overflow-wrap: anywhere; min-width: 0; line-height: 18px; text-align: center;
+}
 .sw-clock time { font-weight: 600; font-size: 18px; }
 .sw-clock span { font-size: var(--signature-caption-font-size,12px); color: var(--secondary-text-color); }
 .sw-canvas[data-layout="strip"] .sw-forecast {
@@ -395,4 +405,14 @@ ha-card {
 }
 .sw-canvas[data-layout="strip"] .sw-entry[aria-pressed="true"]::after { bottom: 3px; }
 .sw-canvas[data-layout="strip"] .sw-status { align-self: center; padding: 0 9px; flex: 1; }
+@container (min-width: 801px) {
+  .sw-clock { flex-basis: 25%; }
+  .sw-clock time { font-size: 22px; font-weight: 500; line-height: 1; }
+  .sw-clock span { margin-top: 3px; }
+  .sw-canvas[data-layout="strip"] .sw-entry { gap: 8px; }
+  .sw-canvas[data-layout="strip"] .sw-entry-icon { --mdc-icon-size: 28px; }
+  .sw-canvas[data-layout="strip"] .sw-entry-label { font-size: var(--signature-secondary-font-size,13px); }
+  .sw-canvas[data-layout="strip"] .sw-high { font-size: 20px; }
+  .sw-canvas[data-layout="strip"] .sw-entry:has(.sw-low:not([hidden])) .sw-high::before { margin-inline-end: 8px; }
+}
 `;

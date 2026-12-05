@@ -91,7 +91,7 @@ export function runAction(hass, host, entityId, action = { action: "more-info" }
   const value = typeof action === "string" ? { action } : action;
   if (!value || value.action === "none") return;
   const target = origin?.getRootNode?.().host === host ? origin : host;
-  target.dispatchEvent(new CustomEvent("hass-action", {
+  return target.dispatchEvent(new CustomEvent("hass-action", {
     detail: { config: { entity: entityId, tap_action: value }, action: "tap" },
     bubbles: true, composed: true, cancelable: true
   }));

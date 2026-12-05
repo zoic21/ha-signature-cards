@@ -70,6 +70,7 @@ export function dataSections(layout) {
           ['auto','Automatique','Automatic'],['daily','Jours','Daily'],['hourly','Heures','Hourly'],['twice_daily','Jour et nuit','Day and night']]),{auto:'auto'}),
         field('count','Nombre de prévisions','Number of forecasts',num(1,12)),
         field('precision','Décimales des prévisions','Forecast decimals',num(0,1)),
+        field('message_entity','Entité du message (facultatif)','Message entity (optional)',{entity:{domain:['input_text','text','sensor']}},{when:cfg=>(cfg.presentation ?? 'strip') === 'strip'}),
         field('show_clock','Afficher l’heure et la date','Show clock and date',toggle,{fallback:true,when:cfg=>(cfg.presentation ?? 'strip') === 'strip'}),
         field('show_current','Conditions actuelles','Current conditions',choice([
           ['auto','Automatique','Automatic'],['yes','Afficher','Show'],['no','Masquer','Hide']]),{kind:'tri',when:cfg=>(cfg.presentation ?? 'strip') !== 'strip'}),

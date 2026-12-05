@@ -1,6 +1,7 @@
+import {mediaPosition} from '../src/media-time.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {panelMetrics, roomPlan, tileButtons, mediaReading, mediaPosition} from '../src/tiles.js';
+import {panelMetrics, roomPlan, tileButtons, mediaReading} from '../src/tiles.js';
 import {dayStart, getDailyChanges, statisticResult, statisticSpec} from '../src/panel-statistics.js';
 
 const hass = {

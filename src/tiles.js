@@ -1,3 +1,5 @@
+import { node as elt, text } from './card-dom.js';
+import {mediaPosition, mediaClock} from './media-time.js';
 import {bindActions, createArtwork, createIcon, formatState, runAction} from './common.js';
 import {applyIndicatorStyle, numericValue, resolveAccent} from './appearance.js';
 import {collectEntityIds, makeAlertBadge, applyAlertTint} from './alerts.js';
@@ -14,17 +16,6 @@ const yes = value => value === true || value === 'true';
 const isOff = state => ['off','idle','standby','closed','unknown','unavailable'].includes(state);
 const validEntity = id => typeof id === 'string' && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(id);
 
-function elt(tag, cls, parent) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (tag === 'button') e.type = 'button';
-  parent?.append(e);
-  return e;
-}
-function text(e, value) {
-  const next = String(value ?? '');
-  if (e.textContent !== next) e.textContent = next;
-}
 function rich(e, value, bold) {
   value = String(value ?? '');
   if (e._value === value && e._bold === bold) return;
@@ -313,8 +304,12 @@ function createSub(v, item) {
       if (el.disabled || !current) return;
       const domain = current.entity.split('.')[0];
       const service = domain === 'media_player' ? 'select_source' : 'select_option';
-      runAction(v.hass,v.root.host,current.entity,{action:'perform-action',perform_action:domain + '.' + service,
+      const sent = runAction(v.hass,v.root.host,current.entity,{action:'perform-action',perform_action:domain + '.' + service,
         target:{entity_id:current.entity},data:{[service === 'select_source' ? 'source' : 'option']:el.value}},el);
+      if (sent === false) {
+        const reported = v.hass.states[current.entity];
+        el.value = (domain === 'media_player' ? reported?.attributes.source : reported?.state) ?? '';
+      }
     });
     return entry;
   }
@@ -397,30 +392,18 @@ function updateNative(v, media) {
   v.nativeControls?.update(v.hass);
   if (!media) v.native.hidden = true;
 }
-export function mediaPosition(state, now = Date.now()) {
-  const a = state?.attributes;
-  if (!a || !Number.isFinite(a.media_duration) || a.media_duration <= 0 ||
-      !Number.isFinite(a.media_position) || a.media_position < 0) return null;
-  const stamp = Date.parse(a.media_position_updated_at);
-  const ticking = state.state === 'playing' && Number.isFinite(stamp);
-  const seconds = Math.min(a.media_duration,a.media_position + (ticking ? Math.max(0,now - stamp)/1000 : 0));
-  return {position:Math.floor(seconds),duration:Math.floor(a.media_duration),ticking:ticking && seconds < a.media_duration};
-}
-function clock(seconds) {
-  const h = Math.floor(seconds/3600), m = Math.floor(seconds / 60) % 60, s = String(seconds % 60).padStart(2,'0');
-  return (h ? h + ':' + String(m).padStart(2,'0') : m) + ':' + s;
-}
 function progress(v, media) {
   const c = v.config;
   const canPlay = media && c.media_layout === 'aligned' && c.media_progress === true && mediaReading(v.hass,c).active;
-  const pos = canPlay ? mediaPosition(v.hass.states[c.entity]) : null;
+  const playback = canPlay ? mediaPosition(v.hass.states[c.entity]) : null;
+  const pos = playback?.duration != null ? playback : null;
   const value = !media ? numericValue(c.progress?.value) : null;
   v.progress.hidden = !pos && value === null;
   v.elapsed.hidden = v.total.hidden = !pos;
   if (pos) {
-    text(v.elapsed,clock(pos.position)); text(v.total,clock(pos.duration));
+    text(v.elapsed,mediaClock(pos.position)); text(v.total,mediaClock(pos.duration));
     v.bar.max = Math.max(1,pos.duration); v.bar.value = pos.position;
-    v.bar.setAttribute('aria-label',clock(pos.position) + ' / ' + clock(pos.duration));
+    v.bar.setAttribute('aria-label',mediaClock(pos.position) + ' / ' + mediaClock(pos.duration));
   } else if (value !== null) {
     v.bar.max = 100; v.bar.value = Math.max(0,Math.min(100,value));
     v.bar.setAttribute('aria-label',v.bar.value + ' %');

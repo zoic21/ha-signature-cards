@@ -1,3 +1,4 @@
+import { node, text, setCardVisible } from './card-dom.js';
 import {
   bindActions,
   createIcon,
@@ -69,35 +70,10 @@ ha-card.weekdays .sub{flex:1 0 34px;min-width:34px;padding-inline:5px;font-size:
 ha-card.weekdays .sub[aria-pressed=true]:not(.flat){background:color-mix(in srgb,var(--accent) 18%,var(--surface));color:var(--accent)}
 @media(pointer:coarse){ha-card.weekdays .sub{flex-basis:44px;min-width:44px;min-height:44px}}
 `;
-function node(tag, cls, parent) {
-  const el = document.createElement(tag);
-  if (cls) el.className = cls;
-  if (tag === "button") el.type = "button";
-  parent?.append(el);
-  return el;
-}
-function text(el, value) {
-  const next = String(value ?? "");
-  if (el.textContent !== next) el.textContent = next;
-}
 function trans(hass, fr, en) {
   return String(hass.language ?? hass.locale?.language ?? "fr").startsWith("fr")
     ? fr
     : en;
-}
-function show(host, visible, view) {
-  if (visible && !view.hidden) return;
-  if (!visible && host.hidden && !view.hidden) return;
-  if (view.hidden === !visible) return;
-  view.hidden = !visible;
-  host.hidden = !visible;
-  host.dispatchEvent(
-    new CustomEvent("card-visibility-changed", {
-      detail: { value: visible },
-      bubbles: true,
-      composed: true,
-    }),
-  );
 }
 function releaseReader(view) {
   view.reader?.remove(view.refresh);
@@ -111,7 +87,7 @@ export function disposeEquipment(root) {
   if (view.delegated) disposeCompact(root);
   for (const name of view.routeEvents ?? [])
     window.removeEventListener(name, view.refresh);
-  show(root.host, true, view);
+  setCardVisible(view, true);
 }
 function getView(root, kind) {
   let view = views.get(root);
@@ -385,8 +361,9 @@ function brightness(parent, host) {
   input.addEventListener("change", () => {
     view.dragging = false;
     const action = brightnessAction(view.config.entity, input.value);
-    if (!input.disabled && action)
-      runAction(view.hass, host, view.config.entity, action, input);
+    if (!input.disabled && action && runAction(view.hass, host, view.config.entity, action, input) === false) {
+      updateBrightness(view, host, view.config, view.hass);
+    }
   });
   input.addEventListener("pointerup", () => {
     view.dragging = false;
@@ -642,14 +619,13 @@ function displayIrrigation(v, role, config, hass, reader) {
       text(v.value, "");
     }
   }
-  show(
-    v.root.host,
+  setCardVisible(
+    v,
     role === "history"
       ? ready && !!history.length
       : role === "empty"
         ? !ready || !history.length
         : true,
-    v,
   );
   refreshBadge(v, config, hass);
 }
@@ -669,7 +645,7 @@ export function renderIrrigation(root, config, hass) {
   observeRoute(v, config);
   if (!routeVisible(v, config)) {
     releaseReader(v);
-    show(root.host, false, v);
+    setCardVisible(v, false);
     return;
   }
   const next = calendarReader(hass, config);
