@@ -1,3 +1,4 @@
+import { node } from './card-dom.js';
 import { applyAlertTint, makeAlertBadge } from './alerts.js';
 import { dayStart, getDailyChanges } from './panel-statistics.js';
 import { balanceStyles } from './flow-styles.js';
@@ -33,12 +34,6 @@ export function calculateEnergyBalance(sources, totals) {
   return {total, values:[grid, solar, battery], selfSufficiency:100 * autonomous / total};
 }
 
-function node(tag, name) {
-  const element = document.createElement(tag);
-  if (name) element.className = name;
-  return element;
-}
-
 function createView(root) {
   const style = node('style');
   style.textContent = balanceStyles;
@@ -62,7 +57,6 @@ function createView(root) {
   };
   for (let index = 0; index < 3; index++) {
     const button = node('button', 'seb-segment'), label = node('span', 'seb-label');
-    button.type = 'button';
     button.setAttribute('aria-describedby', tooltip.id);
     button.append(label);
     bar.append(button);

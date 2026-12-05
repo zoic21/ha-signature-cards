@@ -1,3 +1,5 @@
+import { node, setCardVisible } from './card-dom.js';
+import {mediaPosition, mediaClock} from './media-time.js';
 import { bindActions, collectEntityIds, createArtwork, createIcon, formatState, makeAlertBadge, runAction } from "./common.js";
 import { activityAlertPolicy, alertSourceIds, applyAlertTint } from "./alerts.js";
 import { readSecondary } from "./value.js";
@@ -45,13 +47,6 @@ button:focus-visible,input:focus-visible,.rail:focus-visible {outline:2px solid 
 @media(pointer:coarse){.step {display:none}}
 `;
 
-function node(tag, className) {
-  const element = document.createElement(tag);
-  element.className = className;
-  if (tag === "button") element.type = "button";
-  return element;
-}
-
 function available(entity) {
   return !!entity && !["unknown", "unavailable"].includes(entity.state);
 }
@@ -89,24 +84,37 @@ export function activityCommand(item, entity, mode) {
   }
 }
 
-function timeLabel(seconds) {
-  const n = Math.floor(seconds);
-  if (typeof seconds !== "number" || !Number.isFinite(n) || n < 0) return "";
-  const pad = x => String(x).padStart(2, "0");
-  if (n >= 3600) return Math.floor(n / 3600) + ":" + pad(Math.floor(n / 60) % 60) + ":" + pad(n % 60);
-  return Math.floor(n / 60) + ":" + pad(n % 60);
+function playbackFor(item, entity, mode) {
+  if (item.secondary != null || !item.entity.startsWith('media_player.') || !available(entity)
+      || offStates.has(entity.state) || !entity.attributes.media_title || (mode === 'volume' && entity.attributes.source)) return null;
+  return mediaPosition(entity);
 }
 
-export function activityDetail(hass, item, entity, mode) {
+export function activityDetail(hass, item, entity, mode, playback = playbackFor(item, entity, mode)) {
   if (item.secondary === false) return "";
   if (item.secondary != null) return readSecondary(hass, item.secondary, item.entity).text;
   if (!available(entity)) return formatState(hass, item.entity);
   const a = entity.attributes;
   if (mode === "volume" && a.source) return a.source;
   if (item.entity.startsWith("media_player.") && !offStates.has(entity.state) && a.media_title) {
-    return [a.media_title, timeLabel(a.media_position)].filter(Boolean).join(" · ");
+    return playback ? a.media_title + " · " + mediaClock(playback.position) : a.media_title;
   }
   return formatState(hass, item.entity);
+}
+
+function refreshDetail(row) {
+  const {hass, item, entity, mode} = row.current;
+  const position = playbackFor(item, entity, mode);
+  row.ticking = !!position?.ticking;
+  const detail = activityDetail(hass, item, entity, mode, position);
+  if (row.detail.textContent !== detail) row.detail.textContent = detail;
+  row.main.title = [row.name.textContent, detail].filter(Boolean).join(" · ");
+}
+
+function schedulePlayback(view) {
+  const playing = !document.hidden && Array.from(view.rows.values()).some(row => row.ticking);
+  if (playing && !view.clock) view.clock = setInterval(view.tick, 1000);
+  else if (!playing && view.clock) { clearInterval(view.clock); view.clock = undefined; }
 }
 
 function send(row, level) {
@@ -169,8 +177,7 @@ function updateRow(row, item, config, hass, labels) {
   const title = item.name ?? entity?.attributes?.friendly_name ?? item.entity;
   row.el.setAttribute("aria-label", title);
   row.name.textContent = title;
-  row.detail.textContent = activityDetail(hass, item, entity, mode);
-  row.main.title = [title, row.detail.textContent].filter(Boolean).join(" · ");
+  refreshDetail(row);
   bindActions(row.main, hass, row.host, item.entity, item);
   const artKey = JSON.stringify([item.entity, item.illustration || item.image, item.icon,
     entity?.attributes?.entity_picture, entity?.attributes?.icon, hass.themes?.darkMode, !!entity]);
@@ -261,6 +268,11 @@ function createView(root) {
   prev.addEventListener("click", () => page(view, -1));
   next.addEventListener("click", () => page(view, 1));
   rail.addEventListener("scroll", () => updateNavigation(view), { passive: true });
+  view.tick = () => {
+    if (!document.hidden) for (const row of view.rows.values()) if (row.ticking) refreshDetail(row);
+    schedulePlayback(view);
+  };
+  document.addEventListener("visibilitychange", view.tick);
   view.observer = new ResizeObserver(() => updateNavigation(view));
   view.observer.observe(rail);
   views.set(root, view);
@@ -338,28 +350,16 @@ function watchConditions(view, config, hass) {
   view.subscriptions = desired;
 }
 
-function setEmptyVisibility(view, hidden) {
-  const host = view.root.host;
-  if (hidden && !host.hidden) {
-    view.ownsHidden = true;
-    host.hidden = true;
-  } else if (!hidden && view.ownsHidden) {
-    view.ownsHidden = false;
-    host.hidden = false;
-  } else return;
-  host.dispatchEvent(new CustomEvent("card-visibility-changed", {
-    detail: { value: !host.hidden }, bubbles: true, composed: true,
-  }));
-}
-
 export function disposeActivities(root) {
   const view = views.get(root);
   if (!view) return;
   views.delete(root);
   clearSubscriptions(view);
   view.observer.disconnect();
+  document.removeEventListener("visibilitychange", view.tick);
+  clearInterval(view.clock);
   for (const row of view.rows.values()) clearTimeout(row.reconcile);
-  setEmptyVisibility(view, false);
+  setCardVisible(view, true);
 }
 
 export function renderActivities(root, config, hass) {
@@ -398,6 +398,8 @@ export function renderActivities(root, config, hass) {
   view.rail.hidden = !visible.size;
   view.empty.hidden = !!visible.size;
   view.empty.textContent = labels[1];
-  setEmptyVisibility(view, !visible.size && config.hide_empty === true && !root.host.editMode && !root.host.preview);
+  const hideEmpty = !visible.size && config.hide_empty === true && !root.host.editMode && !root.host.preview;
+  setCardVisible(view, !hideEmpty);
   updateNavigation(view);
+  schedulePlayback(view);
 }

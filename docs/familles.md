@@ -16,7 +16,7 @@ Ajoutez **Signature** à votre tableau de bord. Dans l’éditeur visuel, **Fami
 | Visualiser les échanges instantanés | Flux et bilans | `flow` |
 | Voir la part du réseau, du solaire et de la batterie sur la journée | Flux et bilans | `energy_balance` |
 
-L’éditeur permet d’ajouter et d’ordonner les activités, les destinations de navigation et les sous-boutons. Pour modifier un ensemble avancé, comme une planche d’illustrations, ouvrez **Afficher l’éditeur de code** sur la même carte.
+L’éditeur permet d’ajouter et d’ordonner les activités, les destinations de navigation et les sous-boutons. Pour ouvrir une vue ou une popup depuis un sous-bouton, donnez-lui un nom ou une icône et configurez son appui. L’entité est facultative. Pour modifier un ensemble avancé, comme une planche d’illustrations, ouvrez **Afficher l’éditeur de code** sur la même carte.
 
 ## Tuiles et équipements
 
@@ -35,7 +35,7 @@ icon: mdi:water-percent
 
 ### Carré
 
-Une tuile Carré présente une mesure, son unité et une ligne secondaire facultative. `controls: measure` réserve les coins de droite aux deux premiers sous-boutons. `auto_height: true` laisse la hauteur suivre le contenu. Pour réutiliser une illustration, renseignez `image` ou donnez à `illustration` un fichier, un nombre de lignes et de colonnes et un index à partir de zéro. [Exemples d’illustrations et de seuils de couleur](cartes.md)
+Une tuile Carré présente une mesure, son unité et une ligne secondaire facultative. Dans **Apparence**, choisissez son **Entité secondaire**, ou renseignez **Texte secondaire personnalisé** pour afficher un libellé. `controls: measure` réserve les coins de droite aux deux premiers sous-boutons. `auto_height: true` laisse la hauteur suivre le contenu. Pour réutiliser une illustration, renseignez `image` ou donnez à `illustration` un fichier, un nombre de lignes et de colonnes et un index à partir de zéro. [Exemples d’illustrations et de seuils de couleur](cartes.md)
 
 ```yaml
 type: custom:signature-card
@@ -165,7 +165,7 @@ sub_buttons:
 
 ### Barre de navigation
 
-Ajoutez la barre aux vues où vous souhaitez la retrouver. Chaque destination de `items` a un `path` ou une `tap_action`. Un chemin absolu permet de souligner la vue courante. `footer_width`, `footer_bottom_offset` et `mobile_margin` ajustent la largeur et les marges en pixels. Remplacez les chemins de cet exemple par ceux de votre tableau de bord.
+Ajoutez la barre aux vues où vous souhaitez la retrouver. Chaque destination de `items` a un `path` ou une `tap_action`. Un chemin absolu permet de souligner la vue courante. `footer_width`, `footer_bottom_offset` et `mobile_margin` ajustent la largeur et les marges en pixels. Dans **Destinations**, le sélecteur propose les vues de votre tableau de bord et accepte aussi une adresse saisie, comme `#activites`.
 
 ```yaml
 type: custom:signature-card
@@ -184,7 +184,7 @@ items:
 
 ### Prévisions
 
-Choisissez une entité `weather` qui fournit les prévisions voulues. Le **Bandeau tablette** (`strip`) affiche l’heure, la date et trois prévisions par défaut sur 52 px. `show_clock: false` laisse toute la place aux prévisions. Le **Ruban** (`ribbon`), les **Plages de température** (`ranges`) et la **Synthèse** (`summary`) permettent de sélectionner une prévision et de consulter son détail.
+Choisissez une entité `weather` qui fournit les prévisions voulues. Le **Bandeau tablette** (`strip`) affiche l’heure, la date et trois prévisions par défaut sur 52 px. `show_clock: false` laisse toute la place aux prévisions. Pour reprendre les messages de la tablette, choisissez une **Entité du message** (`message_entity`). Lorsqu’elle contient du texte, le bandeau l’affiche à côté de deux prévisions. Dès que le message est vide ou indisponible, le bandeau retrouve son nombre de prévisions habituel. Le **Ruban** (`ribbon`), les **Plages de température** (`ranges`) et la **Synthèse** (`summary`) permettent de sélectionner une prévision et de consulter son détail.
 
 ```yaml
 type: custom:signature-card

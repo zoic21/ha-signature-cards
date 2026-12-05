@@ -153,7 +153,10 @@ export function mountControls(parent, config, host) {
     tool('mdi:volume-plus','Monter le volume','Volume up',() => call('volume_up'),() => !off(),stepVolume);
     const volume = document.createElement('input');
     volume.type = 'range'; volume.min = '0'; volume.max = '100'; volume.step = '1'; parent.append(volume);
-    volume.addEventListener('change',() => call('volume_set', { volume_level:Number(volume.value)/100 }));
+    volume.addEventListener('change',() => {
+      const sent = call('volume_set', {volume_level:Number(volume.value)/100});
+      if (sent === false) volume.value = String(Math.round((numericValue(entity?.attributes.volume_level) ?? 0)*100));
+    });
     refreshers.push(() => {
       const level = numericValue(entity?.attributes?.volume_level);
       volume.hidden = hide.volume_button === true || !hasFeature(entity,4);
@@ -163,7 +166,10 @@ export function mountControls(parent, config, host) {
     });
   } else if (kind === 'select') {
     const select = document.createElement('select'); parent.append(select);
-    select.addEventListener('change',() => call('select_option', { option:select.value }));
+    select.addEventListener('change',() => {
+      const sent = call('select_option', {option:select.value});
+      if (sent === false) select.value = entity?.state ?? '';
+    });
     let lastOptions;
     refreshers.push(() => {
       const options = entity?.attributes?.options || [];

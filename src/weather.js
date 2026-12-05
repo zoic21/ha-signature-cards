@@ -37,9 +37,12 @@ function createWeather(root) {
   toolbar.appendChild(tabs);
   const forecast = create('div','sw-forecast');
   const status = create('div','sw-status'); attr(status,'role','status');
+  const message = create('div','sw-message'), messageIcon = create('ha-icon'), messageLabel = create('span');
+  attr(message,'role','status'); attr(messageIcon,'aria-hidden','true');
+  message.append(messageIcon,messageLabel); message.hidden = true;
   const detail = create('div','sw-detail'); attr(detail,'aria-live','polite');
   const detailTitle = create('span','sw-detail-title'); detail.appendChild(detailTitle);
-  canvas.append(clock,current,metrics,toolbar,forecast,status,detail); host.appendChild(canvas);
+  canvas.append(clock,current,metrics,toolbar,forecast,status,message,detail); host.appendChild(canvas);
   const r = {host,canvas,current,currentIcon,name,condition,
     temperature,temperatureValue,temperatureUnit,metrics,toolbar,tabs,forecast,status,
     detail,detailTitle,entries:[],metricNodes:{},detailNodes:{},tabNodes:{},forecasts:{},selected:0,formatters:new Map()};
@@ -152,10 +155,20 @@ function createWeather(root) {
     if (r.disposed) return;
     const locals = Object.values(r.options.local || {}).map(source => r.hass.states[typeof source === 'string' ? source : source?.entity]);
     const now = new Date();
-    const inputs = [r.optionsKey,r.weather,r.language,r.numberFormat,r.timeZone,r.hass.locale?.time_format,r.hass.config?.unit_system?.temperature,
+    const state = r.layout === 'strip' && r.options.message_entity ? r.hass.states[r.options.message_entity]?.state?.trim() : '';
+    const messageText = state && state !== 'unknown' && state !== 'unavailable' ? state : '';
+    const inputs = [messageText,r.optionsKey,r.weather,r.language,r.numberFormat,r.timeZone,r.hass.locale?.time_format,r.hass.config?.unit_system?.temperature,
       r.forecasts[r.period],r.period,r.phase,r.selected,Math.floor(now.getTime()/3600000),...locals];
     if (!force && r.inputs && inputs.length === r.inputs.length && inputs.every((value,i) => value === r.inputs[i])) return;
     r.inputs = inputs;
+    message.hidden = !messageText;
+    text(messageLabel, messageText);
+    if (messageText) {
+      message.title = messageText;
+      const birthday = /^(?:anniversaires? de |birthdays? (?:of |for ))/i.test(messageText);
+      const icon = birthday ? 'mdi:cake-variant-outline' : 'mdi:message-text-outline';
+      if (messageIcon.icon !== icon) messageIcon.icon = icon;
+    }
     clock.hidden = r.layout !== 'strip' || r.options.show_clock === false;
     if (!clock.hidden) {
       text(clockTime, r.date(now, 'hour'));
@@ -215,10 +228,11 @@ function createWeather(root) {
     attr(r.tabs,'aria-label',r.labels.forecast);
     const temperatureUnit = r.weather?.attributes?.temperature_unit || r.hass.config?.unit_system?.temperature || '';
     const today = r.date(now,'key');
-    const recordInputs = [r.forecasts[r.period],r.period,r.timeZone,r.count,Math.floor(now.getTime()/3600000),['loading','ready'].includes(r.phase)];
+    const count = messageText ? Math.min(r.count, 2) : r.count;
+    const recordInputs = [r.forecasts[r.period],r.period,r.timeZone,count,Math.floor(now.getTime()/3600000),['loading','ready'].includes(r.phase)];
     if (!r.recordInputs || recordInputs.some((value,index) => value !== r.recordInputs[index])) {
       const forecast = recordInputs[5] ? r.forecasts[r.period] || [] : [];
-      r.recordCache = visibleForecast(forecast, r.period, r.count, now, date => r.date(date,'key'), today);
+      r.recordCache = visibleForecast(forecast, r.period, count, now, date => r.date(date,'key'), today);
       r.recordInputs = recordInputs;
     }
     const {records,minimum,maximum} = r.recordCache;

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {setCardVisible} from '../src/card-dom.js';
 import assert from 'node:assert/strict';
 import {familyOf, families, rendererOf, validateConfig, gridOptions} from '../src/families.js';
 import {compileTemplates} from '../src/templates.js';
@@ -23,4 +24,24 @@ test('behavior templates have their own lifecycle and never add presentation ale
   const fields=compileTemplates(config);
   assert.deepEqual(fields.map(f=>[f.path.join('.'),f.entity]),[['slots.1.name','sensor.primary']]);
   assert.ok(!collectEntityIds(config).includes('sensor.only_rule'));
+});
+
+test('self-hiding cards release only their own visibility and notify Lovelace once per change', () => {
+  const host = new EventTarget();
+  host.hidden = true;
+  const view = {root:{host}};
+  const events = [];
+  host.addEventListener('card-visibility-changed', event => events.push(event.detail.value));
+  setCardVisible(view, false);
+  setCardVisible(view, true);
+  assert.equal(host.hidden, true);
+  assert.deepEqual(events, []);
+  host.hidden = false;
+  setCardVisible(view, false);
+  setCardVisible(view, false);
+  assert.equal(host.hidden, true);
+  setCardVisible(view, true);
+  setCardVisible(view, true);
+  assert.equal(host.hidden, false);
+  assert.deepEqual(events, [false,true]);
 });

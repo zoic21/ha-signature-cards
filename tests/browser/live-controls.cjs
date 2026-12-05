@@ -1,0 +1,87 @@
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const {test} = require('node:test');
+const source = process.env.SIGNATURE_BUBBLE_SOURCE;
+const fixture = source && require(path.resolve(source, 'styles/test/browser.cjs')).fixture;
+const bundle = process.env.SIGNATURE_TEST_BUNDLE || path.resolve(__dirname, '../../dist/ha-signature-cards.js');
+
+async function dashboard(t) {
+  const page = await fixture(t, {prepare:null});
+  await page.setContent('<signature-card></signature-card>');
+  await page.addScriptTag({path:bundle,type:'module'});
+  await page.evaluate(() => {
+    const host = document.querySelector('signature-card');
+    const events = window.commands = [];
+    document.addEventListener('hass-action', e => events.push(e.detail.config.tap_action));
+    const make = (entity_id,state,attributes) => ({entity_id,state,attributes});
+    const states = {
+      'input_select.house':make('input_select.house','Présent',{options:['Présent','Absent']}),
+      'light.lounge':make('light.lounge','on',{brightness:128,supported_color_modes:['brightness']}),
+      'media_player.lounge':make('media_player.lounge','playing',{media_title:'Concert',supported_features:16389,volume_level:.4,
+        media_position:60,media_duration:150,media_position_updated_at:new Date(Date.now()-65000).toISOString()}),
+    };
+    const hass={states,user:{id:'qa'},connection:{},language:'fr'};
+    window.mount = config => {host.setConfig(config);host.hass=hass;};
+    window.state = (id,state,attributes) => {const old=host.hass;host.hass={...old,states:{...old.states,[id]:make(id,state,attributes)}};};
+  });
+  return page;
+}
+
+test('a cancelled PIN restores the reported selection, volume and brightness without a backend update', {skip:!source}, async t => {
+  const page=await dashboard(t);
+  const cases=[
+    [{layout:'compact',entity:'input_select.house'},'select','Présent','Absent'],
+    [{layout:'room',sub_buttons:[{type:'select',entity:'input_select.house'}]},'select','Présent','Absent'],
+    [{layout:'panel',entity:'media_player.lounge'},'input[type=range]','40','0'],
+    [{layout:'compact',preset:'hue',mode:'brightness',entity:'light.lounge'},'input[type=range]','50','0'],
+  ];
+  const readings=[];
+  for(const [config,selector,before,requested] of cases){
+    await page.evaluate(config=>window.mount({...config,pin:{code:'1234'}}),config);
+    const control=page.locator('signature-card').locator(selector);
+    assert.equal(await control.inputValue(),before);
+    const request = async () => {
+      if(selector==='select')await control.selectOption(requested);
+      else await control.press('Home');
+      await page.getByRole('dialog').waitFor();
+    };
+    await request();
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({state:'detached'});
+    readings.push(await control.inputValue());
+  }
+  assert.deepEqual(await page.evaluate(()=>window.commands),[]);
+  assert.deepEqual(readings,cases.map(c=>c[2]));
+  const control = page.locator('signature-card input[type=range]');
+  assert.equal(await control.evaluate(el=>el.style.getPropertyValue('--brightness')),'50%');
+  assert.equal(await page.locator('signature-card .brightness output').textContent(),'50 %');
+  await control.press('Home');
+  const input = page.getByRole('dialog').locator('input');
+  await input.focus(); await input.pressSequentially('1234'); await input.press('Enter');
+  assert.deepEqual(await page.evaluate(()=>window.commands),[
+    {action:'perform-action',perform_action:'light.turn_off',target:{entity_id:'light.lounge'}}
+  ]);
+  await page.evaluate(()=>window.state('light.lounge','off',{supported_color_modes:['brightness']}));
+  assert.equal(await control.inputValue(),'0');
+  assert.equal(await page.locator('signature-card .brightness output').textContent(),'0 %');
+});
+
+test('the carousel uses the same elapsed playback time as the player and freezes on pause', {skip:!source}, async t => {
+  const page=await dashboard(t);
+  await page.clock.install({time:new Date('2026-02-05T12:00:00Z')});
+  await page.clock.pauseAt(new Date('2026-02-05T12:00:01Z'));
+  await page.evaluate(()=>{
+    window.mount({layout:'activities',items:[{entity:'media_player.lounge'}]});
+    window.state('media_player.lounge','playing',{media_title:'Concert',media_position:60,media_duration:150,media_position_updated_at:new Date(Date.now()-65000).toISOString()});
+  });
+  const detail=page.locator('signature-card .detail');
+  assert.equal(await detail.textContent(),'Concert · 2:05');
+  await page.clock.runFor(2000);
+  assert.equal(await detail.textContent(),'Concert · 2:07');
+  await page.evaluate(()=>window.state('media_player.lounge','paused',{media_title:'Concert',media_position:90,media_duration:150,media_position_updated_at:new Date().toISOString()}));
+  await page.clock.runFor(2000);
+  assert.equal(await detail.textContent(),'Concert · 1:30');
+  await page.evaluate(()=>window.state('media_player.lounge','playing',{media_title:'Concert',media_position:149,media_duration:150,media_position_updated_at:new Date().toISOString()}));
+  await page.clock.runFor(3000);
+  assert.equal(await detail.textContent(),'Concert · 2:30');
+});

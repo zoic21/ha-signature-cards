@@ -130,3 +130,44 @@ test('Flow routes each tap to its own target and pauses a dependent wire when th
   await page.waitForFunction(()=>window.testFlow.shadowRoot.querySelectorAll('.sf-edge')[3].getAttribute('display')==='inline');
   await page.evaluate(()=>window.testFlow.remove());
 });
+
+test('Flow updates the affected meter and preserves independent alert, precision and direction updates', {skip}, async t => {
+  const page = await fixture(t);
+  await page.addScriptTag({path:bundle,type:'module'});
+  const observed = await page.evaluate(async () => {
+    const card = document.createElement('signature-card');
+    const sensor = state => ({state,attributes:{unit_of_measurement:'W'}});
+    const states = {'sensor.pv':sensor('10.5'),'sensor.grid':sensor('17'),'sensor.meter_direction':sensor('80')};
+    const base = {language:'en',locale:{language:'en'},entities:{},states,connection:{}};
+    card.setConfig({layout:'flow',slots:{
+      1:{name:'Solar',primary:'sensor.pv',flow_entity:'sensor.meter_direction'},
+      2:{name:'Grid',primary:'sensor.grid'},
+    }});
+    card.hass = base; document.body.append(card);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const root = card.shadowRoot, pv = root.querySelector('.sf-slot-1'), grid = root.querySelector('.sf-slot-2');
+    const observer = new MutationObserver(records => writes.push(...records));
+    const writes = [];
+    observer.observe(pv,{attributes:true,childList:true,characterData:true,subtree:true});
+    const patch = async next => {
+      card.hass = {...card.hass,...next};
+      await Promise.resolve();
+      await Promise.resolve();
+    };
+    await patch({states:{...states,'sensor.grid':sensor('18')}});
+    observer.disconnect();
+    const untouchedWrites = writes.length, gridValue = grid.querySelector('.sf-value').textContent;
+    const updatedStates = {...card.hass.states, 'sensor.alert_manager_main_active':{
+      state:'1',attributes:{alerts:[{id:'rule:solar',entity_id:'sensor.pv'}]}
+    }};
+    await patch({states:updatedStates});
+    const alert = Boolean(pv.querySelector('.signature-alert-badge'));
+    await patch({entities:{'sensor.pv':{display_precision:1}},locale:{language:'fr',number_format:'space_comma'},
+      states:{...updatedStates,'sensor.meter_direction':sensor('-80'),'sensor.alert_manager_main_active':{state:'0',attributes:{alerts:[]}}}});
+    const result = {untouchedWrites, gridValue, alert, resolved:!pv.querySelector('.signature-alert-badge'),
+      pvValue:pv.querySelector('.sf-value').textContent, direction:root.querySelector('.sf-edge').dataset.direction};
+    card.remove();
+    return result;
+  });
+  assert.deepEqual(observed,{untouchedWrites:0,gridValue:'18 W',alert:true,resolved:true,pvValue:'10,5 W',direction:'-1'});
+});

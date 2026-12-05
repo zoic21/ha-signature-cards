@@ -6,6 +6,7 @@ import './reactions-editor.js';
 import './data-editor.js';
 const equal = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isEntityId = value => typeof value === 'string' && /^[a-z][a-z0-9_]*\.[a-z0-9_]+$/.test(value);
 const inactive = ['off', 'idle', 'standby', 'unknown', 'unavailable'];
 const activityRule = [ { condition: 'state', state_not: inactive } ];
 
@@ -31,8 +32,14 @@ function display(config, key) {
       const field = config[artworkKey(config)];
       return object(field) ? field.image : field;
     }
-    case 'secondary_text': return object(config.secondary) ? config.secondary.text : config.secondary;
-    case 'secondary_entity': return config.secondary?.entity;
+    case 'secondary_text': return object(config.secondary) ? config.secondary.text : isEntityId(config.secondary) ? undefined : config.secondary;
+    case 'secondary_entity': return isEntityId(config.secondary) ? config.secondary : config.secondary?.entity;
+    case 'path': return config.tap_action?.action === 'navigate' ? config.tap_action.navigation_path : config.path;
+    case 'room_mode': return config.room_mode ?? (config.illustration || config.image ? 'illustrated' : 'classic');
+    case 'variant': return config.variant ?? (config.layout === 'header' ? 'page' : 'classic');
+    case 'media_layout': return config.media_layout ?? 'classic';
+    case 'mode': return config.mode ?? 'light';
+    case 'role': return config.role ?? 'next';
     case 'secondary_attribute': return config.secondary?.attribute;
     case 'visibility_preset': return visibilityPreset(config.visibility);
     case 'square_mode': return config.controls === 'measure' ? 'measure' : 'default';
@@ -69,7 +76,11 @@ export function editField(config, key, value, hass) {
     case 'layout':
       next.layout = value;
       if (!['compact','panel'].includes(value)) delete next.preset;
-      if (value === 'navigation' && !Array.isArray(next.items)) next.items = [{name:'Home',icon:'mdi:home',path:'/lovelace/0'}];
+      if (value === 'navigation' && !Array.isArray(next.items)) {
+        const path = globalThis.location?.pathname;
+        const french = (hass?.language || hass?.locale?.language || '').startsWith('fr');
+        next.items = [{name:french ? 'Accueil' : 'Home',icon:'mdi:home',path:path && path !== '/' ? path : '/lovelace/0'}];
+      }
       if (value === 'activities' && Array.isArray(next.items)) next.items = next.items.filter(item => item?.entity);
       if (value === 'weather' && !next.entity?.startsWith('weather.')) next.entity = Object.keys(hass?.states || {}).find(id => id.startsWith('weather.'));
       if (value === 'wind_rose' && !next.entity?.startsWith('sensor.')) next.entity = Object.keys(hass?.states || {}).find(id => id.startsWith('sensor.') && /wind|direction/.test(id));
@@ -94,10 +105,19 @@ export function editField(config, key, value, hass) {
       } else assign(next, target, value);
       break;
     }
+    case 'path':
+      if (config.tap_action?.action === 'navigate') {
+        next.tap_action = {...config.tap_action};
+        assign(next.tap_action, 'navigation_path', value);
+        if (Object.hasOwn(config, 'path')) assign(next, 'path', value);
+      } else assign(next, 'path', value);
+      break;
     case 'secondary_entity': case 'secondary_attribute': case 'secondary_text': {
-      if (!object(config.secondary) && key === 'secondary_text') assign(next, 'secondary', value);
+      if (!object(config.secondary) && key === 'secondary_text' && !isEntityId(config.secondary)) assign(next, 'secondary', value);
       else {
         const detail = object(config.secondary) ? {...config.secondary} : {};
+        if (isEntityId(config.secondary)) detail.entity = config.secondary;
+        else if (config.secondary != null && !object(config.secondary)) detail.text = config.secondary;
         assign(detail, key.slice('secondary_'.length), value);
         if (Object.keys(detail).length) next.secondary = detail;
         else delete next.secondary;
@@ -119,7 +139,7 @@ const labels = {
   ...equipmentLabels,
   layout:['Présentation','Layout'], entity:['Entité','Entity'], name:['Nom','Name'], icon:['Icône','Icon'],
   alert_badge:["Afficher le badge d’alerte",'Show alert badge'], hide_empty:['Masquer le carrousel vide','Hide empty carousel'],
-  secondary_text:['Texte secondaire ou entité','Secondary text or entity'], secondary_entity:['Entité secondaire','Secondary entity'],
+  secondary_text:['Texte secondaire personnalisé','Custom secondary text'], secondary_entity:['Entité secondaire','Secondary entity'],
   secondary_attribute:['Attribut secondaire','Secondary attribute'], image_url:["URL de l’illustration",'Artwork URL'],
   compact_mode:['Disposition','Arrangement'], controls:['Commandes','Controls'], value_style:['Style de la valeur','Value style'],
   square_mode:['Disposition','Arrangement'], auto_height:['Hauteur automatique','Automatic height'], color:['Couleur','Color'],
@@ -151,8 +171,11 @@ function field(name, lng, options) {
   const values = options ?? choices[name];
   let selector;
   if (values) selector = {select:{mode:'dropdown', options:values.map(([value,fr,en]) => ({value, label:lng ? en : fr}))}};
-  else if ((['entity','secondary_entity','calendar'].includes(name) || name.endsWith('_entity'))) selector = {entity:{}};
-  else if (['room_control_columns','footer_width','footer_bottom_offset','mobile_margin'].includes(name)) selector={number:{mode:'box',min:0}};
+  else if (name === 'path') selector = {navigation:{}};
+  else if (name === 'calendar') selector = {entity:{domain:'calendar'}};
+  else if (name === 'entity' || name.endsWith('_entity')) selector = {entity:{}};
+  else if (name === 'room_control_columns') selector = {number:{mode:'box',min:1,max:6,step:1}};
+  else if (['footer_width','footer_bottom_offset','mobile_margin'].includes(name)) selector={number:{mode:'box',min:0}};
   else if (name === 'stations') selector={select:{options:[],custom_value:true,multiple:true}};
   else if (name === 'lights') selector={entity:{domain:'light',multiple:true}};
   else if (['information','scenes','palette'].includes(name)) selector={object:{}};
@@ -187,9 +210,17 @@ class SignatureCardEditor extends HTMLElement {
     super();
     this.attachShadow({mode:'open'});
     this._forms = [];
+    this._itemLists = new Map();
   }
 
-  setConfig(config) { this._config = config; this._render(); }
+  setConfig(config) {
+    if (!equal(this._config,config)) {
+      this._itemLists.clear();
+      this._draft = undefined;
+    }
+    this._config = config;
+    this._render();
+  }
   set hass(value) {
     const language = (value?.language || value?.locale?.language || 'en').startsWith('fr') ? 0 : 1;
     this._hass = value;
@@ -226,6 +257,15 @@ class SignatureCardEditor extends HTMLElement {
 
   _emit(config) {
     if (equal(this._config, config)) return;
+    if (config.layout !== this._config.layout) {
+      // Navigation links and activities share the YAML key "items" but have different schemas.
+      const previousLayout = layoutOf(this._config);
+      if (['navigation','activities'].includes(previousLayout)) this._itemLists.set(previousLayout,this._config.items);
+      if (this._itemLists.has(config.layout)) {
+        config = {...config};
+        assign(config, 'items', this._itemLists.get(config.layout));
+      }
+    }
     this._config = config;
     this._render();
     this.dispatchEvent(new CustomEvent('config-changed', {detail:{config}, bubbles:true, composed:true}));
@@ -285,31 +325,33 @@ class SignatureCardEditor extends HTMLElement {
     const activities = key === 'items' && !nav;
     const list = this._config[key] || [];
     // Preserve grouped or otherwise advanced sub-button structures edited in YAML.
-    if (!Array.isArray(list) || list.some(item => item?.buttons) || (!activities && !this._config[key] && this._config.sub_button)) return;
+    if (!Array.isArray(list) || list.some(item => item?.buttons || item?.group) || (!activities && !this._config[key] && this._config.sub_button)) return;
     const t = key => labels[key][this._language];
     const section = document.createElement('section');
     const heading = document.createElement('h3');
     heading.textContent = t(nav ? 'links' : key);
     section.append(heading); parent.append(section);
-    const draft = this._draft?.key === key;
+    const draft = activities && this._draft;
     for (let index = 0; index < list.length + Number(!!draft); index++) {
       const fresh = index >= list.length;
-      const read = () => asItem(fresh ? this._draft?.item : this._config[key]?.[index]);
+      const read = () => asItem(fresh ? this._draft : this._config[key]?.[index]);
       const row = read();
       const fallback = t(nav ? 'newLink' : activities ? 'newItem' : 'newSub');
       const group = this._details(section, row.name || this._hass.states?.[row.entity]?.attributes.friendly_name || row.entity || fallback, key + index);
       group.firstElementChild.dataset.row = String(index);
       if (fresh) group.open = true;
       const save = item => {
-        if (fresh && !(nav ? item.path || item.tap_action : item.entity)) { this._draft.item = item; this._render(); return; }
-        if (activities && !item.entity) return;
+        if (activities && !item.entity) {
+          if (fresh) { this._draft = item; this._render(); }
+          return;
+        }
         const next = [...(this._config[key] || [])];
         next[index] = item;
         if (fresh) this._draft = undefined;
         this._emit({...this._config, [key]:next});
       };
       const special = this._config.layout === 'square' ? ['badge','Badge','Badge'] : ['mode_badge','Badge de mode','Mode badge'];
-      const fields = nav ? ['name','icon','path','entity'] : activities ? ['entity','name','control','icon','image_url'] :
+      const fields = nav ? ['name','icon',...(!row.tap_action || row.tap_action.action === 'navigate' ? ['path'] : []),'entity'] : activities ? ['entity','name','control','icon','image_url'] :
         ['entity','name',['type',[...choices.type,special]],'icon','show_state'];
       if (activities && visibilityPreset(row.visibility) !== 'custom') fields.push('visibility_preset');
       this._form(group, fields, read, save);
@@ -330,8 +372,15 @@ class SignatureCardEditor extends HTMLElement {
       this._button(bar,t('remove'),() => change(0),{icon:'mdi:delete-outline'});
     }
     this._button(section,t(nav ? 'addLink' : activities ? 'addItem' : 'addSub'),() => {
-      this._draft = {key, item:{}};
-      this._render();
+      if (activities) {
+        this._draft = {};
+        this._render();
+      } else {
+        const entries = [...(this._config[key] || []), {}];
+        this._emit({...this._config, [key]:entries});
+        const added = this.shadowRoot.querySelector('summary[data-row="' + (entries.length - 1) + '"]');
+        if (added) { added.parentElement.open = true; added.focus(); }
+      }
     },{disabled:!!draft});
   }
 
@@ -362,10 +411,11 @@ class SignatureCardEditor extends HTMLElement {
     const family = familyOf(layout);
     const legacy = !config.preset && ['compact','square'].includes(layout);
     const dataView = ['weather','flow'].includes(family);
-    if (this._draft && this._draft.key !== listKey) this._draft = undefined;
+    if (!activities) this._draft = undefined;
     const list = config[listKey];
-    const structure = JSON.stringify([this._language, layout, config.preset, config.mode, object(config.secondary),
-      Array.isArray(list) ? list.map(row => [!!row?.buttons, visibilityPreset(row?.visibility) === 'custom']) : typeof list,
+    const structure = JSON.stringify([this._language, layout, config.preset, config.mode, config.role,
+      config.media_layout, config.entity?.startsWith('media_player.'),
+      Array.isArray(list) ? list.map(row => [!!(row?.buttons || row?.group), visibilityPreset(row?.visibility) === 'custom', nav && !!row?.tap_action && row.tap_action.action !== 'navigate']) : typeof list,
       !!config.sub_button, !!this._draft]);
     const read = () => this._config;
     const save = next => this._emit(next);
@@ -390,15 +440,16 @@ class SignatureCardEditor extends HTMLElement {
         const specific = layout === 'square' ? ['square_mode','auto_height'] : ['compact_mode','value_style','controls'];
         this._form(body,specific,read,save);
         const appearance = this._details(body,t('appearance'),'appearance');
-        const detail = object(config.secondary) ? ['secondary_entity','secondary_attribute','secondary_text'] : ['secondary_text'];
-        this._form(appearance,['image_url','color',...detail],read,save);
+        this._form(appearance,['image_url','color','secondary_entity','secondary_attribute','secondary_text'],read,save);
         this._form(this._details(body,t('actions'),'actions'),actions,read,save);
       }
       if (!legacy && !activities && !nav && !dataView) {
         this._form(this._details(body,t('appearance'),'appearance'),['image_url','color'],read,save);
         this._form(this._details(body,t('actions'),'actions'),actions,read,save);
       }
-      if (!dataView) this._list(body,listKey);
+      const usesButtons = !config.preset || (config.preset === 'hue' && config.mode === 'animation')
+        || (config.preset === 'irrigation' && config.role === 'weekdays');
+      if (!dataView && usesButtons) this._list(body,listKey);
       for (const option of ['pin','reactions']) {
         const panel = this._details(body,t(option),option);
         const make = () => {
@@ -421,7 +472,7 @@ class SignatureCardEditor extends HTMLElement {
     }
     this._refreshCustom();
     for (const summary of this.shadowRoot.querySelectorAll('summary[data-row]')) {
-      const row = asItem(list?.[Number(summary.dataset.row)] || this._draft?.item);
+      const row = asItem(list?.[Number(summary.dataset.row)] || this._draft);
       summary.textContent = row.name || this._hass.states?.[row.entity]?.attributes.friendly_name || row.entity || labels[nav ? 'newLink' : activities ? 'newItem' : 'newSub'][this._language];
     }
   }

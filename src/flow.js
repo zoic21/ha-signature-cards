@@ -66,14 +66,13 @@ export function flowMotion(hass, cfg, options, primary, previousDemand) {
   return { direction, demand: bounded(demand, 1, max), speed: Math.max(1, option('speed', 24)) };
 }
 
-function slotActions(el, hass, host, entity, config, prefix, index) {
+function slotActions(el, hass, host, entity, config, prefix) {
   const fallback = entity ? {action:'more-info'} : {action:'none'};
   const actions = {
     tap_action:config[prefix + 'tap_action'] ?? fallback,
     hold_action:config[prefix + 'hold_action'] ?? fallback,
     double_tap_action:config[prefix + 'double_tap_action'] ?? {action:'none'},
   };
-  el.dataset.pinIndex = String(index);
   bindActions(el, hass, host, entity, actions);
   const interactive = Object.values(actions).some(action => (action?.action ?? action) !== 'none');
   attr(el, 'aria-disabled', !interactive);
@@ -99,6 +98,14 @@ export function renderFlow(root, config, hass, original = config) {
     view = createFlowView(root);
     views.set(root, view);
   }
+  const previous = view.hass;
+  // A new resolved config also covers changes to templated values and actions.
+  const reuseSlots = view.config === config && view.original === original && previous &&
+    previous.language === hass.language && previous.locale === hass.locale && previous.entities === hass.entities &&
+    previous.user === hass.user && previous.connection === hass.connection;
+  view.config = config;
+  view.original = original;
+  view.hass = hass;
   const slots = config.slots || {};
   const shown = id => Boolean(slots[id] && slots[id].enabled !== false);
   const isFrench = (hass.locale?.language || hass.language || '').startsWith('fr');
@@ -127,6 +134,11 @@ export function renderFlow(root, config, hass, original = config) {
       view.updateMotion(edge);
       continue;
     }
+    if (reuseSlots && node.sourceIds && node.sourceIds.every((id, i) => hass.states?.[id] === node.sourceStates[i])) {
+      // Alerts have their own entities and can change independently of the meter.
+      updateSlotBadge(node, hass, config, node.sourceIds);
+      continue;
+    }
     const primary = flowMeasurement(hass, cfg, raw, 'primary', config.entity);
     const secondary = flowMeasurement(hass, cfg, raw, 'secondary', config.entity);
     const secondaryText = secondary.value + (secondary.unit ? ' ' + secondary.unit : '');
@@ -147,17 +159,19 @@ export function renderFlow(root, config, hass, original = config) {
     text(node.number, primary.value);
     text(node.unit, primary.unit ? ' ' + primary.unit : '');
     text(node.secondary, secondaryText);
-    node.secondary.title = secondaryText;
+    attr(node.secondary, 'title', secondaryText);
     attr(node.icon, 'icon', icon);
     attr(edge.group, 'data-direction', motion.direction);
     if (motionChanged) view.updateMotion(edge);
     const ids = [...new Set([primary.entity, secondary.entity, cfg.flow_entity].filter(Boolean))];
+    node.sourceIds = ids;
+    node.sourceStates = ids.map(id => hass.states?.[id]);
     updateSlotBadge(node, hass, config, ids);
     attr(node.el, 'aria-label', [name, primary.value + (primary.unit ? ' ' + primary.unit : ''), secondaryText].filter(Boolean).join(' · '));
     attr(node.value, 'aria-label', (isFrench ? 'Ouvrir les détails' : 'Show details') + ' · ' + name);
-    slotActions(node.el, hass, root.host, primary.entity, cfg, '', key);
-    slotActions(node.value, hass, root.host, primary.entity, cfg, 'primary_', key);
-    const interactive = slotActions(node.secondary, hass, root.host, secondary.entity, cfg, 'secondary_', key);
+    slotActions(node.el, hass, root.host, primary.entity, cfg, '');
+    slotActions(node.value, hass, root.host, primary.entity, cfg, 'primary_');
+    const interactive = slotActions(node.secondary, hass, root.host, secondary.entity, cfg, 'secondary_');
     node.secondary.classList.toggle('sf-detail', Boolean(secondaryText) && interactive);
     if (!secondaryText) attr(node.secondary, 'tabindex', -1);
   }

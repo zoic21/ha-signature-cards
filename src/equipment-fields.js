@@ -1,7 +1,7 @@
 // Fields shared by the visual editor. The saved dashboard stays in the same flat layout format.
 export const equipmentLabels = {
-  family:['Famille','Family'], preset:['Préréglage','Preset'], path:['Chemin ou #popup','View path or #popup'],
-  variant:['Présentation','Presentation'], room_mode:['Disposition','Arrangement'], room_control_columns:['Colonnes de commandes','Control columns'],
+  family:['Famille','Family'], preset:['Préréglage','Preset'], path:['Destination (vue ou #popup)','Destination (view or #popup)'],
+  variant:['Style','Style'], room_mode:['Disposition','Arrangement'], room_control_columns:['Colonnes de commandes','Control columns'],
   temperature_entity:['Température','Temperature'], humidity_entity:['Humidité','Humidity'], media_layout:['Lecteur média','Media layout'],
   information:['Informations','Readings'], media_progress:['Progression de lecture','Playback progress'],
   footer_width:['Largeur de la barre (px)','Bar width (px)'], footer_bottom_offset:['Marge inférieure (px)','Bottom offset (px)'],
@@ -35,10 +35,12 @@ export const equipmentChoices = {
 export function equipmentFields(config) {
   switch(config.preset || config.layout) {
     case 'room': return ['room_mode','temperature_entity','humidity_entity','room_control_columns'];
-    case 'panel': return [['variant',opt(['classic','Classique','Classic'],['heading','Titre','Heading'],['strip','Bandeau','Strip'])],'information','media_layout','media_progress'];
+    case 'panel':
+      if (config.entity?.startsWith('media_player.')) return config.media_layout === 'aligned' ? ['media_layout','media_progress'] : ['media_layout'];
+      return [['variant',opt(['classic','Classique','Classic'],['heading','Titre','Heading'],['strip','Bandeau','Strip'])],'information'];
     case 'header': return [['variant',opt(['page','Page','Page'],['section','Section','Section'])]];
     case 'navigation': return ['footer_width','footer_bottom_offset','mobile_margin'];
-    case 'irrigation': return ['role','calendar','stations','popup','logging_entity','logging_attribute'];
+    case 'irrigation': return config.role === 'weekdays' ? ['role'] : ['role','calendar','stations','popup','logging_entity','logging_attribute'];
     case 'hue': return ['mode',...(config.mode === 'popup'? ['lights','scenes'] : config.mode === 'scene' ? ['palette','selected'] : [])];
     default:return [];
   }

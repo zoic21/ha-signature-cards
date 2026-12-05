@@ -1,3 +1,4 @@
+import { node, text } from './card-dom.js';
 import { bindActions, createIcon, createArtwork, formatState, runAction } from "./common.js";
 import { applyIndicatorStyle, resolveAccent } from "./appearance.js";
 import { activityAlertPolicy, makeAlertBadge } from "./alerts.js";
@@ -7,18 +8,6 @@ import { structureStyles } from "./structure-styles.js";
 const views = new WeakMap();
 const none = { action: "none" };
 const moreInfo = { action: "more-info" };
-
-function node(tag, name, parent) {
-  const element = document.createElement(tag);
-  if (name) element.className = name;
-  if (tag === "button") element.type = "button";
-  parent?.append(element);
-  return element;
-}
-
-function text(element, value) {
-  if (element.textContent !== value) element.textContent = value;
-}
 
 function clamp(value, fallback, min, max) {
   const number = Number(value ?? fallback);

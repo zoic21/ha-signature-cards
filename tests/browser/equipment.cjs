@@ -50,6 +50,13 @@ test('standalone Hue controls size, native actions and scene status at mobile wi
   const cards=page.locator('signature-card');
   const range=cards.nth(0).locator('input[type=range]');
   assert.equal(await range.inputValue(),'50');
+  const track=await range.evaluate(el=>{
+    const style=getComputedStyle(el);
+    return {height:style.height,appearance:style.appearance,background:style.backgroundImage};
+  });
+  assert.equal(track.height,'36px');
+  assert.equal(track.appearance,'none');
+  assert.match(track.background,/linear-gradient.*50%/);
   assert.equal(await cards.nth(0).locator('.brightness').evaluate(el=>el.offsetHeight),104);
   assert.equal(await cards.nth(0).locator('ha-card').evaluate(el=>el.offsetHeight),104);
   await range.focus();await range.press('Home');await range.press('ArrowRight');
@@ -94,7 +101,7 @@ test('visible irrigation roles share the calendar reader, hide correct companion
   const page=await start(t);
   await page.evaluate(()=>{
     for(const role of ['next','history','empty'])window.qa.add({preset:'irrigation',role,name:'Potager',calendar:'calendar.test',logging_entity:'switch.logs',stations:['zone']});
-    window.qa.add({preset:'irrigation',role:'weekdays',name:'Jours',sub_buttons:['L','M','M','J','V','S','D'].map(name=>({name,entity:'switch.pump',tap_action:{action:'toggle'}}))});
+    window.qa.add({preset:'irrigation',role:'weekdays',name:'Jours',sub_buttons:['L','M','M','J','V','S','D'].map((name,i)=>({name,entity:'switch.pump',...(i===6?{show_icon:false}:{}),tap_action:{action:'toggle'}}))});
     window.qa.add({preset:'irrigation',role:'history',calendar:'calendar.test',stations:['Zone'],popup:'#unused'});
   });
   const cards=page.locator('signature-card');
@@ -105,12 +112,16 @@ test('visible irrigation roles share the calendar reader, hide correct companion
   assert.equal(await cards.nth(0).locator('.name').innerText(),'Prochain arrosage prévu');
   assert.equal(await cards.nth(0).locator('ha-card').evaluate(el=>el.offsetHeight),56);
   assert.match(await cards.nth(0).locator('.reading').innerText(),/Demain/);
+  assert.equal(await cards.nth(0).locator('.reading strong').evaluate(el=>getComputedStyle(el).fontWeight),'400');
+  assert.ok(await cards.nth(0).locator('.icon').isVisible());
   assert.ok(await cards.nth(2).evaluate(e=>e.hidden));assert.ok(await cards.nth(4).evaluate(e=>e.hidden));
   const days=cards.nth(3).locator('.sub'),day=days.first();
   const targets=await days.evaluateAll(buttons=>buttons.map(b=>[b.offsetTop,b.offsetWidth,b.offsetHeight]));
   assert.equal(targets.length,7);
   assert.ok(targets.every(([y,w,h])=>y===targets[0][0]&&w>=44&&h>=44));
   assert.equal(await day.getAttribute('aria-pressed'),'true');
+  assert.equal(await day.locator('.sub-icon').count(),1);
+  assert.equal(await days.last().locator('.sub-icon').count(),0);
   await day.click();
   assert.equal(await page.evaluate(()=>window.qa.actions.at(-1).action),'toggle');
   await page.evaluate(()=>{
@@ -120,6 +131,8 @@ test('visible irrigation roles share the calendar reader, hide correct companion
   });
   await cards.nth(2).getByText('Calendrier introuvable').waitFor();
   assert.equal(await day.getAttribute('aria-pressed'),'false');
+  const [daySurface,cardSurface]=await day.evaluate(el=>[el,el.closest('ha-card')].map(node=>getComputedStyle(node).backgroundColor));
+  assert.equal(daySurface,cardSurface);
   assert.ok(await cards.nth(1).evaluate(e=>e.hidden));
   assert.equal(await cards.nth(0).locator('.reading').innerText(),'Indisponible');
   await page.evaluate(()=>document.querySelector('main').replaceChildren());
