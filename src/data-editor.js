@@ -1,3 +1,4 @@
+import {setFormValues} from './form-values.js';
 // Fields are projected from the raw Lovelace config. Only edited fields are written back.
 const same = (left, right) => left === right || JSON.stringify(left) === JSON.stringify(right);
 const object = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
@@ -247,7 +248,7 @@ class SignatureDataEditor extends HTMLElement {
     if (key !== view.schemaKey) {form.schema=fields.map(spec=>schemaFor(spec,this.language));view.schemaKey=key;}
     const data=projectDataSection(this._value,sec);
     form.hass=this._hass;
-    if (!same(form.data,data)) form.data=data;
+    setFormValues(form, data);
   }
 }
 

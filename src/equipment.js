@@ -27,6 +27,8 @@ const css =
   `
 :host([hidden]),[hidden]{display:none!important}
 ha-card.equipment{display:block;position:relative;padding:0;min-height:0}
+ha-card.hue-scene,ha-card.hue-brightness{border:0}
+ha-card:is(.hue-scene,.hue-brightness)::after{content:'';position:absolute;inset:0;border:1px solid var(--signature-card-border-color,color-mix(in srgb,currentColor 5%,transparent));border-radius:inherit;pointer-events:none}
 ha-card.irrigation-history{background:transparent;box-shadow:none;border:0;border-radius:0}
 .frame{padding:10px;display:grid;align-content:center;min-height:56px;box-sizing:border-box}
 .preset-main{width:100%;min-width:0;min-height:44px;text-align:start}
@@ -59,12 +61,13 @@ ha-card.irrigation-history{background:transparent;box-shadow:none;border:0;borde
 .table-card td:first-child,.table-card td:nth-child(2),.table-card td:last-child{white-space:nowrap}
 .table-card td:last-child{text-align:end}
 .table-card td:nth-child(3){overflow-wrap:anywhere}
-.weekdays ha-card,ha-card.weekdays{display:flex;padding:12px;gap:6px;align-items:stretch}
+ha-card.weekdays{display:flex;padding:12px;gap:8px;align-items:stretch}
 ha-card.weekdays .identity{width:100%;min-width:100%;pointer-events:none}
-ha-card.weekdays .name{font-size:var(--signature-caption-font-size,12px);font-weight:var(--signature-font-weight-normal,400);color:var(--secondary-text-color)}
-ha-card.weekdays .subs{width:100%;display:flex;justify-content:space-between}
-ha-card.weekdays .sub{flex:1 1 36px;min-height:44px}
-@media(pointer:coarse){ha-card.weekdays .sub{min-width:44px}}
+ha-card.weekdays .name{box-sizing:content-box;padding-block:2px;font-size:var(--signature-caption-font-size,12px);line-height:max(16px,1.1em);font-weight:var(--signature-font-weight-normal,400);color:var(--secondary-text-color)}
+ha-card.weekdays .subs{width:100%;display:flex;justify-content:space-between;gap:4px}
+ha-card.weekdays .sub{flex:1 0 34px;min-width:34px;padding-inline:5px;font-size:var(--signature-caption-font-size,12px)}
+ha-card.weekdays .sub[aria-pressed=true]:not(.flat){background:color-mix(in srgb,var(--accent) 18%,var(--surface));color:var(--accent)}
+@media(pointer:coarse){ha-card.weekdays .sub{flex-basis:44px;min-width:44px;min-height:44px}}
 `;
 function node(tag, cls, parent) {
   const el = document.createElement(tag);
@@ -204,6 +207,15 @@ function delegated(root, config, hass, kind) {
     view.style.textContent = css;
   }
   root.querySelector("ha-card")?.classList.add(kind);
+  if (kind === "weekdays") {
+    for (const control of root.querySelectorAll(".subs .sub[data-pin-index]")) {
+      const item = view.compact.sub_buttons[Number(control.dataset.pinIndex) - 1];
+      const state = hass.states?.[item?.entity ?? config.entity]?.state;
+      if (state === "on" || state === "off")
+        control.setAttribute("aria-pressed", String(state === "on"));
+      else control.removeAttribute("aria-pressed");
+    }
+  }
   if (view.animations)
     view.animations.forEach((state, index) => {
       if (!state) return;

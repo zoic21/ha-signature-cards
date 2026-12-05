@@ -1,3 +1,4 @@
+import {setFormValues, renderedFormValues} from './form-values.js';
 import { hashPin } from './pin-hash.js';
 
 const labels = {
@@ -53,10 +54,11 @@ class SignaturePinEditor extends HTMLElement {
       event.stopPropagation();
       if (event.target !== form) return;
       const changes = {};
+      const previous = renderedFormValues(form);
       for (const field of form.schema) {
         const key = field.name;
-        const value = event.detail.value[key] ?? (field.selector.select?.multiple ? [] : form.data[key]);
-        if (JSON.stringify(value) !== JSON.stringify(form.data[key])) changes[key] = value;
+        const value = event.detail.value[key] ?? (field.selector.select?.multiple ? [] : previous[key]);
+        if (JSON.stringify(value) !== JSON.stringify(previous[key])) changes[key] = value;
       }
       if (Object.keys(changes).length) this._emit(changes);
     });
@@ -153,7 +155,7 @@ class SignaturePinEditor extends HTMLElement {
     }
     const signature = JSON.stringify(schema);
     if (signature !== this._signature) { this._signature = signature; form.schema = schema; }
-    if (JSON.stringify(data) !== JSON.stringify(form.data)) form.data = data;
+    setFormValues(form, data);
     form.hass = this._hass;
     this._controls.hidden = !enabled;
     if (!enabled) this._input.value = '';

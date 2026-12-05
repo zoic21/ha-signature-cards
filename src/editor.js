@@ -1,3 +1,4 @@
+import {setFormValues, renderedFormValues} from './form-values.js';
 import {families, familyOf, layoutOf} from './families.js';
 import {equipmentLabels, equipmentFields, equipmentChoices, familyChoices, layoutChoices, presetChoices} from './equipment-fields.js';
 import './pin-editor.js';
@@ -254,7 +255,7 @@ class SignatureCardEditor extends HTMLElement {
       for (const {name} of form.schema) {
         const previous = display(before, name);
         const value = event.detail.value[name];
-        if (value === undefined && (previous === undefined || !Object.hasOwn(form.data, name))) continue;
+        if (value === undefined && (previous === undefined || !Object.hasOwn(renderedFormValues(form), name))) continue;
         if (previous == null && (value === '' || value === false)) continue;
         if (!equal(previous, value)) next = editField(next, name, value, this._hass);
       }
@@ -416,7 +417,7 @@ class SignatureCardEditor extends HTMLElement {
         const value = display(source,name);
         if (value !== undefined) data[name] = value;
       }
-      if (!equal(form.data,data)) form.data = data;
+      setFormValues(form, data);
     }
     this._refreshCustom();
     for (const summary of this.shadowRoot.querySelectorAll('summary[data-row]')) {

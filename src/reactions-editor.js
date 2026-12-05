@@ -1,3 +1,4 @@
+import {setFormValues, renderedFormValues} from './form-values.js';
 const words = {
   en: {
     enabled: 'Enable reactions', rule_enabled: 'Enable rule', users: 'Home Assistant accounts (empty for everyone)',
@@ -71,7 +72,7 @@ function configureForm(form, hass, fields, values) {
   if (!same(form.schema,fields)) form.schema = fields;
   const data = {};
   for (const {name} of fields) if (values[name] !== undefined) data[name] = values[name];
-  if (!same(form.data,data)) form.data = data;
+  setFormValues(form, data);
   form.hass = hass;
 }
 
@@ -82,9 +83,10 @@ function createForm(callback) {
     event.stopPropagation();
     if (event.target !== form || !event.detail?.value) return;
     const patch = {};
+    const previous = renderedFormValues(form);
     for (const {name} of form.schema) {
       const after = event.detail.value[name];
-      if (!same(after,form.data[name])) patch[name] = after;
+      if (!same(after,previous[name])) patch[name] = after;
     }
     if (Object.keys(patch).length) callback(patch);
   });

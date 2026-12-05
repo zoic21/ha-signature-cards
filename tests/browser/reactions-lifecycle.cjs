@@ -163,3 +163,41 @@ test('the public editor round-trips all families and both presets with PIN and r
   assert.deepEqual(observed.presets,['hue','irrigation']);
   assert.equal(observed.retained,true);
 });
+
+test('native form edits survive when Home Assistant changes its data before sending the event', {skip:!source}, async t => {
+  const page = await signaturePage(t);
+  const observed = await page.evaluate(() => {
+    customElements.define('ha-form', class extends HTMLElement {});
+    const editor = document.createElement('signature-card-editor');
+    editor.hass = {language:'fr',user:{id:'qa'},connection:{},states:{}};
+    const original = {layout:'header',name:'Initial',reactions:{enabled:false,rules:[
+      {trigger:'idle',seconds:120,action:{action:'navigate',navigation_path:'/lovelace/old'}}
+    ]}};
+    editor.setConfig(original);
+    document.body.append(editor);
+    let saved = original;
+    editor.addEventListener('config-changed', event => { saved = event.detail.config; });
+    const nativeEdit = (form, apply) => {
+      apply(form.data);
+      form.dispatchEvent(new CustomEvent('value-changed', {detail:{value:form.data},bubbles:true,composed:true}));
+    };
+    const open = key => {
+      const row = editor.shadowRoot.querySelector('details[data-key="'+key+'"]');
+      row.open = true; row.dispatchEvent(new Event('toggle'));
+      return row.querySelector('signature-'+key+'-editor').shadowRoot;
+    };
+    const pin = open('pin');
+    nativeEdit(pin.querySelector('ha-form'), data => {data.enabled = true;});
+    const reactions = open('reactions');
+    nativeEdit(reactions.querySelector('ha-form'), data => {data.enabled = true;});
+    nativeEdit(reactions.querySelector('details ha-form'), data => {data.action.navigation_path = '/lovelace/new';});
+    return {
+      pin: saved.pin?.enabled,
+      visible: !pin.querySelector('input').closest('div').hidden,
+      reactions: saved.reactions.enabled,
+      path: saved.reactions.rules[0].action.navigation_path,
+      originalPath: original.reactions.rules[0].action.navigation_path,
+    };
+  });
+  assert.deepEqual(observed, {pin:true,visible:true,reactions:true,path:'/lovelace/new',originalPath:'/lovelace/old'});
+});
