@@ -36,7 +36,11 @@ async function setup(t, width = 1024, touch = false) {
         }
       }
     };
-    document.addEventListener('hass-action', e => actions.push(e.detail.config.tap_action));
+    const entities = [];
+    document.addEventListener('hass-action', e => {
+      actions.push(e.detail.config.tap_action);
+      entities.push(e.detail.config.entity);
+    });
     document.addEventListener('card-visibility-changed', e => visibility.push(e.detail.value));
     const tick = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const configure = async config => { card.setConfig(config); card.hass = hass; await tick(); };
@@ -48,7 +52,7 @@ async function setup(t, width = 1024, touch = false) {
     };
     await configure({layout: 'activities', items: [{entity: tv}, {entity: player}, {entity: amp}]});
     window.activityFixture = {card, root: card.shadowRoot, tv, player, amp, tick, configure, update,
-      actions, visibility, subscriptions, unsubscribed};
+      actions, entities, visibility, subscriptions, unsubscribed};
   });
   return page;
 }
@@ -64,11 +68,10 @@ for (const [width, touch] of viewports) {
       return {
         height: root.querySelector('.carousel').offsetHeight,
         railHeight: rail.clientHeight, railContentHeight: rail.scrollHeight,
-        horizontalOverflow: rail.scrollWidth > rail.clientWidth + 1,
         contentOverflow: [...rail.children].some(el => el.scrollWidth > el.clientWidth),
         documentWidth: document.documentElement.scrollWidth,
         buttonHeight: first.querySelector('.command').offsetHeight,
-        followingCard: Math.round(rail.clientWidth - first.getBoundingClientRect().width - 7)
+        firstWidth: first.getBoundingClientRect().width, railWidth: rail.clientWidth
       };
     });
     assert.equal(metrics.height, 52);
@@ -76,13 +79,7 @@ for (const [width, touch] of viewports) {
     assert.equal(metrics.contentOverflow, false);
     assert.equal(metrics.documentWidth, width);
     assert.equal(metrics.buttonHeight, 44);
-    assert.equal(metrics.horizontalOverflow, width <= 700);
-    if (width <= 390) assert.equal(metrics.followingCard, 15);
-
-    if (width === 650) {
-      await page.getByRole('button', {name: 'Activité suivante'}).click();
-      await page.waitForFunction(() => window.activityFixture.root.querySelector('.rail').scrollLeft > 40);
-    }
+    assert.ok(metrics.firstWidth < metrics.railWidth / 2);
     await page.getByRole('button', {name: 'Éteindre · Télévision', exact: true}).press('Enter');
     await page.getByRole('button', {name: 'Mettre en pause · Lecteur', exact: true}).press('Space');
     await page.getByRole('slider', {name: 'Volume · Amplificateur', exact: true}).press('ArrowRight');
@@ -95,6 +92,34 @@ for (const [width, touch] of viewports) {
     assert.equal(commands[2].data.volume_level, 0.42);
   });
 }
+
+test('Activities size to their labels, page by the next tile and open the correct entity', {skip}, async t => {
+  const page = await setup(t,390);
+  const sizes = await page.evaluate(async () => {
+    const {configure,root,tv,player,amp} = window.activityFixture;
+    const items = [
+      {entity:tv,name:'TV',control:'none'},
+      {entity:player,name:'Lecteur multimédia du salon',control:'none'},
+      {entity:amp,name:'Amplificateur du salon',control:'none'},
+      {entity:tv,name:'Téléviseur de la chambre',control:'none'},
+    ];
+    const widths = () => [...root.querySelectorAll('.activity')].map(tile=>tile.getBoundingClientRect().width);
+    await configure({layout:'activities',items:items.slice(0,1)});
+    const single = widths()[0];
+    await configure({layout:'activities',items});
+    return {single,widths:widths()};
+  });
+  assert.equal(sizes.single,sizes.widths[0]);
+  assert.ok(sizes.widths[1] > sizes.single);
+  await page.getByRole('button',{name:'Activité suivante'}).click();
+  const offset = await page.evaluate(()=>window.activityFixture.root.querySelector('.rail').scrollLeft);
+  assert.ok(Math.abs(offset - (sizes.widths[0] + 7)) < 2);
+  await page.getByRole('button',{name:'Activité précédente'}).click();
+  assert.equal(await page.evaluate(()=>window.activityFixture.root.querySelector('.rail').scrollLeft),0);
+  await page.locator('.activity[aria-label="Lecteur multimédia du salon"] .main').click();
+  const events = await page.evaluate(()=>[window.activityFixture.actions,window.activityFixture.entities]);
+  assert.deepEqual(events,[[{action:'more-info'}],['media_player.streamer']]);
+});
 
 test('Unrelated HA updates and playback ticks preserve the other activities', {skip}, async t => {
   const page = await setup(t);

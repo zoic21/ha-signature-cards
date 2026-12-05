@@ -19,11 +19,10 @@ const css = `
 :host([hidden]),[hidden] {display:none!important}
 * {box-sizing:border-box}
 .carousel {container-type:inline-size;display:flex;align-items:center;gap:3px;height:52px;color:var(--primary-text-color);font-family:var(--signature-font-family,var(--ha-font-family-body,inherit))}
-.rail {display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 14px)/3);gap:7px;min-width:0;flex:1;height:52px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:x mandatory;overscroll-behavior-inline:contain}
+.rail {display:flex;gap:7px;min-width:0;flex:1;height:52px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:x mandatory;overscroll-behavior-inline:contain}
 .rail::-webkit-scrollbar {display:none}
-.rail:has(>:only-child) {grid-auto-columns:100%}
-.rail:has(>:nth-child(2):last-child) {grid-auto-columns:calc((100% - 7px)/2)}
 .activity,.empty {height:52px;min-width:0;display:flex;gap:5px;align-items:center;padding:2px 6px;border-radius:var(--signature-card-border-radius,22px);background:var(--signature-card-background,var(--ha-card-background,var(--card-background-color,#fff)));border:1px solid var(--signature-card-border-color,color-mix(in srgb,var(--primary-text-color) 5%,transparent));box-shadow:var(--signature-card-box-shadow,var(--ha-card-box-shadow,0 2px 10px rgb(0 0 0/.035)));scroll-snap-align:start}
+.rail>.activity {flex:none;max-width:100%}
 .empty {width:100%;padding-inline:14px;color:var(--secondary-text-color);font-size:13px}
 button,input {font:inherit;color:inherit}
 button {border:0;cursor:pointer;background:transparent;padding:0}
@@ -38,13 +37,11 @@ button:focus-visible,input:focus-visible,.rail:focus-visible {outline:2px solid 
 .detail {font-size:11px;color:var(--secondary-text-color)}
 .command,.step {flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:11px}
 .command[aria-pressed=true],.command[data-mode=play_pause],.step {background:color-mix(in srgb,var(--primary-text-color) 7%,transparent)}
-.volume {display:flex;align-items:center;gap:3px;flex:0 1 43%;min-width:74px}
+.volume {display:flex;align-items:center;gap:3px;flex:0 1 92px;min-width:74px}
 .volume input {flex:1;min-width:44px;width:0;height:44px;margin:0;accent-color:var(--primary-color)}
 .volume output {min-width:26px;text-align:end;font-size:11px;font-variant-numeric:tabular-nums}
 .step {--mdc-icon-size:20px}
 :host(:dir(rtl)) .step ha-icon {transform:scaleX(-1)}
-@container(max-width:700px){.rail {grid-auto-columns:calc((100% - 7px)/2)}}
-@container(max-width:530px){.rail,.rail:has(>:nth-child(2):last-child) {grid-auto-columns:calc(100% - 22px)}}
 .chips {height:56px;position:relative;box-sizing:border-box;padding:0 9px;gap:8px;border-radius:var(--signature-card-border-radius,22px);background:var(--signature-card-background,var(--ha-card-background,var(--card-background-color)))}
 .chips .rail {display:flex;align-items:center;gap:8px;overflow:hidden;height:100%}
 .chips .activity {height:36px;flex:none;max-width:180px;padding:0 10px 0 4px;box-shadow:none;border:0;border-radius:12px;background:var(--signature-control-background,var(--secondary-background-color))}
@@ -285,10 +282,17 @@ function updateNavigation(view) {
 
 function page(view, direction) {
   const { rail } = view;
-  const width = rail.firstElementChild?.getBoundingClientRect().width;
-  if (!width) return;
-  const sign = getComputedStyle(rail).direction === "rtl" ? -1 : 1;
-  rail.scrollBy({ left: direction * sign * (width + 7), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  const rtl = getComputedStyle(rail).direction === "rtl";
+  const viewport = rail.getBoundingClientRect();
+  const offsets = Array.from(rail.children, tile => {
+    const bounds = tile.getBoundingClientRect();
+    return rtl ? viewport.right - bounds.right : bounds.left - viewport.left;
+  });
+  const offset = direction > 0 ? offsets.find(value => value > 1) : offsets.findLast(value => value < -1);
+  rail.scrollBy({
+    left: (offset ?? direction * rail.scrollWidth) * (rtl ? -1 : 1),
+    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"
+  });
 }
 
 function createView(root) {

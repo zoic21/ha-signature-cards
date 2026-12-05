@@ -1,4 +1,4 @@
-import {roomMeasurementEntity, roomMeasurementKey} from './tiles.js';
+import {roomMeasurementEntity, roomMeasurementKey, tileButtons} from './tiles.js';
 import {setFormValues, renderedFormValues} from './form-values.js';
 import {families, familyOf, layoutOf} from './families.js';
 import {equipmentLabels, equipmentFields, equipmentChoices, familyChoices, layoutChoices, presetChoices} from './equipment-fields.js';
@@ -297,11 +297,11 @@ class SignatureCardEditor extends HTMLElement {
     return group;
   }
 
-  _form(parent, fields, read, save) {
+  _form(parent, fields, read, save, fieldLabels = {}) {
     const form = document.createElement('ha-form');
     form.hass = this._hass;
     form.schema = fields.map(entry => Array.isArray(entry) ? field(entry[0], this._language, entry[1]) : field(entry, this._language));
-    form.computeLabel = schema => schema.label;
+    form.computeLabel = schema => fieldLabels[schema.name] ?? schema.label;
     form.addEventListener('value-changed', event => {
       event.stopPropagation();
       if (event.target !== form || !event.detail?.value) return;
@@ -335,7 +335,29 @@ class SignatureCardEditor extends HTMLElement {
     parent.append(button);
   }
 
-  _list(parent, key) {
+  _roomMeasurements(parent, read, save, measurements) {
+    const t = key => labels[key][this._language];
+    for (const key of ['temperature_entity','humidity_entity']) {
+      const group = this._details(parent,t(key),key);
+      this._form(group,[key],read,save,{[key]:this._language ? 'Sensor' : 'Capteur'});
+      const settings = [...measurements].filter(([,measurement]) => measurement === key);
+      for (const [index] of settings) {
+        const readOptions = () => asItem(this._config.sub_buttons[index]);
+        const row = readOptions();
+        const parent = settings.length === 1 ? group : this._details(group,
+          row.name || this._hass.states?.[row.entity]?.attributes.friendly_name || row.entity || t(key), key + index);
+        const saveOptions = item => {
+          const sub_buttons = [...this._config.sub_buttons];
+          sub_buttons[index] = item;
+          save({...this._config,sub_buttons});
+        };
+        this._form(parent,['show_state','icon'],readOptions,saveOptions);
+        this._form(this._details(parent,t('actions'),key + index + 'actions'),actions,readOptions,saveOptions);
+      }
+    }
+  }
+
+  _list(parent, key, measurements) {
     const nav = key === 'items' && this._config.layout === 'navigation';
     const activities = key === 'items' && !nav;
     const list = this._config[key] || [];
@@ -347,13 +369,14 @@ class SignatureCardEditor extends HTMLElement {
     heading.textContent = t(nav ? 'links' : key);
     section.append(heading); parent.append(section);
     const draft = activities && this._draft;
-    for (let index = 0; index < list.length + Number(!!draft); index++) {
+    const indices = Array.from({length:list.length + Number(!!draft)},(_,index) => index)
+      .filter(index => !measurements.has(index));
+    for (const [position,index] of indices.entries()) {
       const fresh = index >= list.length;
       const read = () => asItem(fresh ? this._draft : this._config[key]?.[index]);
       const row = read();
-      const measurement = this._config.layout === 'room' && roomMeasurementKey(row);
       const fallback = t(nav ? 'newLink' : activities ? 'newItem' : 'newSub');
-      const group = this._details(section, measurement ? t(measurement) : row.name || this._hass.states?.[row.entity]?.attributes.friendly_name || row.entity || fallback, key + index);
+      const group = this._details(section, row.name || this._hass.states?.[row.entity]?.attributes.friendly_name || row.entity || fallback, key + index);
       group.firstElementChild.dataset.row = String(index);
       if (fresh) group.open = true;
       const save = item => {
@@ -368,7 +391,7 @@ class SignatureCardEditor extends HTMLElement {
       };
       const special = this._config.layout === 'square' ? ['badge','Badge','Badge'] : ['mode_badge','Badge de mode','Mode badge'];
       const fields = nav ? ['name','icon',...(!row.tap_action || row.tap_action.action === 'navigate' ? ['path'] : []),'entity'] : activities ? ['entity','name','control','icon','image_url'] :
-        measurement ? ['icon','show_state'] : ['entity','name',['type',[...choices.type,special]],'icon','show_state'];
+        ['entity','name',['type',[...choices.type,special]],'icon','show_state'];
       if (activities && visibilityPreset(row.visibility) !== 'custom') fields.push('visibility_preset');
       this._form(group, fields, read, save);
       this._form(this._details(group,t('actions'),key + index + 'actions'), actions, read, save);
@@ -376,14 +399,16 @@ class SignatureCardEditor extends HTMLElement {
       const change = direction => {
         if (fresh) { this._draft = undefined; this._render(); return; }
         const entries = [...this._config[key]];
-        const [moved] = entries.splice(index, 1);
-        if (direction) entries.splice(index + direction, 0, moved);
+        if (direction) {
+          const destination = indices[position + direction];
+          [entries[index],entries[destination]] = [entries[destination],entries[index]];
+        } else entries.splice(index,1);
         this._structure = undefined;
         this._emit({...this._config, [key]:entries});
       };
       if (!fresh) {
-        this._button(bar,t('up'),() => change(-1),{icon:'mdi:arrow-up',disabled:index === 0});
-        this._button(bar,t('down'),() => change(1),{icon:'mdi:arrow-down',disabled:index === list.length-1});
+        this._button(bar,t('up'),() => change(-1),{icon:'mdi:arrow-up',disabled:position === 0});
+        this._button(bar,t('down'),() => change(1),{icon:'mdi:arrow-down',disabled:position === indices.length-1});
       }
       this._button(bar,t('remove'),() => change(0),{icon:'mdi:delete-outline'});
     }
@@ -429,10 +454,17 @@ class SignatureCardEditor extends HTMLElement {
     const dataView = ['weather','flow'].includes(family);
     if (!activities) this._draft = undefined;
     const list = config[listKey];
+    const measurements = new Map();
+    if (layout === 'room' && Array.isArray(list) && !list.some(item => item?.buttons || item?.group)) {
+      for (const item of tileButtons(config)) {
+        const key = roomMeasurementKey(item);
+        if (key) measurements.set(item.index - 1,key);
+      }
+    }
     const structure = JSON.stringify([this._language, layout, config.preset, config.mode, config.role,
       config.media_layout, config.entity?.startsWith('media_player.'),
-      Array.isArray(list) ? list.map(row => [!!(row?.buttons || row?.group), visibilityPreset(row?.visibility) === 'custom',
-        nav && !!row?.tap_action && row.tap_action.action !== 'navigate', layout === 'room' && roomMeasurementKey(row)]) : typeof list,
+      Array.isArray(list) ? list.map((row,index) => [!!(row?.buttons || row?.group), visibilityPreset(row?.visibility) === 'custom',
+        nav && !!row?.tap_action && row.tap_action.action !== 'navigate', measurements.get(index)]) : typeof list,
       !!config.sub_button, !!this._draft]);
     const read = () => this._config;
     const save = next => this._emit(next);
@@ -452,6 +484,7 @@ class SignatureCardEditor extends HTMLElement {
         ['name','alert_badge'] : ['entity','name','icon','alert_badge'],read,save);
       const extras = equipmentFields(config);
       if (extras.length) this._form(body, extras, read, save);
+      if (layout === 'room') this._roomMeasurements(body,read,save,measurements);
       if (dataView) this._component(body,'signature-data-editor');
       if (legacy) {
         const specific = layout === 'square' ? ['square_mode','auto_height'] : ['compact_mode','value_style','controls'];
@@ -466,7 +499,7 @@ class SignatureCardEditor extends HTMLElement {
       }
       const usesButtons = !config.preset || (config.preset === 'hue' && config.mode === 'animation')
         || (config.preset === 'irrigation' && config.role === 'weekdays');
-      if (!dataView && usesButtons) this._list(body,listKey);
+      if (!dataView && usesButtons) this._list(body,listKey,measurements);
       this._form(this._details(body,t('styles'),'styles'),['styles'],read,save);
       for (const option of ['pin','reactions']) {
         const panel = this._details(body,t(option),option);
@@ -491,8 +524,7 @@ class SignatureCardEditor extends HTMLElement {
     this._refreshCustom();
     for (const summary of this.shadowRoot.querySelectorAll('summary[data-row]')) {
       const row = asItem(list?.[Number(summary.dataset.row)] || this._draft);
-      const measurement = layout === 'room' && roomMeasurementKey(row);
-      summary.textContent = measurement ? labels[measurement][this._language] : row.name || this._hass.states?.[row.entity]?.attributes.friendly_name || row.entity || labels[nav ? 'newLink' : activities ? 'newItem' : 'newSub'][this._language];
+      summary.textContent = row.name || this._hass.states?.[row.entity]?.attributes.friendly_name || row.entity || labels[nav ? 'newLink' : activities ? 'newItem' : 'newSub'][this._language];
     }
   }
   _refreshCustom() {

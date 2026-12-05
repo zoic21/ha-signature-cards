@@ -62,6 +62,7 @@ test('room editor changes the displayed legacy measurement and can hide or clear
     }};
     const initial = {layout:'room',entity:'sensor.legacy',sub_buttons:[
       {entity:'sensor.legacy',css_class:'room-temperature',tap_action:{action:'more-info'}},
+      {entity:'light.room',name:'Lumière'},
     ]};
     let config = initial;
     editor.hass = card.hass = hass;
@@ -81,6 +82,8 @@ test('room editor changes the displayed legacy measurement and can hide or clear
       await Promise.resolve();
       return card.shadowRoot.querySelector('.metric .number')?.textContent ?? null;
     };
+    const commands = [...editor.shadowRoot.querySelectorAll('summary[data-row]')].map(el=>el.textContent);
+    const sameGroup = field('temperature_entity').closest('details') === field('show_state').closest('details');
     const initialPicker = field('temperature_entity').data.temperature_entity;
     const initialValue = await displayed();
     set('temperature_entity','sensor.selected');
@@ -90,11 +93,11 @@ test('room editor changes the displayed legacy measurement and can hide or clear
     set('show_state',true);
     const restored = await displayed();
     set('temperature_entity','');
-    return {initialPicker,initialValue,selected,hidden,restored,cleared:await displayed(),
+    return {commands,sameGroup,initialPicker,initialValue,selected,hidden,restored,cleared:await displayed(),
       clearedSource:config.temperature_entity,action:config.sub_buttons[0].tap_action};
   });
   assert.deepEqual(result,{
-    initialPicker:'sensor.legacy',initialValue:'20',selected:'24',hidden:null,restored:'24',cleared:null,
+    commands:['Lumière'],sameGroup:true,initialPicker:'sensor.legacy',initialValue:'20',selected:'24',hidden:null,restored:'24',cleared:null,
     clearedSource:null,action:{action:'more-info'},
   });
 });

@@ -49,7 +49,7 @@ secondary:
 
 ### Pièce
 
-La disposition `classic` présente la température, l’humidité et des sous-boutons. La disposition `illustrated` accorde la place principale à l’illustration et à la température. Si vous voulez mettre l’état de l’entité principale au premier plan, activez `show_state` et, pour l’agrandir, `room_state_as_value`. Ajustez `room_control_columns` de 1 à 6 pour répartir les commandes. Une rangée supplémentaire augmente la hauteur de la carte. Les champs `temperature_entity` et `humidity_entity` priment sur les anciens sous-boutons `room-temperature` et `room-humidity`. L’éditeur y affiche la source utilisée par une ancienne carte. Dans le sous-bouton de mesure, `show_state: false` masque sa valeur.
+La disposition `classic` présente la température, l’humidité et des sous-boutons. La disposition `illustrated` accorde la place principale à l’illustration et à la température. Si vous voulez mettre l’état de l’entité principale au premier plan, activez `show_state` et, pour l’agrandir, `room_state_as_value`. Ajustez `room_control_columns` de 1 à 6 pour répartir les commandes. Une rangée supplémentaire augmente la hauteur de la carte. Les champs `temperature_entity` et `humidity_entity` priment sur les anciens sous-boutons `room-temperature` et `room-humidity`. L’éditeur y affiche la source utilisée par une ancienne carte. Dans l’éditeur, les réglages de la mesure et son capteur sont réunis sous Température ou Humidité. Le paramètre historique `show_state: false` masque la valeur.
 
 ```yaml
 type: custom:signature-card
@@ -123,7 +123,7 @@ Pour l’arrosage, utilisez le nom d’événement du calendrier dans `stations`
 
 ## Activités
 
-Le carrousel occupe une seule ligne de **52 px**. Sur un écran tactile, faites glisser la rangée horizontalement. Avec un pointeur, les flèches permettent d’atteindre les éléments hors champ. Le nombre de tuiles visibles dépend de la largeur disponible. On peut commander l’appareil depuis sa tuile même si aucune popup n’est installée.
+Le carrousel occupe une seule ligne de **52 px**. Sur un écran tactile, faites glisser la rangée horizontalement. Avec un pointeur, les flèches permettent d’atteindre les éléments hors champ. La largeur de chaque tuile suit son contenu, dans la limite de la largeur du carrousel. Appuyer sur une tuile ouvre la fiche de son entité par défaut. On peut commander l’appareil depuis sa tuile même si aucune popup n’est installée.
 
 ```yaml
 type: custom:signature-card

@@ -34,7 +34,7 @@ export const equipmentChoices = {
 };
 export function equipmentFields(config) {
   switch(config.preset || config.layout) {
-    case 'room': return ['room_mode','temperature_entity','humidity_entity','room_control_columns'];
+    case 'room': return ['room_mode','room_control_columns'];
     case 'panel':
       if (config.entity?.startsWith('media_player.')) return config.media_layout === 'aligned' ? ['media_layout','media_progress'] : ['media_layout'];
       return [['variant',opt(['classic','Classique','Classic'],['heading','Titre','Heading'],['strip','Bandeau','Strip'])],'information'];
