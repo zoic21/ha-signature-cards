@@ -1,6 +1,6 @@
 # Configurer les cartes Signature
 
-Dans l’éditeur du tableau de bord, ajoutez **Signature** et choisissez une présentation. Ce guide décrit les trois présentations disponibles depuis la version 1.0. Elles utilisent le même type `custom:signature-card` que les présentations ajoutées en 1.1. Les exemples contiennent des entités fictives à remplacer par les vôtres. Pour les douze anciens modules Bubble, voir le [guide de migration 1.1](migration-1.1.md).
+Dans **Ajouter une carte**, choisissez **Signature Compact**, **Signature Carré** ou **Signature Activités**. Les exemples utilisent des entités fictives. Retrouvez les autres types dans le [guide des cartes](familles.md).
 
 | Présentation | Usage | Encombrement proposé dans une vue Sections |
 |---|---|---|
@@ -15,8 +15,7 @@ Dans l’éditeur du tableau de bord, ajoutez **Signature** et choisissez une pr
 Cette carte affiche la puissance d’une pompe. La jauge représente sa part de la puissance totale. Un appui sur la petite valeur ouvre les détails du capteur et le commutateur commande la pompe.
 
 ```yaml
-type: custom:signature-card
-layout: compact
+type: custom:signature-compact
 entity: sensor.example_pump_power
 name: Pompe
 icon: mdi:water-pump
@@ -49,8 +48,7 @@ Les limites et le pas d’une commande numérique proviennent de l’entité. Ap
 Cette tuile présente une température et permet d’ouvrir les détails du capteur d’humidité en touchant sa légende. `image` accepte une URL ou un chemin `/local/…` correspondant à votre dossier `www` dans Home Assistant.
 
 ```yaml
-type: custom:signature-card
-layout: square
+type: custom:signature-square
 entity: sensor.example_temperature
 name: Intérieur
 image: /local/illustrations/house.webp
@@ -98,8 +96,7 @@ illustration:
 Cet exemple regroupe la télévision, le lecteur et l’amplificateur. Chaque activité définit sa commande et sa visibilité au même endroit. Le téléviseur et l’amplificateur disparaissent lorsqu’ils sont éteints. Le lecteur apparaît pendant la lecture ou la pause, ce qui laisse la commande Reprendre accessible.
 
 ```yaml
-type: custom:signature-card
-layout: activities
+type: custom:signature-activities
 hide_empty: true
 items:
   - entity: media_player.example_tv
@@ -190,9 +187,9 @@ Les identifiants d’entité, les blocs d’actions, les paramètres d’Alert M
 
 | Configuration actuelle | Équivalent Signature ou démarche |
 |---|---|
-| `modules: [signature_compact]` et options sous `signature_compact` | Choisir `layout: compact`, remonter les options prises en charge au premier niveau, conserver `entity`, `name` et `icon`. |
-| `modules: [signature_square]` et options sous `signature_square` | Choisir `layout: square`, remonter les réglages et garder `illustration`, `secondary` et `color_thresholds` selon les formats ci-dessus. |
-| `button_type`, `card_type`, `card_layout`, `button_action.tap_action` | Choisir `layout`, régler les `controls` nécessaires et déplacer l’action de surface vers `tap_action`. Le dimensionnement global relève de `grid_options` dans une vue Sections. |
+| `modules: [signature_compact]` et options sous `signature_compact` | Choisir `custom:signature-compact`, remonter les options prises en charge au premier niveau, conserver `entity`, `name` et `icon`. |
+| `modules: [signature_square]` et options sous `signature_square` | Choisir `custom:signature-square`, remonter les réglages et garder `illustration`, `secondary` et `color_thresholds` selon les formats ci-dessus. |
+| `button_type`, `card_type`, `card_layout`, `button_action.tap_action` | Choisir le type de carte, régler les `controls` nécessaires et déplacer l’action de surface vers `tap_action`. Le dimensionnement global relève de `grid_options` dans une vue Sections. |
 | `sub_button.main` et `sub_button.bottom` | Utiliser une liste `sub_buttons` avec une entrée par commande. Compact lit aussi la structure historique, mais l’affichage regroupe les commandes sur la ligne. Pour Square et l’éditeur, employer `sub_buttons`. |
 | `signature_group` avec résumé et popup | Reprendre les équipements, leur ordre et leurs conditions dans `items`, puis choisir une commande directe par activité. Pour retrouver les panneaux détaillés, conserver la popup existante et son action de navigation. |
 | Module d’accompagnement `alert_manager` | Retirer le module de présentation Bubble de la nouvelle carte. Transférer les réglages de badge utiles dans `alert_manager` ou conserver les valeurs par défaut. L’intégration Alert Manager fournit toujours les données. |

@@ -68,12 +68,12 @@ async function pair(page,config,sig,modules) {
     group.replaceChildren();
     window.bubble=document.createElement('bubble-card');
     bubble.setConfig({...config,modules:[],styles,scrolling_effect:false});
-    window.signature=document.createElement('signature-card');
-    signature.setConfig({type:'custom:signature-card',...sig});
+    window.signature=document.createElement(sig.type.slice(7));
+    signature.setConfig(sig);
     group.append(bubble,signature);bubble.hass=signature.hass=window.hass;
   },{config,sig,styles});
   await page.waitForFunction(()=>window.bubble?.card && !bubble.initialLoad && signature.shadowRoot.querySelector('ha-card'));
-  return [page.locator('bubble-card'),page.locator('signature-card')];
+  return [page.locator('bubble-card'),page.locator(sig.type.slice(7))];
 }
 const height = locator => locator.evaluate(e=>Math.round(e.getBoundingClientRect().height));
 const css = (locator,key) => locator.evaluate((e,k)=>getComputedStyle(e)[k],key);
@@ -85,7 +85,7 @@ test('published Header and Navigation examples retain title, action order, activ
     await page.evaluate(w=>document.querySelector('#cards').style.width=w+'px',width);
     const header=example('header');
     header.sub_button={main:[{name:'Réglages',show_name:true,icon:'mdi:cog',tap_action:{action:'navigate',navigation_path:'#settings'}}]};
-    let [b,s]=await pair(page,header,{layout:'header',name:header.name,sub_buttons:header.sub_button.main},['header']);
+    let [b,s]=await pair(page,header,{type:'custom:signature-header',name:header.name,sub_buttons:header.sub_button.main},['header']);
     assert.equal(await s.locator('h1').innerText(),await b.locator('.bubble-name').innerText());
     assert.equal(await css(s.locator('h1'),'fontSize'),await css(b.locator('.bubble-name'),'fontSize'));
     assert.equal(await css(s.locator('h1 .label'),'letterSpacing'),await css(b.locator('.bubble-name'),'letterSpacing'));
@@ -93,7 +93,7 @@ test('published Header and Navigation examples retain title, action order, activ
     assert.equal(await css(s.locator('.item .glyph'),'width'),await css(b.locator('.bubble-sub-button-icon'),'width'));
     assert.equal(await height(s.getByRole('button',{name:'Réglages'})),await height(b.locator('.bubble-sub-button')));
     const nav=example('navigation');
-    [b,s]=await pair(page,nav,{layout:'navigation',items:nav.sub_button.bottom},['navigation']);
+    [b,s]=await pair(page,nav,{type:'custom:signature-navigation',items:nav.sub_button.bottom},['navigation']);
     assert.equal(await height(s.locator('ha-card')),await height(b.locator('.bubble-container')));
     const footer=await s.locator('ha-card').boundingBox(), nativeFooter=await b.locator('ha-card').boundingBox();
     assert.equal(footer.width,nativeFooter.width);
@@ -120,7 +120,7 @@ test('illustrated room typography, unit baseline and control grid match the publ
   const room=example('room');
   room.signature_room.room_mode='illustrated';
   const buttons = room.sub_button.main.map(button => ({...button,background:'#368ACB'}));
-  const [b,s]=await pair(page,room,{layout:'room',room_mode:'illustrated',name:room.name,sub_buttons:buttons},['room']);
+  const [b,s]=await pair(page,room,{type:'custom:signature-room',room_mode:'illustrated',name:room.name,sub_buttons:buttons},['room']);
   const command=s.locator('.commands .sub').first();
   assert.equal(await css(command,'backgroundColor'),'rgba(0, 0, 0, 0)');
   assert.notEqual(await css(command.locator('.glyph'),'backgroundColor'),'rgba(0, 0, 0, 0)');
@@ -172,7 +172,7 @@ test('illustrated room typography, unit baseline and control grid match the publ
 test('native Room and Panel preserve localized readings and reactive controls across the strip breakpoint', {skip}, async t=>{
   const page=await start(t);
   const room=example('room');
-  const [b,s]=await pair(page,room,{layout:'room',name:room.name,icon:room.icon,sub_buttons:room.sub_button.main},['room']);
+  let [b,s]=await pair(page,room,{type:'custom:signature-room',name:room.name,icon:room.icon,sub_buttons:room.sub_button.main},['room']);
   assert.equal(await height(s.locator('ha-card')),await height(b.locator('.bubble-container')));
   for(const key of ['temperature','humidity']){
     const normalized = loc=>loc.innerText().then(v=>v.replace(/\s/g,''));
@@ -185,7 +185,7 @@ test('native Room and Panel preserve localized readings and reactive controls ac
   for(const width of [380,720]){
     await page.evaluate(w=>document.querySelector('#cards').style.width=w+'px',width);
     const c=await page.evaluate(()=>window.panelConfig);
-    await pair(page,c,{layout:'panel',name:c.name,entity:c.entity,...c.signature_panel,sub_buttons:c.sub_button.main},['panel']);
+    [b,s]=await pair(page,c,{type:'custom:signature-panel',name:c.name,entity:c.entity,...c.signature_panel,sub_buttons:c.sub_button.main},['panel']);
     await page.waitForFunction(()=>signature.shadowRoot.querySelectorAll('.number').length===3 && bubble.card.getAttribute('data-dp-panel-count')==='3');
     assert.deepEqual(await s.locator('.number').allTextContents(),await b.locator('.dp-value').allTextContents());
     assert.deepEqual(await s.locator('.detail:visible').allTextContents(),await b.locator('.dp-panel-secondary:visible').allTextContents());
@@ -205,7 +205,7 @@ test('published Hue scene and irrigation history agree on palette, selection, fi
   const basic={type:'custom:bubble-card',card_type:'button',button_type:'name',card_layout:'large'};
   const options={mode:'scene',palette:'#234567, #789abc, #123abc',status:'{"available":true,"selected":true}'};
   const scene={...basic,name:'Scène du salon',entity:'scene.test',signature_hue:options};
-  const [b,s]=await pair(page,scene,{layout:'compact',preset:'hue',entity:scene.entity,name:scene.name,...options},['compact','hue']);
+  let [b,s]=await pair(page,scene,{type:'custom:signature-hue',entity:scene.entity,name:scene.name,...options},['compact','hue']);
   assert.equal(await height(s.locator('.scene')),await height(b.locator('.bubble-container')));
   assert.equal(await s.locator('.scene').getAttribute('aria-pressed'),'true');
   assert.equal(await b.locator('.bubble-wrapper').evaluate(e=>getComputedStyle(e,'::after').opacity),'1');
@@ -216,8 +216,8 @@ test('published Hue scene and irrigation history agree on palette, selection, fi
   const config={calendar:'calendar.test',logging_entity:'switch.logging',stations:['Potager'],popup:'#watering'};
   await page.evaluate(()=>location.hash='#watering');
   for(const role of ['history','empty']){
-    await pair(page,{...basic,entity:config.calendar,signature_compact:{multiline:true},signature_irrigation:{...config,role}},
-      {layout:'panel',preset:'irrigation',role,...config},['compact','irrigation']);
+    [b,s]=await pair(page,{...basic,entity:config.calendar,signature_compact:{multiline:true},signature_irrigation:{...config,role}},
+      {type:'custom:signature-irrigation',role,...config},['compact','irrigation']);
     if(role==='history'){
       await s.locator('td').first().waitFor();await b.locator('td').first().waitFor();
       assert.deepEqual(await s.locator('td').allTextContents(),await b.locator('td').allTextContents());
@@ -242,7 +242,7 @@ test('inline Hue group follows the published popup lamp breakpoint and keeps the
     const popup=document.createElement('div');popup.className='bubble-pop-up-container';
     popup.innerHTML='<div class="bubble-cards-container"><div class="card">Éclairage</div><div class="card"><hui-grid-card></hui-grid-card></div><div class="card">Scènes</div><div class="card"><hui-grid-card style="--grid-card-column-count:2"></hui-grid-card></div></div>';
     root.append(popup);window.popupReference=popup;
-    const host=document.createElement('signature-card');host.setConfig({layout:'compact',preset:'hue',mode:'popup',lights:['light.living_room'],scenes:['scene.test']});
+    const host=document.createElement('signature-hue');host.setConfig({type:'custom:signature-hue',mode:'popup',lights:['light.living_room'],scenes:['scene.test']});
     document.querySelector('#cards').append(host);host.hass=hass;window.groupCard=host;
   },moduleCode('hue'));
   await page.waitForFunction(()=>window.groupCard.shadowRoot.querySelector('.grid.scenes'));

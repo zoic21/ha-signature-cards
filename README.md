@@ -1,14 +1,6 @@
 # Signature Cards
 
-Signature Cards 1.2 réunit **douze présentations dans cinq familles**, avec une seule carte à installer dans Home Assistant et un seul type YAML, `custom:signature-card`. Les préréglages Hue et Arrosage ajoutent des fonctions spécialisées à Compact et Panneau. Les popups Bubble existantes peuvent rester accessibles depuis un bouton. Les présentations Signature fonctionnent aussi dans un tableau de bord sans Bubble Card.
-
-| Famille dans l’éditeur | Présentations | À quoi elles servent |
-| --- | --- | --- |
-| Tuiles et équipements | Compact, Carré, Pièce, Panneau | Afficher un appareil, une mesure, les commandes d’une pièce ou un lecteur multimédia |
-| Activités | Carrousel | Piloter les équipements actifs sur une ligne de 52 px |
-| Structure du dashboard | En-tête, Barre de navigation | Organiser les sections et passer d’une vue à l’autre |
-| Météo | Prévisions, Rose des vents | Afficher les prévisions et explorer le vent enregistré |
-| Flux et bilans | Schéma de flux, Bilan journalier | Visualiser les flux instantanés et la répartition de la consommation du jour |
+Signature Cards fournit **14 cartes pour les tableaux de bord Home Assistant**. Une seule installation HACS ajoute toutes les cartes au sélecteur. Les cartes peuvent ouvrir des popups Bubble existantes ou fonctionner dans un tableau de bord sans Bubble Card.
 
 ![Vue Maison dans Home Assistant en 1024 × 768 avec météo, carrousel, confort, flux et navigation](docs/images/maison-signature-ipad-1.1.png)
 
@@ -31,13 +23,14 @@ Cette procédure utilise le dépôt personnalisé. Le référencement dans le ca
 
 ## Configurer une carte
 
-Dans **Ajouter une carte → Signature**, choisissez la **Famille** puis la **Présentation**. La famille **Activités** ouvre directement le carrousel. Pour piloter des lumières Hue ou suivre l’arrosage, ouvrez **Tuiles et équipements**, choisissez **Compact** ou **Panneau**, puis le **Préréglage**. Renseignez les entités et les réglages proposés et enregistrez la carte. L’éditeur de code accepte aussi les configurations YAML.
+Dans **Ajouter une carte**, recherchez **Signature** et choisissez directement une carte, par exemple **Signature Activités** ou **Signature Arrosage**. Renseignez les entités et les réglages de la carte. Pour les configurations YAML, chaque carte a son propre type.
+
+Pour convertir un dashboard Signature 1.x, remplacez `custom:signature-card` par le type correspondant à `layout` ou, pour Hue et Arrosage, à `preset`. Supprimez ensuite ces deux clés et conservez les autres réglages. Le [tableau de correspondance](docs/familles.md) couvre les 14 types.
 
 Pour insérer le carrousel entre la météo et la section Confort, ajoutez cette carte à la vue et remplacez les deux identifiants par ceux de votre installation.
 
 ```yaml
-type: custom:signature-card
-layout: activities
+type: custom:signature-activities
 items:
   - entity: media_player.lab_stream
     name: Apple TV Salon
@@ -47,7 +40,7 @@ items:
     control: volume
 ```
 
-Le carrousel expose directement les commandes prises en charge par les appareils. Une condition de visibilité sur un élément permet par exemple de masquer un lecteur éteint. Retrouvez les exemples Compact, Carré et les neuf autres présentations dans le [guide des familles](docs/familles.md).
+Le carrousel expose directement les commandes prises en charge par les appareils. Une condition de visibilité sur un élément permet par exemple de masquer un lecteur éteint. Les exemples des 14 types figurent dans le [guide des cartes](docs/familles.md).
 
 ## Badges Alert Manager
 
@@ -57,10 +50,10 @@ Les sources par défaut sont `sensor.alert_manager_main_active` et `sensor.alert
 
 ## Documentation
 
-- [Configurer chaque présentation, les préréglages, les badges, le PIN et les réactions](docs/familles.md)
-- [Passer des modules Bubble à Signature Cards 1.1](docs/migration-1.1.md)
+- [Configurer les cartes, les badges, le PIN et les réactions](docs/familles.md)
+- [Passer des modules Bubble à Signature Cards](docs/migration-1.1.md)
 - [Consulter les essais, les comparaisons et les limites de la version 1.1](docs/validation-1.1.md)
-- La version 1.0 proposait Compact, Carré et Activités. Ses [configurations détaillées](docs/cartes.md) et son [rapport de validation](docs/validation.md) documentent cette première version.
+- [Configurations détaillées de Compact, Carré et Activités](docs/cartes.md) et [rapport de validation 1.0](docs/validation.md).
 - [Licence GPL-3.0](LICENSE)
 
 ## Personnalisation avancée
@@ -68,8 +61,7 @@ Les sources par défaut sont `sensor.alert_manager_main_active` et `sensor.alert
 Le champ **CSS personnalisé** de l’éditeur (clé YAML `styles`) s’applique à une seule carte. Il accepte les modèles Jinja de Home Assistant. Chaque mise à jour conserve la feuille de style dans le Shadow DOM de la carte. Pour cibler un sous-bouton, donnez-lui une `css_class` puis utilisez le sélecteur `[data-classes~="nom"]`.
 
 ```yaml
-type: custom:signature-card
-layout: compact
+type: custom:signature-compact
 entity: sensor.releve
 sub_buttons:
   - entity: input_select.programme
@@ -86,4 +78,4 @@ styles: |
 | `compact.range` | Curseur pour un helper `input_text`, `input_number` ou `number`. Configurer `entity`, `min`, `max`, `step`, et éventuellement `unit` et `label`. Pour un helper texte, `end_value` ajoute un dernier cran nommé après le maximum numérique. |
 | `header.sub_buttons[].feedback_entity` | Lorsque l’état de cette entité contient un horodatage récent, le bouton porte l’attribut CSS `data-feedback` pendant `feedback_seconds` secondes (3 par défaut). |
 | `activities.presentation: chips` | Résumé sur une ligne avec illustrations, compteur de débordement et action de surface. Les conditions des éléments restent actives. |
-| `layout: daily_history` | Tableau des variations Recorder d’une statistique cumulative. Paramètres principaux : `entity`, `days`, `visible_rows`, `positive_only`, `value_label`, `unit` et `units` pour la conversion Recorder. Le champ facultatif `popup` limite les requêtes à l’ouverture du fragment indiqué. |
+| `custom:signature-daily-history` | Tableau des variations Recorder d’une statistique cumulative. Paramètres principaux : `entity`, `days`, `visible_rows`, `positive_only`, `value_label`, `unit` et `units` pour la conversion Recorder. Le champ facultatif `popup` limite les requêtes à l’ouverture du fragment indiqué. |

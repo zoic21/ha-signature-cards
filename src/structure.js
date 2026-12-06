@@ -1,3 +1,4 @@
+import {cardKind} from './cards.js';
 import {entitySelect} from './entity-select.js';
 import { node, text } from './card-dom.js';
 import { bindActions, createIcon, createArtwork, formatState } from "./common.js";
@@ -57,7 +58,7 @@ function flatten(list) {
 }
 
 export function structureItems(config) {
-  const isNav = config.layout === "navigation";
+  const isNav = cardKind(config) === "navigation";
   const list = isNav ? config.items ?? config.sub_button?.bottom : config.sub_buttons ?? config.sub_button?.main ?? config.sub_button;
   const styles = config.sub_button_styles || {};
   return flatten(list).map((item, index) => {

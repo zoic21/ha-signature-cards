@@ -108,7 +108,7 @@ function fixture({
     host.ownerDocument = { defaultView: window };
     host.hass = hass;
     host._config = {
-      layout: "compact",
+      type:"custom:signature-compact",
       entity: "sensor.demo",
       reactions: config,
     };

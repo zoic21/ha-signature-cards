@@ -37,7 +37,7 @@ async function mountPair(page, width, mode, plain) {
     const bubble = document.querySelector('[data-id="square"]').shadowRoot;
     const ctx = window.contexts.find(context => context.card === bubble.querySelector('ha-card'));
     const evaluateModule = new Function('hass', 'onTeardown', 'renderTemplate', 'return `' + moduleCode + '`;');
-    const card = document.createElement('signature-card');
+    const card = document.createElement('signature-square');
     const slot = document.createElement('div');
     slot.style.width = width + 'px';
     slot.className = 'fixture';
@@ -63,7 +63,7 @@ async function mountPair(page, width, mode, plain) {
       bubble.querySelector('.bubble-name').textContent = name;
       bubble.querySelectorAll('style')[1].textContent = evaluateModule.call(ctx,
         ctx._hass, fn => { ctx.teardown = fn; }, value => value);
-      card.setConfig({layout:'square', entity, name, show_icon:icon, ...options});
+      card.setConfig({type:'custom:signature-square', entity, name, show_icon:icon, ...options});
       card.hass = hass;
       await Promise.resolve();
     };

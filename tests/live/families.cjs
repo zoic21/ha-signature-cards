@@ -2,6 +2,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const signatureCards = ':is(' + [
+  'compact','square','room','panel','activities','header','navigation','weather','wind-rose','flow',
+  'energy-balance','daily-history','hue','irrigation',
+].map(kind => 'signature-' + kind).join(',') + ')';
 const crypto = require('node:crypto');
 const { chromium } = require('playwright');
 const { validateEditor } = require('./families-editor.cjs');
@@ -48,7 +52,7 @@ async function live() {
   });
   const goto = async view => {
     await page.goto(base+viewPath+view);
-    await page.locator(view.includes('bubble') ? 'bubble-card' : 'signature-card').first().waitFor({state:'attached'});
+    await page.locator(view.includes('bubble') ? 'bubble-card' : signatureCards).first().waitFor({state:'attached'});
     await poll(() => page.evaluate(() => document.querySelector('home-assistant')?.hass?.states?.['sensor.qa_power']?.state),
       n => Number.isFinite(Number(n)), 'HA test entity');
     assert.equal(await page.locator('hui-error-card').count(),0);
@@ -63,7 +67,7 @@ async function live() {
     try {const evidence = await run(); report.checks.push({label,pass:true,...(evidence ? {evidence} : {})}); console.log('PASS',label);}
     catch(e){ report.checks.push({label,pass:false,error:e.message.split('\n')[0].slice(0,230)}); console.log('FAIL',label,e.message.split('\n')[0]); }
   };
-  const getCards = kind => page.locator(kind==='bubble'?'bubble-card':'signature-card');
+  const getCards = kind => page.locator(kind==='bubble'?'bubble-card':signatureCards);
   const snapshot = kind => getCards(kind).evaluateAll(els => els.map(el => {
     const host=el.shadowRoot.querySelector('ha-card'), r=host?.getBoundingClientRect();
     return {text:(r?.width && r?.height ? host.innerText : '').replace(/\s+/g,' ').trim() || '',width:Math.round(r?.width||0),height:Math.round(r?.height||0)};
@@ -79,7 +83,7 @@ async function live() {
     await check('Maison 1024 × 768 et navigation dans la popup Bubble',async()=>{
       await page.locator('.sw-forecast,.sw-day,.sw-item').first().waitFor({state:'attached',timeout:1500}).catch(()=>{});
       await page.locator('.sf-value:visible').first().waitFor();
-      const bounds=await page.locator('signature-card').evaluateAll(cards=>{
+      const bounds=await page.locator(signatureCards).evaluateAll(cards=>{
         const by=layout=>cards.find(el=>el._config?.layout===layout);
         const box=el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,b:r.bottom};};
         const footer=box(by('navigation').shadowRoot.querySelector('ha-card'));
@@ -109,7 +113,7 @@ async function live() {
     });
     await check('Carrousel, pause et reprise du lecteur simulé via les services HA',async()=>{
       await goto('maison');
-      const row=page.locator('signature-card .command[data-mode="play_pause"]');
+      const row=page.locator('signature-activities .command[data-mode="play_pause"]');
       await service('input_select','select_option',{entity_id:'input_select.lab_stream_state',option:'playing'});
       await waitState('media_player.lab_stream','playing');await row.click();await waitState('media_player.lab_stream','paused');
       await row.click();await waitState('media_player.lab_stream','playing');
@@ -261,7 +265,7 @@ async function live() {
       try {
         await session.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});await goto('maison');
         await page.locator('.rail').waitFor();
-        const measure=()=>page.locator('signature-card').evaluateAll(cards=>{
+        const measure=()=>page.locator(signatureCards).evaluateAll(cards=>{
           const host=layout=>cards.find(el=>el._config?.layout===layout);
           const nav=host('navigation'), footer=nav.shadowRoot.querySelector('ha-card').getBoundingClientRect();
           return {touch:navigator.maxTouchPoints,coarse:matchMedia('(pointer:coarse)').matches,

@@ -1,20 +1,25 @@
 # Choisir et configurer une carte Signature
 
-Ajoutez **Signature** à votre tableau de bord. Dans l’éditeur visuel, **Famille** regroupe les usages et **Présentation** choisit la disposition. En YAML, seul `layout` est nécessaire pour choisir une présentation. Chaque bloc ci-dessous représente une carte indépendante. Remplacez les identifiants d’entité, les noms de station et les chemins de vue par les vôtres.
+Dans **Ajouter une carte**, choisissez la carte Signature voulue. En YAML, son champ `type` ouvre aussi l’éditeur correspondant.
 
-| Vous voulez… | Famille | Valeur de `layout` |
+Pour convertir une carte Signature 1.x, repérez son ancien `layout`. Si elle contient `preset: hue` ou `preset: irrigation`, utilisez la ligne du préréglage. Remplacez le champ `type` et retirez `layout` et `preset` de la carte. Gardez ses entités, actions, styles et variantes.
+
+| Carte dans le sélecteur | Type YAML | Configuration 1.x |
 | --- | --- | --- |
-| Afficher l’état d’un équipement ou une commande sur une ligne | Tuiles et équipements | `compact` |
-| Mettre une mesure en avant dans une grille | Tuiles et équipements | `square` |
-| Regrouper les mesures et les commandes d’une pièce | Tuiles et équipements | `room` |
-| Détailler un lecteur ou rapprocher plusieurs mesures | Tuiles et équipements | `panel` |
-| Piloter plusieurs appareils en conservant une seule ligne | Activités | `activities` |
-| Donner un titre à une page ou une section | Structure du dashboard | `header` |
-| Naviguer entre les vues depuis le bas de l’écran | Structure du dashboard | `navigation` |
-| Lire la météo et les prévisions | Météo | `weather` |
-| Explorer les directions du vent enregistrées | Météo | `wind_rose` |
-| Visualiser les échanges instantanés | Flux et bilans | `flow` |
-| Voir la part du réseau, du solaire et de la batterie sur la journée | Flux et bilans | `energy_balance` |
+| Signature Compact | `custom:signature-compact` | `compact` ou absence de `layout` |
+| Signature Carré | `custom:signature-square` | `square` |
+| Signature Pièce | `custom:signature-room` | `room` |
+| Signature Panneau | `custom:signature-panel` | `panel` |
+| Signature Activités | `custom:signature-activities` | `activities` |
+| Signature En-tête | `custom:signature-header` | `header` |
+| Signature Navigation | `custom:signature-navigation` | `navigation` |
+| Signature Météo | `custom:signature-weather` | `weather` |
+| Signature Rose des vents | `custom:signature-wind-rose` | `wind_rose` |
+| Signature Flux | `custom:signature-flow` | `flow` |
+| Signature Bilan énergétique | `custom:signature-energy-balance` | `energy_balance` |
+| Signature Historique journalier | `custom:signature-daily-history` | `daily_history` |
+| Signature Hue | `custom:signature-hue` | `preset: hue` |
+| Signature Arrosage | `custom:signature-irrigation` | `preset: irrigation` |
 
 L’éditeur permet d’ajouter et d’ordonner les activités, les destinations de navigation et les sous-boutons. Pour ouvrir une vue ou une popup depuis un sous-bouton, donnez-lui un nom ou une icône et configurez son appui. L’entité est facultative. Pour modifier un ensemble avancé, comme une planche d’illustrations, ouvrez **Afficher l’éditeur de code** sur la même carte.
 
@@ -25,8 +30,7 @@ L’éditeur permet d’ajouter et d’ordonner les activités, les destinations
 Choisissez `compact_mode: value` pour aligner la valeur à droite. En mode `default`, l’état apparaît sous le nom. Le réglage `controls: auto` adapte les commandes au domaine. Un interrupteur peut présenter une bascule et un `input_number` ses boutons − et +. `controls: none` masque les commandes intégrées.
 
 ```yaml
-type: custom:signature-card
-layout: compact
+type: custom:signature-compact
 compact_mode: value
 entity: sensor.lab_humidity
 name: Humidité
@@ -38,8 +42,7 @@ icon: mdi:water-percent
 Une tuile Carré présente une mesure, son unité et une ligne secondaire facultative. Dans **Apparence**, choisissez son **Entité secondaire**, ou renseignez **Texte secondaire personnalisé** pour afficher un libellé. `controls: measure` réserve les coins de droite aux deux premiers sous-boutons. `auto_height: true` laisse la hauteur suivre le contenu. Pour réutiliser une illustration, renseignez `image` ou donnez à `illustration` un fichier, un nombre de lignes et de colonnes et un index à partir de zéro. [Exemples d’illustrations et de seuils de couleur](cartes.md)
 
 ```yaml
-type: custom:signature-card
-layout: square
+type: custom:signature-square
 entity: sensor.lab_temperature
 name: Intérieur
 icon: mdi:home-thermometer
@@ -52,8 +55,7 @@ secondary:
 La disposition `classic` présente la température, l’humidité et des sous-boutons. La disposition `illustrated` accorde la place principale à l’illustration et à la température. Si vous voulez mettre l’état de l’entité principale au premier plan, activez `show_state` et, pour l’agrandir, `room_state_as_value`. Ajustez `room_control_columns` de 1 à 6 pour répartir les commandes. Une rangée supplémentaire augmente la hauteur de la carte. Les champs `temperature_entity` et `humidity_entity` priment sur les anciens sous-boutons `room-temperature` et `room-humidity`. L’éditeur y affiche la source utilisée par une ancienne carte. Dans l’éditeur, les réglages de la mesure et son capteur sont réunis sous Température ou Humidité. Le paramètre historique `show_state: false` masque la valeur.
 
 ```yaml
-type: custom:signature-card
-layout: room
+type: custom:signature-room
 name: Salon
 icon: mdi:sofa
 room_mode: classic
@@ -74,8 +76,7 @@ Pour plusieurs mesures, configurez l’entité principale et jusqu’à deux ent
 Avec un `media_player`, choisissez `media_layout: classic`, `aligned` ou `expanded`. La disposition alignée peut ajouter la position et la durée transmises par l’appareil avec `media_progress: true`. La pochette suit `entity_picture` si la source en fournit une. Les commandes dépendent des capacités déclarées par le lecteur.
 
 ```yaml
-type: custom:signature-card
-layout: panel
+type: custom:signature-panel
 entity: media_player.lab_stream
 name: Apple TV Salon
 media_layout: aligned
@@ -84,35 +85,31 @@ illustration:
   media_artwork: true
 ```
 
-### Préréglages Hue et Arrosage
+## Hue et Arrosage
 
-Les deux préréglages apparaissent sur **Compact** et **Panneau**. Choisissez le préréglage puis son mode dans l’éditeur. Les deux présentations parentes utilisent le même affichage spécialisé. Pour retrouver les mesures ou les commandes génériques de la tuile, choisissez **Aucun** dans **Préréglage**.
+Choisissez **Signature Hue** ou **Signature Arrosage**, puis sélectionnez le mode ou la vue dans l’éditeur.
 
-| Préréglage | Mode ou rôle | Contenu |
+| Carte | Mode ou rôle | Contenu |
 | --- | --- | --- |
-| `hue` | `mode: light` | Tuile lumière avec son état et sa bascule |
-| `hue` | `mode: brightness` | Curseur de luminosité pour une entité `light` |
-| `hue` | `mode: scene` | Tuile d’activation de scène, avec palette et indication de sélection configurables |
-| `hue` | `mode: animation` | Ligne de commandes d’animation à relier aux actions de votre installation |
-| `hue` | `mode: popup` | Groupe de lumières et de scènes affiché dans la carte avec les listes `lights` et `scenes`. Peut aussi être placé dans une popup existante |
-| `irrigation` | `role: next` | Date et heure du prochain démarrage de l’une des stations suivies |
-| `irrigation` | `role: history` | Historique des arrosages terminés, lorsque la journalisation est activée |
-| `irrigation` | `role: empty` | État du calendrier et motif d’absence d’historique |
-| `irrigation` | `role: weekdays` | Ligne de commandes pour les jours choisis, alimentée par vos sous-boutons |
+| Hue | `mode: light` | Tuile lumière avec son état et sa bascule |
+| Hue | `mode: brightness` | Curseur de luminosité pour une entité `light` |
+| Hue | `mode: scene` | Tuile d’activation de scène, avec palette et indication de sélection configurables |
+| Hue | `mode: animation` | Ligne de commandes d’animation à relier aux actions de votre installation |
+| Hue | `mode: popup` | Groupe de lumières et de scènes affiché dans la carte avec les listes `lights` et `scenes`. Peut aussi être placé dans une popup existante |
+| Arrosage | `role: next` | Date et heure du prochain démarrage de l’une des stations suivies |
+| Arrosage | `role: history` | Historique des arrosages terminés, lorsque la journalisation est activée |
+| Arrosage | `role: empty` | État du calendrier et motif d’absence d’historique |
+| Arrosage | `role: weekdays` | Ligne de commandes pour les jours choisis, alimentée par vos sous-boutons |
 
 ```yaml
-type: custom:signature-card
-layout: compact
-preset: hue
+type: custom:signature-hue
 mode: brightness
 entity: light.qa_hue
 name: Éclairage du salon
 ```
 
 ```yaml
-type: custom:signature-card
-layout: panel
-preset: irrigation
+type: custom:signature-irrigation
 role: next
 calendar: calendar.qa_garden
 stations:
@@ -123,11 +120,12 @@ Pour l’arrosage, utilisez le nom d’événement du calendrier dans `stations`
 
 ## Activités
 
+Choisissez **Carrousel** ou **Résumé compact** (`presentation: chips`) selon l’espace disponible. Le résumé affiche les illustrations, un compteur de débordement et une action de surface.
+
 Le carrousel occupe une seule ligne de **52 px**. Sur un écran tactile, faites glisser la rangée horizontalement. Avec un pointeur, les flèches permettent d’atteindre les éléments hors champ. La largeur de chaque tuile suit son contenu, dans la limite de la largeur du carrousel. Appuyer sur une tuile ouvre la fiche de son entité par défaut. On peut commander l’appareil depuis sa tuile même si aucune popup n’est installée.
 
 ```yaml
-type: custom:signature-card
-layout: activities
+type: custom:signature-activities
 hide_empty: true
 items:
   - entity: media_player.lab_tv
@@ -170,8 +168,7 @@ Chaque entrée d’`information` peut afficher une entité ou un attribut, avec 
 Utilisez `variant: page` pour le titre principal et ses commandes, ou `variant: section` pour un intertitre. Ajoutez vos états et raccourcis dans `sub_buttons`. Ils peuvent ouvrir une fiche entité, utiliser une action Home Assistant ou mener à un fragment de popup déjà configuré.
 
 ```yaml
-type: custom:signature-card
-layout: header
+type: custom:signature-header
 variant: section
 name: Confort
 icon: mdi:home-thermometer
@@ -187,8 +184,7 @@ Ajoutez la barre aux vues où vous souhaitez la retrouver. Chaque destination de
 Une barre flottante visible réserve automatiquement la place nécessaire en bas de sa vue, y compris dans une disposition à plusieurs colonnes, pour laisser la dernière carte défiler au-dessus du menu.
 
 ```yaml
-type: custom:signature-card
-layout: navigation
+type: custom:signature-navigation
 footer_width: 420
 items:
   - name: Maison
@@ -206,8 +202,7 @@ items:
 Choisissez une entité `weather` qui fournit les prévisions voulues. Le **Bandeau tablette** (`strip`) affiche l’heure, la date et trois prévisions par défaut sur 52 px. `show_clock: false` laisse toute la place aux prévisions. Pour reprendre les messages de la tablette, choisissez une **Entité du message** (`message_entity`). Avec cette option, jusqu’à 800 px de largeur, le bandeau place les températures sous le jour et adapte sa hauteur pour garder les trois emplacements visibles. Lorsqu’elle contient du texte, le bandeau l’affiche à côté de deux prévisions. Dès que le message est vide ou indisponible, le bandeau retrouve son nombre de prévisions habituel. Le **Ruban** (`ribbon`), les **Plages de température** (`ranges`) et la **Synthèse** (`summary`) permettent de sélectionner une prévision et de consulter son détail.
 
 ```yaml
-type: custom:signature-card
-layout: weather
+type: custom:signature-weather
 entity: weather.qa_forecast
 presentation: strip
 forecast_type: daily
@@ -222,8 +217,7 @@ show_clock: true
 La rose répartit le temps observé entre seize secteurs. Fournissez une direction enregistrée en degrés ou en points cardinaux, et éventuellement une entité de vitesse. Cette dernière permet de distinguer le calme et de détailler les vitesses. Utilisez `direction_offset` pour corriger l’orientation du capteur.
 
 ```yaml
-type: custom:signature-card
-layout: wind_rose
+type: custom:signature-wind-rose
 name: Vent du jardin
 entity: input_number.qa_direction
 speed_entity: sensor.qa_wind_speed
@@ -240,8 +234,7 @@ Les périodes proposées sont 1 h, 24 h et 7 jours (`hours: 168`). Les données 
 Activez les emplacements souhaités dans l’éditeur, ou définissez-les sous `slots`. Les numéros 1, 2 et 3 correspondent à la colonne de gauche, du haut vers le bas. Les numéros 4, 5 et 6 suivent le même ordre à droite. Le centre relie les branches. Les branches 4 et 6 rejoignent la branche 5 lorsqu’elle est présente.
 
 ```yaml
-type: custom:signature-card
-layout: flow
+type: custom:signature-flow
 name: Énergie
 deadband: 5
 slots:
@@ -262,8 +255,7 @@ Cet exemple utilise la même puissance synthétique aux deux extrémités. Affec
 Indiquez les **compteurs d’énergie cumulée** que Home Assistant suit dans Recorder. Renseignez seulement les groupes dont vous disposez. Tous les compteurs d’un bilan doivent utiliser la même unité. `unit` personnalise le libellé affiché.
 
 ```yaml
-type: custom:signature-card
-layout: energy_balance
+type: custom:signature-energy-balance
 name: Consommation du jour
 unit: kWh
 imports: [sensor.qa_grid_energy]
@@ -271,6 +263,20 @@ solar: [sensor.qa_solar_energy]
 ```
 
 L’exemple utilise les deux sources du tableau de bord de test. Pour une installation avec revente ou batterie, ajoutez les groupes correspondants, `exports`, `charges` et `discharges`. La carte lit les variations de cinq minutes depuis minuit dans le fuseau de l’installation. La consommation totale correspond aux imports, à la production et aux décharges, diminués des exports et des charges. La barre répartit le résultat entre réseau, solaire et batterie. Une statistique manquante, un total nul ou une configuration invalide donnent « — ». Le bilan accepte jusqu’à seize sources distinctes et une source ne peut compter dans deux groupes.
+
+### Historique journalier
+
+Indiquez un capteur cumulatif suivi par Recorder. Le tableau affiche la variation de chaque jour et permet de déplier les lignes supplémentaires. Le champ `popup` limite les requêtes à l’ouverture du fragment indiqué.
+
+```yaml
+type: custom:signature-daily-history
+entity: sensor.compteur_eau
+name: Consommation d’eau
+days: 14
+visible_rows: 5
+value_label: Volume
+unit: L
+```
 
 ## Badges, PIN et réactions
 

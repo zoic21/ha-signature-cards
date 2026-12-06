@@ -128,8 +128,7 @@ views:
     - type: heading
       heading: Signature
       heading_style: title
-    - type: custom:signature-card
-      layout: compact
+    - type: custom:signature-compact
       name: Température
       entity: sensor.lab_temperature
       icon: mdi:thermometer
@@ -138,8 +137,7 @@ views:
       grid_options:
         columns: 12
         rows: auto
-    - type: custom:signature-card
-      layout: square
+    - type: custom:signature-square
       name: Intérieur
       entity: sensor.lab_temperature
       icon: mdi:home
@@ -148,8 +146,7 @@ views:
       grid_options:
         columns: 12
         rows: 2
-    - type: custom:signature-card
-      layout: compact
+    - type: custom:signature-compact
       name: Niveau
       entity: input_number.lab_level
       controls: number
@@ -157,8 +154,7 @@ views:
         columns: 12
         rows: auto
     - &id001
-      type: custom:signature-card
-      layout: activities
+      type: custom:signature-activities
       name: Activités
       items:
       - name: Télévision
@@ -224,32 +220,27 @@ views:
           columns: 2
           square: false
           cards:
-          - type: custom:signature-card
-            layout: square
+          - type: custom:signature-square
             name: Extérieur
             entity: sensor.lab_temperature
             icon: mdi:tree
             color: green
-          - type: custom:signature-card
-            layout: square
+          - type: custom:signature-square
             name: Intérieur
             entity: sensor.lab_temperature
             secondary: sensor.lab_humidity
             icon: mdi:home
             color: orange
-          - type: custom:signature-card
-            layout: square
+          - type: custom:signature-square
             name: Humidité
             entity: sensor.lab_humidity
             icon: mdi:water
             color: blue
-          - type: custom:signature-card
-            layout: square
+          - type: custom:signature-square
             name: Consigne
             entity: input_number.lab_level
             icon: mdi:thermostat
-        - type: custom:signature-card
-          layout: compact
+        - type: custom:signature-compact
           name: Air intérieur
           entity: sensor.lab_humidity
           icon: mdi:air-filter
@@ -323,32 +314,27 @@ views:
           columns: 2
           square: false
           cards:
-          - type: custom:signature-card
-            layout: square
+          - type: custom:signature-square
             name: Extérieur
             entity: sensor.lab_temperature
             icon: mdi:tree
             color: green
-          - type: custom:signature-card
-            layout: square
+          - type: custom:signature-square
             name: Intérieur
             entity: sensor.lab_temperature
             secondary: sensor.lab_humidity
             icon: mdi:home
             color: orange
-          - type: custom:signature-card
-            layout: square
+          - type: custom:signature-square
             name: Humidité
             entity: sensor.lab_humidity
             icon: mdi:water
             color: blue
-          - type: custom:signature-card
-            layout: square
+          - type: custom:signature-square
             name: Consigne
             entity: input_number.lab_level
             icon: mdi:thermostat
-        - type: custom:signature-card
-          layout: compact
+        - type: custom:signature-compact
           name: Air intérieur
           entity: sensor.lab_humidity
           icon: mdi:air-filter

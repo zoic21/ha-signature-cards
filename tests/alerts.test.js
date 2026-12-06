@@ -29,7 +29,7 @@ test('discover primary, secondary, target, grouped buttons and explicit external
 });
 
 test('a panel with calculated readings includes the entity-backed Recorder sources in its alert badge', () => {
-  const panel = {layout:'panel', statistics:{statistic_ids:[entity,'recorder:external']},
+  const panel = {type:'custom:signature-panel', statistics:{statistic_ids:[entity,'recorder:external']},
     information:[{statistics:{statistic_ids:[second],subtract_statistic_ids:['sensor.offset'],part_statistic_ids:[second]}}]};
   assert.deepEqual(collectEntityIds(panel), [entity, second, 'sensor.offset']);
   assert.equal(selectAlert(hass([custom(second)]), panel)?.entity, second);
@@ -148,7 +148,7 @@ test('badge accessibility, tint, neutral option and resolution have independent 
 test('carousel subscribes to the effective sources of every enabled activity', () => {
   const customActive = 'sensor.pack_active', customPending = 'sensor.pack_pending';
   const mine = { sensors: { active:customActive, pending:customPending } };
-  const get = (parent, children) => alertSourceIds({ layout:'activities', alert_manager:parent,
+  const get = (parent, children) => alertSourceIds({ type:'custom:signature-activities', alert_manager:parent,
     items:children.map(alert_manager => ({ entity:'sensor.test', alert_manager })) });
   assert.deepEqual(get(false, [undefined, false]), []);
   assert.deepEqual(get(false, [true]), [active,pending]);
@@ -161,5 +161,5 @@ test('carousel subscribes to the effective sources of every enabled activity', (
   assert.deepEqual(get(mine, [false, true, {sensors:{pending:'sensor.other_pending'}}]), [active,pending,customActive,'sensor.other_pending']);
   assert.deepEqual(get(mine, []), []);
   // The visual editor preserves fields from other layouts when switching back to a compact tile.
-  assert.deepEqual(alertSourceIds({ layout:'compact', alert_manager:mine, items:[{alert_manager:true}] }), [customActive,customPending]);
+  assert.deepEqual(alertSourceIds({ type:'custom:signature-compact', alert_manager:mine, items:[{alert_manager:true}] }), [customActive,customPending]);
 });

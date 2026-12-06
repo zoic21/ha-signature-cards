@@ -12,7 +12,7 @@ async function start(t) {
   const page=await fixture(t,{prepare:null,viewport:{width:390,height:844},hasTouch:true});
   await page.setContent('<main style="width:360px"></main>');
   await page.addScriptTag({path:bundle,type:'module'});
-  await page.waitForFunction(()=>customElements.get('signature-card'));
+  await page.waitForFunction(()=>customElements.get('signature-hue'));
   await page.evaluate(()=>{
     const state=(id,value,attributes={})=>({entity_id:id,state:value,attributes,last_updated:'today'});
     const values={
@@ -29,8 +29,8 @@ async function start(t) {
         {summary:'Zone',start:new Date(clock+day).toISOString(),end:new Date(clock+day).toISOString()}];
     }};
     function add(config){
-      const host=document.createElement('signature-card');
-      host.setConfig({type:'custom:signature-card',layout:'compact',...config});host.hass=hass;
+      const host=document.createElement(config.type.slice(7));
+      host.setConfig(config);host.hass=hass;
       document.querySelector('main').append(host);return host;
     }
     document.addEventListener('hass-action',e=>actions.push(e.detail.config.tap_action));
@@ -42,12 +42,12 @@ async function start(t) {
 test('standalone Hue controls size, native actions and scene status at mobile width',{skip},async t=>{
   const page=await start(t);
   await page.evaluate(()=>{
-    const {add}=window.qa;add({preset:'hue',mode:'brightness',entity:'light.test'});
-    add({preset:'hue',mode:'scene',entity:'scene.test',palette:'#0088aa,#884433,#ddeeff',selected:true});
-    add({preset:'hue',mode:'light',entity:'light.test'});
-    add({preset:'hue',mode:'animation',entity:'switch.pump',sub_buttons:[{css_class:'hue-animation-disabled'}]});
+    const {add}=window.qa;add({type:'custom:signature-hue',mode:'brightness',entity:'light.test'});
+    add({type:'custom:signature-hue',mode:'scene',entity:'scene.test',palette:'#0088aa,#884433,#ddeeff',selected:true});
+    add({type:'custom:signature-hue',mode:'light',entity:'light.test'});
+    add({type:'custom:signature-hue',mode:'animation',entity:'switch.pump',sub_buttons:[{css_class:'hue-animation-disabled'}]});
   });
-  const cards=page.locator('signature-card');
+  const cards=page.locator('signature-hue');
   const range=cards.nth(0).locator('input[type=range]');
   assert.equal(await range.inputValue(),'50');
   const track=await range.evaluate(el=>{
@@ -78,10 +78,10 @@ test('Hue brightness state updates in a light tile, animation and a nested group
     const {add,hass}=window.qa;
     hass.formatEntityState=e=>({on:'Allumé',off:'Éteint'})[e.state]||e.state;
     for (const mode of ['light','animation','popup']) {
-      add({preset:'hue',mode,entity:'light.test',lights:['light.test']});
+      add({type:'custom:signature-hue',mode,entity:'light.test',lights:['light.test']});
     }
   });
-  const cards=page.locator('signature-card');
+  const cards=page.locator('signature-hue');
   const states=[cards.nth(0).locator('.state'),cards.nth(1).locator('.secondary'),cards.nth(2).locator('.hue-tile .state')];
   for (const [level,state,expected] of [[127,'on','50 %'],[191,'on','75 %'],[undefined,'on','Allumé'],[undefined,'off','Éteint'],[undefined,'missing','—']]) {
     await page.evaluate(([level,state])=>{
@@ -90,7 +90,7 @@ test('Hue brightness state updates in a light tile, animation and a nested group
       if(state==='missing') delete states[id];
       else states[id]={...states[id],state,attributes:{...states[id].attributes,brightness:level}};
       window.qa.hass={...hass,states};
-      document.querySelectorAll('signature-card').forEach(el=>{el.hass=window.qa.hass;});
+      document.querySelectorAll('signature-hue').forEach(el=>{el.hass=window.qa.hass;});
     },[level,state]);
     for(const reading of states) await reading.filter({hasText:expected}).waitFor();
   }
@@ -100,11 +100,11 @@ test('Hue brightness state updates in a light tile, animation and a nested group
 test('visible irrigation roles share the calendar reader, hide correct companions and preserve 44px weekday targets',{skip},async t=>{
   const page=await start(t);
   await page.evaluate(()=>{
-    for(const role of ['next','history','empty'])window.qa.add({preset:'irrigation',role,name:'Potager',calendar:'calendar.test',logging_entity:'switch.logs',stations:['zone']});
-    window.qa.add({preset:'irrigation',role:'weekdays',name:'Jours',sub_buttons:['L','M','M','J','V','S','D'].map((name,i)=>({name,entity:'switch.pump',...(i===6?{show_icon:false}:{}),tap_action:{action:'toggle'}}))});
-    window.qa.add({preset:'irrigation',role:'history',calendar:'calendar.test',stations:['Zone'],popup:'#unused'});
+    for(const role of ['next','history','empty'])window.qa.add({type:'custom:signature-irrigation',role,name:'Potager',calendar:'calendar.test',logging_entity:'switch.logs',stations:['zone']});
+    window.qa.add({type:'custom:signature-irrigation',role:'weekdays',name:'Jours',sub_buttons:['L','M','M','J','V','S','D'].map((name,i)=>({name,entity:'switch.pump',...(i===6?{show_icon:false}:{}),tap_action:{action:'toggle'}}))});
+    window.qa.add({type:'custom:signature-irrigation',role:'history',calendar:'calendar.test',stations:['Zone'],popup:'#unused'});
   });
-  const cards=page.locator('signature-card');
+  const cards=page.locator('signature-irrigation');
   await cards.nth(1).locator('td').first().waitFor();
   assert.equal(await page.evaluate(()=>window.qa.calls.length),1);
   assert.equal(await cards.nth(1).locator('tr').count(),1);
@@ -127,7 +127,7 @@ test('visible irrigation roles share the calendar reader, hide correct companion
   await page.evaluate(()=>{
     const {hass}=window.qa;
     const states={...hass.states,'switch.pump':{...hass.states['switch.pump'],state:'off'}};delete states['calendar.test'];
-    document.querySelectorAll('signature-card').forEach(el=>{el.hass={...hass,states};});
+    document.querySelectorAll('signature-irrigation').forEach(el=>{el.hass={...hass,states};});
   });
   await cards.nth(2).getByText('Calendrier introuvable').waitFor();
   assert.equal(await day.getAttribute('aria-pressed'),'false');

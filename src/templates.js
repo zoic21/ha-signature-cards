@@ -1,3 +1,4 @@
+import {cardKind} from './cards.js';
 // Home Assistant owns the Jinja environment. Cards with identical text and entity
 // share the live server subscription and release it when the last card leaves.
 const pools = new WeakMap();
@@ -8,12 +9,13 @@ const actionKeys = new Set(["tap_action", "hold_action", "double_tap_action", "v
 const hasTemplate = value => typeof value === "string" && /{[{%#]/.test(value);
 
 export function compileTemplates(config) {
+  const flow = cardKind(config) === "flow";
   const fields = [];
   function visit(value, path, entity) {
     if (hasTemplate(value)) {
       fields.push({ path, template: value, entity });
     } else if (value && typeof value === "object") {
-      const primary = config.layout === "flow" && path.at(-2) === "slots" ? value.primary : null;
+      const primary = flow && path.at(-2) === "slots" ? value.primary : null;
       const source = typeof primary === "string" && primary.match(/(?:^|['"])([a-z0-9_]+\.[a-z0-9_]+)(?:$|['"])/)?.[1];
       const current = value.entity || source || entity;
       for (const [key, child] of Object.entries(value)) {
