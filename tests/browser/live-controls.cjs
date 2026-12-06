@@ -27,6 +27,32 @@ async function dashboard(t) {
   return page;
 }
 
+test('Compact shows the selected option and the humidifier setpoint with one switch', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  const host = page.locator('signature-card');
+  await page.evaluate(() => window.mount({layout:'compact',entity:'input_select.house',name:'Mode',show_state:false}));
+  assert.equal(await host.locator('.select-face .caption').textContent(), 'Présent');
+  assert.equal(await host.locator('.secondary').isVisible(), false);
+
+  await page.evaluate(() => {
+    const entity = 'humidifier.test';
+    window.mount({layout:'compact',entity,controls:'humidity',show_state:false,sub_buttons_position:'end',
+      sub_buttons:[{type:'switch',entity}]});
+    window.state(entity,'on',{humidity:55,current_humidity:42,min_humidity:30,max_humidity:60,target_humidity_step:5});
+  });
+  const switches = host.getByRole('switch');
+  assert.equal(await switches.count(), 1);
+  assert.ok(await switches.evaluate(button => button.previousElementSibling === null &&
+    button.parentElement.previousElementSibling.classList.contains('controls')));
+  assert.equal(await host.locator('.control').nth(1).textContent(), '55 %');
+  await host.getByRole('button',{name:'Augmenter',exact:true}).click();
+  await switches.click();
+  assert.deepEqual(await page.evaluate(() => window.commands.map(({action,perform_action,data}) => ({action,perform_action,data}))), [
+    {action:'perform-action',perform_action:'humidifier.set_humidity',data:{humidity:60}},
+    {action:'toggle',perform_action:undefined,data:undefined},
+  ]);
+});
+
 test('a cancelled PIN restores the reported selection, volume and brightness without a backend update', {skip:!source}, async t => {
   const page=await dashboard(t);
   const cases=[

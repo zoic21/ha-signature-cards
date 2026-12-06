@@ -37,6 +37,7 @@ sub_buttons:
 | `fill.max` ou `fill.reference_entity` | Borne fixe positive ou capteur de référence dans la même unité. La référence a priorité. Une valeur indisponible ou des unités différentes masquent la jauge. Les extrémités visuelles sont limitées à 0 et 100 %. |
 | `controls: auto` | Sélectionne les commandes du domaine. Un interrupteur obtient une bascule, un `number` ou `input_number` un réglage −/+, un volet ses commandes de mouvement, un thermostat sa consigne simple, un lecteur ses commandes média et un sélecteur sa liste. Les commandes média et volets dépendent des capacités déclarées. |
 | `controls: none` | Affiche l’équipement en lecture seule pour les commandes intégrées. Les actions de surface et les sous-boutons configurés restent disponibles. |
+| `controls: humidity` | Affiche les boutons −/+ et le pourcentage cible d’un `humidifier`. Pour ajouter un interrupteur sur la même carte, configurez un sous-bouton `type: switch` et `sub_buttons_position: end`. |
 | `sub_buttons` | Liste de sous-boutons avec `entity`, `name`, `icon`, `show_icon`, `show_name`, `show_state`, `attribute`, actions ou `visibility`. `type: switch` crée une bascule. `type: mode_badge` place l’initiale du mode sur l’icône principale visible. |
 | `sub_button_styles` | Associe un style à la `css_class` ou au numéro du sous-bouton, en commençant à 1. `flat_button_padding` règle le retrait des boutons sans fond. `sub_buttons_position: end` place le groupe après les commandes du domaine. |
 

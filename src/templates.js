@@ -1,6 +1,9 @@
 // Home Assistant owns the Jinja environment. Cards with identical text and entity
 // share the live server subscription and release it when the last card leaves.
 const pools = new WeakMap();
+const recentResults = new WeakMap();
+const resultLifetime = 60_000;
+const resultLimit = 1024;
 const actionKeys = new Set(["tap_action", "hold_action", "double_tap_action", "visibility", "alert_manager", "pin", "signature_pin", "reactions", "signature_reactions"]);
 const hasTemplate = value => typeof value === "string" && /{[{%#]/.test(value);
 
@@ -28,11 +31,15 @@ function acquire(connection, field, listener) {
   const key = JSON.stringify([field.template, field.entity || ""]);
   let entry = pool.get(key);
   if (!entry) {
-    entry = { listeners: new Set(), value: "" };
+    const cached = recentResults.get(connection)?.get(key);
+    recentResults.get(connection)?.delete(key);
+    entry = { listeners: new Set(), value: cached?.expires > Date.now() ? cached.value : "" };
     pool.set(key, entry);
     const message = { type: "render_template", template: field.template, strict: false, report_errors: true };
     if (field.entity) message.variables = { entity: field.entity, config: { entity: field.entity } };
     entry.subscription = Promise.resolve().then(() => connection.subscribeMessage(result => {
+      if (!entry.listeners.size) return;
+      entry.received = !result.error;
       const next = result.error ? "" : result.result ?? "";
       if (next === entry.value) return;
       entry.value = next;
@@ -45,6 +52,13 @@ function acquire(connection, field, listener) {
     entry.listeners.delete(listener);
     if (!entry.listeners.size) {
       pool.delete(key);
+      // Revisit a view without showing empty values while HA starts new subscriptions.
+      if (entry.received) {
+        let recent = recentResults.get(connection);
+        if (!recent) recentResults.set(connection, recent = new Map());
+        recent.set(key, { value: entry.value, expires: Date.now() + resultLifetime });
+        if (recent.size > resultLimit) recent.delete(recent.keys().next().value);
+      }
       entry.subscription.then(unsubscribe => unsubscribe?.()).catch(() => {});
     }
   };

@@ -44,3 +44,23 @@ test("releasing a card before HA returns its subscription does not leak it", asy
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(closed, 1);
 });
+
+test("a reopened view uses recent template results until HA confirms a fresh value", async () => {
+  const config = {name: "{{ states('sensor.detail') }}"};
+  const fields = compileTemplates(config);
+  const callbacks = [];
+  const connection = {async subscribeMessage(handler) { callbacks.push(handler); return () => {}; }};
+  const first = watchTemplates(config, fields, connection, () => {});
+  await Promise.resolve();
+  callbacks[0]({result: 'Previous value'});
+  first.dispose();
+
+  const next = watchTemplates(config, fields, connection, () => {});
+  assert.equal(next.config.name, 'Previous value');
+  callbacks[0]({result: 'Late event from the closed subscription'});
+  assert.equal(next.config.name, 'Previous value');
+  await Promise.resolve();
+  callbacks[1]({result: 'Current value'});
+  assert.equal(next.config.name, 'Current value');
+  next.dispose();
+});

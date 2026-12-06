@@ -193,7 +193,7 @@ function mount(root, config) {
       const match = custom.match(/^([−+-]?[\d\s.,]+)\s+([^\d].*)$/);
       parts = { text:custom,value:match ? match[1].trim() : custom,unit:match?.[2] || '',numeric:numericValue(custom) !== null || !!match };
     }
-    value.hidden = !valueMode || config.show_state === false || kind === 'number' || kind === 'climate' || (!id && config.state == null);
+    value.hidden = !valueMode || config.show_state === false || ['number','climate','humidity'].includes(kind) || (!id && config.state == null);
     value.classList.toggle('button',isPill); value.classList.toggle('flat',config.value_background === false);
     value.classList.toggle('textual',!parts.numeric && !/^\d+:\d\d(:\d\d)?$/.test(parts.value));
     if (id) { bindActions(value,hass,root.host,id,{tap_action:moreInfo}); value.setAttribute('aria-label',`${primary} · ${parts.text}`); }

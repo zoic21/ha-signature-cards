@@ -9,6 +9,7 @@ export function controlKind(config) {
   const domain = config.entity?.split('.')[0];
   const kind = nativeControls[domain] || (toggles.has(domain) ? 'toggle' : 'none');
   if (config.controls === false || config.controls === 'none') return 'none';
+  if (domain === 'humidifier' && config.controls === 'humidity') return 'humidity';
   if (!config.controls || ['auto', 'native'].includes(config.controls)) return kind;
   return config.controls === kind ? kind : 'none';
 }
@@ -16,10 +17,21 @@ export function controlKind(config) {
 export function adjustment(entity, climate = false, temperatureUnit = '°C') {
   const attrs = entity?.attributes || {};
   if (climate && !supportsSingleTarget(entity)) return null;
-  const value = numericValue(climate ? attrs.temperature : entity?.state);
-  const min = numericValue(climate ? attrs.min_temp : attrs.min);
-  const max = numericValue(climate ? attrs.max_temp : attrs.max);
-  const step = numericValue(climate ? (attrs.target_temp_step ?? (temperatureUnit === '°F' ? 1 : 0.5)) : attrs.step);
+  if (climate) {
+    return boundedAdjustment(entity, attrs.temperature, attrs.min_temp, attrs.max_temp,
+      attrs.target_temp_step ?? (temperatureUnit === '°F' ? 1 : 0.5));
+  }
+  return boundedAdjustment(entity, entity?.state, attrs.min, attrs.max, attrs.step);
+}
+
+function humidityAdjustment(entity) {
+  const attrs = entity?.attributes || {};
+  return boundedAdjustment(entity, attrs.humidity, attrs.min_humidity ?? 0, attrs.max_humidity ?? 100,
+    attrs.target_humidity_step ?? 1);
+}
+
+function boundedAdjustment(entity, target, lower, upper, increment) {
+  const [value, min, max, step] = [target, lower, upper, increment].map(numericValue);
   if ([value, min, max, step].includes(null) || step <= 0 || min > max || ['unavailable','unknown'].includes(entity?.state)) return null;
   const next = (direction) => Math.min(max, Math.max(min, Number((value + direction * step).toFixed(10))));
   return { value, down: next(-1), up: next(1) };
@@ -89,11 +101,13 @@ export function mountControls(parent, config, host) {
       control.setAttribute('aria-checked', String(entity?.state === 'on'));
       control.disabled = unavailable;
     });
-  } else if (['number','climate'].includes(kind)) {
+  } else if (['number','climate','humidity'].includes(kind)) {
     const climate = kind === 'climate';
-    const unit = () => climate ? (hass.config?.unit_system?.temperature || '°C') : entity?.attributes?.unit_of_measurement;
+    const humidity = kind === 'humidity';
+    const field = climate ? 'temperature' : humidity ? 'humidity' : 'value';
+    const unit = () => humidity ? '%' : climate ? (hass.config?.unit_system?.temperature || '°C') : entity?.attributes?.unit_of_measurement;
     refreshers.push(() => {
-      slots = adjustment(entity, climate, unit());
+      slots = humidity ? humidityAdjustment(entity) : adjustment(entity, climate, unit());
       if (pending && pending.before !== slots?.value) { clearTimeout(pending.timer); pending = undefined; }
     });
     function change(target) {
@@ -101,9 +115,9 @@ export function mountControls(parent, config, host) {
       // A repeated tap must not write a second target from a stale HA reading.
       pending = { before:slots.value, timer:setTimeout(() => { pending = undefined; refresh(hass); },5000) };
       const value = slots[target]; refresh(hass);
-      call(climate ? 'set_temperature' : 'set_value', climate ? { temperature:value } : { value });
+      call(`set_${field}`, { [field]:value });
     }
-    const showTarget = () => !climate || supportsSingleTarget(entity);
+    const showTarget = () => humidity ? entity?.attributes?.humidity != null : !climate || supportsSingleTarget(entity);
     tool('mdi:minus','Diminuer','Decrease',() => change('down'),() => slots && slots.down !== slots.value && !pending,showTarget);
     const middle = button(parent);
     middle.addEventListener('click', details);
@@ -168,7 +182,7 @@ export function mountControls(parent, config, host) {
   } else if (kind === 'select') {
     const select = entitySelect(host);
     parent.append(select.el);
-    refreshers.push(() => select.update(hass,entityId,config.name,unavailable,config));
+    refreshers.push(() => select.update(hass,entityId,config.name,unavailable,{...config,show_state:true}));
   }
   return { update:refresh, dispose() { clearTimeout(pending?.timer); } };
 }

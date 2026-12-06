@@ -47,10 +47,11 @@ button:focus-visible,select:focus-visible,input:focus-visible { outline:2px soli
 .secondary.action { position:relative; pointer-events:auto; }
 .secondary.multiline { white-space:normal; overflow-wrap:anywhere; }
 .value { position:relative; display:inline-flex; gap:4px; align-items:baseline; font-size:var(--signature-compact-value-font-size,20px); font-weight:var(--signature-font-weight-medium,500); line-height:1.1; font-variant-numeric:tabular-nums; min-width:0; }
-.value .reading { overflow:hidden; text-overflow:ellipsis; }
+.value:not(.textual) { overflow:visible; }
+.value .reading { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .value.textual { font-size:16px; font-weight:400; color:var(--secondary-text-color,#777); }
 .tinted .value.textual { color:var(--accent); }
-.unit { color:var(--secondary-text-color,#777); font-size:var(--signature-secondary-font-size,13px); font-weight:400; }
+.unit { flex:none; color:var(--secondary-text-color,#777); font-size:var(--signature-secondary-font-size,13px); font-weight:400; }
 .value.button { position:relative; height:36px; align-items:center; padding:0 10px; background:var(--command); font-size:14px; cursor:pointer; }
 .value.button .unit { font-size:12px; }
 .value.flat { background:transparent; padding-inline:4px; }
@@ -74,13 +75,13 @@ button:focus-visible,select:focus-visible,input:focus-visible { outline:2px soli
 .switch[aria-checked=true]::after { transform:translateX(10px); }
 /* Keep the reference 128 × 44 control lane in a half-width dashboard tile. */
 ha-card:is([data-control-kind=number],[data-control-kind=climate],[data-control-kind=cover]):has(.subs[hidden]) { flex-wrap:nowrap }
-ha-card:is([data-control-kind=number],[data-control-kind=climate],[data-control-kind=cover]) .controls {
+ha-card:is([data-control-kind=number],[data-control-kind=climate],[data-control-kind=cover],[data-control-kind=humidity]) .controls {
   gap:0; flex-wrap:nowrap; justify-content:space-between; flex:0 0 min(128px,calc(100% - 34px)); height:44px;
 }
-ha-card:is([data-control-kind=number],[data-control-kind=climate],[data-control-kind=cover]) .control {
+ha-card:is([data-control-kind=number],[data-control-kind=climate],[data-control-kind=cover],[data-control-kind=humidity]) .control {
   flex:0 1 38px; min-width:0; height:44px; padding-inline:2px; background:transparent;
 }
-ha-card:is([data-control-kind=number],[data-control-kind=climate]) .control:nth-child(2) {
+ha-card:is([data-control-kind=number],[data-control-kind=climate],[data-control-kind=humidity]) .control:nth-child(2) {
   flex:1 1 48px; font-size:var(--signature-caption-font-size,12px); font-weight:var(--signature-font-weight-semibold,600); white-space:nowrap;
 }
 ha-card[data-control-kind=media]:has(.subs[hidden]) .identity { flex-basis:3em }
@@ -89,6 +90,6 @@ ha-card[data-control-kind=media]:has(.subs[hidden]) .identity { flex-basis:3em }
 }
 ${selectorStyles}
 input[type=range] { width:clamp(50px,15vw,80px); margin:0; accent-color:var(--accent); }
-.mode-badge { position:absolute; z-index:2; inset-inline-start:-4px; bottom:-4px; width:14px; height:14px; background:var(--surface); color:var(--primary-text-color); border:1px solid currentColor; border-radius:50%; font-size:10px; font-weight:700; pointer-events:auto; }
+.mode-badge { position:absolute; display:grid; place-items:center; z-index:2; inset-inline-start:-4px; bottom:-4px; width:14px; height:14px; background:var(--surface); color:var(--primary-text-color); border:1px solid currentColor; border-radius:50%; font-size:9px; font-weight:700; line-height:1; pointer-events:auto; }
 .mode-badge::after { content:''; position:absolute; inset:-15px; border-radius:50%; }
 `;
