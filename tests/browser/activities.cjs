@@ -84,13 +84,24 @@ for (const [width, touch] of viewports) {
     const metrics = await page.evaluate(() => {
       const {root} = window.activityFixture;
       const rail = root.querySelector('.rail'), first = rail.children[0];
+      const main = first.querySelector('.main'), command = first.querySelector('.command');
+      const range = document.createRange();
+      const textWidth = Math.max(...[...main.querySelectorAll('.name, .detail')].map(label => {
+        range.selectNodeContents(label);
+        return range.getBoundingClientRect().width;
+      }));
+      const tileStyle = getComputedStyle(first);
+      const tileSpacing = ['borderLeftWidth', 'borderRightWidth', 'paddingLeft', 'paddingRight', 'columnGap']
+        .reduce((sum, property) => sum + parseFloat(tileStyle[property]), 0);
+      const contentWidth = textWidth + main.querySelector('.art').getBoundingClientRect().width
+        + parseFloat(getComputedStyle(main).columnGap) + command.getBoundingClientRect().width + tileSpacing;
       return {
         height: root.querySelector('.carousel').offsetHeight,
         railHeight: rail.clientHeight, railContentHeight: rail.scrollHeight,
         contentOverflow: [...rail.children].some(el => el.scrollWidth > el.clientWidth),
         documentWidth: document.documentElement.scrollWidth,
-        buttonHeight: first.querySelector('.command').offsetHeight,
-        firstWidth: first.getBoundingClientRect().width, railWidth: rail.clientWidth
+        buttonHeight: command.offsetHeight,
+        firstWidth: first.getBoundingClientRect().width, contentWidth
       };
     });
     assert.equal(metrics.height, 52);
@@ -98,7 +109,7 @@ for (const [width, touch] of viewports) {
     assert.equal(metrics.contentOverflow, false);
     assert.equal(metrics.documentWidth, width);
     assert.equal(metrics.buttonHeight, 44);
-    assert.ok(metrics.firstWidth < metrics.railWidth / 2);
+    assert.ok(Math.abs(metrics.firstWidth - metrics.contentWidth) < 2, JSON.stringify(metrics));
     await page.getByRole('button', {name: 'Éteindre · Télévision', exact: true}).press('Enter');
     await page.getByRole('button', {name: 'Mettre en pause · Lecteur', exact: true}).press('Space');
     await page.getByRole('slider', {name: 'Volume · Amplificateur', exact: true}).press('ArrowRight');
