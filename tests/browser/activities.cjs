@@ -215,8 +215,9 @@ test('Activities keep their text and compact widths when album artwork loads', {
     const command = tile.querySelector('.command');
     const tileBox = tile.getBoundingClientRect();
     const imageBox = artwork.getBoundingClientRect(), commandBox = command.getBoundingClientRect();
+    const fillInset = parseFloat(getComputedStyle(command,'::before').insetInlineEnd);
     return {image:imageBox.width, command:commandBox.width, radius:getComputedStyle(artwork.parentElement).borderRadius,
-      artworkGutter:imageBox.left - tileBox.left, commandGutter:tileBox.right - commandBox.right};
+      artworkGutter:imageBox.left - tileBox.left, commandGutter:tileBox.right - commandBox.right + fillInset};
   });
   assert.equal(spacing.image,34);
   assert.equal(spacing.command,44);
