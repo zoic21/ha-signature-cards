@@ -171,7 +171,7 @@ test('calendar companion shows next and 30-day bars only on its popup route, wit
     window.calendarReads = 0;
     for (const role of ['next', 'history']) {
       const card = document.createElement('signature-irrigation');
-      card.setConfig({ ...base, role, ...(role === 'history' ? { history_presentation: 'bars' } : {}) });
+      card.setConfig({ ...base, role, ...(role === 'history' ? { history_presentation: 'bars' } : { name: 'Prochain arrosage' }) });
       card.hass = hass;
       document.querySelector('main').append(card);
     }
@@ -183,12 +183,17 @@ test('calendar companion shows next and 30-day bars only on its popup route, wit
   await page.evaluate(() => { location.hash = '#citronnier-details'; });
   const history = cards.last();
   await history.locator('.bar').first().waitFor();
+  assert.equal(await cards.first().locator('.name').innerText(), 'Prochain arrosage');
   assert.match(await cards.first().locator('.reading').innerText(), /Demain/);
   assert.equal(await history.locator('.bar').count(), 30);
   assert.deepEqual(await history.locator('.history-body .metric strong').allTextContents(), ['1', '30 min', '1 min']);
   await history.getByRole('combobox', { name: 'Période d’arrosage' }).selectOption('7');
   assert.equal(await history.locator('.bar').count(), 7);
   assert.deepEqual(await history.locator('.history-body .metric strong').allTextContents(), ['0', '0 min', '0 min']);
+  await history.evaluate(card => card.setConfig({ ...card._config, show_period_selector: false }));
+  assert.equal(await history.getByRole('combobox').count(), 0);
+  assert.equal(await history.locator('.bar').count(), 30);
+  assert.deepEqual(await history.locator('.history-body .metric strong').allTextContents(), ['1', '30 min', '1 min']);
   assert.equal(await page.evaluate(() => window.calendarReads), 1);
   await page.evaluate(() => { location.hash = ''; });
   await cards.first().waitFor({ state: 'hidden' });

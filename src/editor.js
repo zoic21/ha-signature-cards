@@ -58,6 +58,7 @@ function display(config, key) {
     case 'tile_layout': return config.tile_layout ?? 'compact';
     case 'history_presentation': return config.history_presentation ?? 'table';
     case 'history_days': return String(config.history_days ?? (config.history_presentation === 'bars' ? 30 : 7));
+    case 'show_period_selector': return config.show_period_selector !== false;
     case 'secondary_attribute': return config.secondary?.attribute;
     case 'activity_information_mode': return activityInformationMode(config);
     case 'visibility_preset': return visibilityPreset(config.visibility);
@@ -200,7 +201,7 @@ function field(name, lng, options) {
   else if (name === 'lights') selector={entity:{domain:'light',multiple:true}};
   else if (['information','scenes','palette'].includes(name)) selector={object:{}};
   else if (name === 'icon') selector = {icon:{}};
-  else if (['alert_badge','hide_empty','auto_height','show_state','media_progress'].includes(name)) selector = {boolean:{}};
+  else if (['alert_badge','hide_empty','auto_height','show_state','media_progress','show_period_selector'].includes(name)) selector = {boolean:{}};
   else if (name.endsWith('_action')) selector = {ui_action:{}};
   else selector = {text:{}};
   return {name, label:labels[name][lng], selector};
@@ -547,7 +548,7 @@ class SignatureCardEditor extends HTMLElement {
       activityInformationMode(item || {}), activityInformationFields(item || {}).map(spec=>spec?.entity),
       item?.control === 'action'];
     const structure = JSON.stringify([this._language, kind, config.mode, config.role, activities && config.presentation,
-      config.media_layout, config.entity?.startsWith('media_player.'),
+      config.media_layout, config.history_presentation, config.entity?.startsWith('media_player.'),
       Array.isArray(list) ? list.map((row,index) => [!!(row?.buttons || row?.group), activityStructure(row),
         nav && !!row?.tap_action && row.tap_action.action !== 'navigate', measurements.get(index)]) : typeof list,
       !!config.sub_button, this._draft && activityStructure(this._draft)]);

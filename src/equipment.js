@@ -532,11 +532,13 @@ function displayIrrigation(v, role, config, hass, reader, historyDays) {
   const status = reader.status,
     ready = status === "ready";
   if (v.kind === "irrigation-history-bars") {
-    if (!v.summary || v.locale !== locale || v.historyDays !== historyDays) {
+    const showPeriodSelector = config.show_period_selector !== false;
+    if (!v.summary || v.locale !== locale || v.historyDays !== historyDays || v.showPeriodSelector !== showPeriodSelector) {
       v.summary?.section.remove();
-      v.summary = mountWateringHistory(v.card, locale, historyDays);
+      v.summary = mountWateringHistory(v.card, locale, historyDays, showPeriodSelector);
       v.locale = locale;
       v.historyDays = historyDays;
+      v.showPeriodSelector = showPeriodSelector;
     }
     v.card.style.setProperty("--accent", resolveAccent(config.color, "#4caf50"));
     v.summary.update({ events: history, status, logging, now, zone: tz });
@@ -590,7 +592,7 @@ function displayIrrigation(v, role, config, hass, reader, historyDays) {
       v.button.style.setProperty("--accent", resolveAccent(config.color, ready ? "#29958a" : "#818181"));
       text(
         v.title,
-        trans(hass, "Prochain arrosage prévu", "Next irrigation"),
+        config.name || trans(hass, "Prochain arrosage prévu", "Next irrigation"),
       );
       const paused = hass.states?.[config.station_entity]?.state === "off";
       const day = !paused && ready && next ? irrigationDay(next.start, tz) : null;

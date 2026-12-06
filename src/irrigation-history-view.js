@@ -47,19 +47,21 @@ export function periodSelect(parent, label, options, current, onChoose) {
   update(String(current));
 }
 
-export function mountWateringHistory(parent, locale, maxDays) {
+export function mountWateringHistory(parent, locale, maxDays, showPeriodSelector = true) {
   const t = (fr, en) => locale.startsWith('fr') ? fr : en;
   const section = node('section', 'section history watering-history', parent);
   const heading = node('div', 'row', section);
   text(node('h3', '', heading), t('Historique d’arrosage', 'Watering history'));
   let days = maxDays, snapshot, previous;
-  periodSelect(heading, t('Période d’arrosage', 'Watering history period'), [
-    [1, t('Hier', 'Yesterday')], [3, t('3 derniers jours', 'Last 3 days')],
-    [7, t('7 derniers jours', 'Last 7 days')], [30, t('30 derniers jours', 'Last 30 days')],
-  ].filter(([period]) => period <= maxDays), days, period => {
-    days = period;
-    if (snapshot) update(snapshot);
-  });
+  if (showPeriodSelector) {
+    periodSelect(heading, t('Période d’arrosage', 'Watering history period'), [
+      [1, t('Hier', 'Yesterday')], [3, t('3 derniers jours', 'Last 3 days')],
+      [7, t('7 derniers jours', 'Last 7 days')], [30, t('30 derniers jours', 'Last 30 days')],
+    ].filter(([period]) => period <= maxDays), days, period => {
+      days = period;
+      if (snapshot) update(snapshot);
+    });
+  }
   const stats = node('div', 'history-body', section);
   const reading = label => {
     const metric = node('div', 'metric', stats);

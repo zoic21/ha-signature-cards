@@ -12,6 +12,7 @@ export const equipmentLabels = {
   tile_layout:['Format de la tuile','Tile layout'],
   history_presentation:['Présentation de l’historique','History presentation'],
   history_days:['Période maximale du calendrier','Calendar window'],
+  show_period_selector:['Afficher les choix de période du graphique','Show chart period choices'],
   conductivity_entity:['Conductivité du sol (EC)','Soil conductivity (EC)'],
   station_entity:['Interrupteur de la station OpenSprinkler','OpenSprinkler station switch'],
   running_entity:['Arrosage en cours','Watering in progress'],
@@ -54,7 +55,7 @@ export function equipmentFields(kind, config) {
     case 'irrigation':
       if (['weekdays','zone'].includes(config.role)) return ['role'];
       return ['role','calendar','stations','popup','logging_entity','logging_attribute','history_days',
-        ...(config.role === 'history' ? ['history_presentation'] : []),
+        ...(config.role === 'history' ? ['history_presentation',...(config.history_presentation === 'bars' ? ['show_period_selector'] : [])] : []),
         ...(!config.role || config.role === 'next' ? ['station_entity'] : [])];
     case 'hue': return ['mode',...(config.mode === 'popup'? ['lights','scenes'] : config.mode === 'scene' ? ['palette','selected'] : [])];
     default:return [];

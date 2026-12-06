@@ -100,7 +100,7 @@ test('Hue brightness state updates in a light tile, animation and a nested group
 test('visible irrigation roles share the calendar reader, hide correct companions and preserve 44px weekday targets',{skip},async t=>{
   const page=await start(t);
   await page.evaluate(()=>{
-    for(const role of ['next','history','empty'])window.qa.add({type:'custom:signature-irrigation',role,name:'Potager',calendar:'calendar.test',logging_entity:'switch.logs',stations:['zone']});
+    for(const role of ['next','history','empty'])window.qa.add({type:'custom:signature-irrigation',role,calendar:'calendar.test',logging_entity:'switch.logs',stations:['zone']});
     window.qa.add({type:'custom:signature-irrigation',role:'weekdays',name:'Jours',sub_buttons:['L','M','M','J','V','S','D'].map((name,i)=>({name,entity:'switch.pump',...(i===6?{show_icon:false}:{}),tap_action:{action:'toggle'}}))});
     window.qa.add({type:'custom:signature-irrigation',role:'history',calendar:'calendar.test',stations:['Zone'],popup:'#unused'});
   });
