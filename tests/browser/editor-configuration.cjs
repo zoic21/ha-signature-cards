@@ -5,46 +5,49 @@ const {build} = require('esbuild');
 const source = process.env.SIGNATURE_BUBBLE_SOURCE;
 const fixture = source && require(path.resolve(source, 'styles/test/browser.cjs')).fixture;
 
-test('editor keeps action-only buttons and migrated destinations while changing layouts', {skip:!source}, async t => {
+test('editor keeps action-only buttons and migrated destinations in the dedicated editors', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
   const {outputFiles} = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
   await page.addScriptTag({content:outputFiles[0].text});
   const result = await page.evaluate(() => {
     customElements.define('ha-form',class extends HTMLElement {});
-    const editor = customElements.get('signature-card').getConfigElement();
-    editor.hass = {language:'fr',states:{},connection:{},user:{id:'qa'}};
+    let editor = customElements.get('signature-compact').getConfigElement();
+    const hass = {language:'fr',states:{},connection:{},user:{id:'qa'}};
+    editor.hass = hass;
     document.body.append(editor);
     let config;
     editor.addEventListener('config-changed',e=>{config=e.detail.config;});
-    const root = editor.shadowRoot;
+    let root = editor.shadowRoot;
     const field = (name, container=root) => [...container.querySelectorAll('ha-form')].find(f=>f.schema.some(s=>s.name===name));
     function set(form, key, value) {
       form.data = {...form.data,[key]:value};
       form.dispatchEvent(new CustomEvent('value-changed',{detail:{value:form.data},bubbles:true,composed:true}));
     }
-    editor.setConfig({layout:'compact',entity:'light.test'});
+    editor.setConfig({type:'custom:signature-compact',entity:'light.test'});
     root.querySelector('section > button').click();
     const row = root.querySelector('details[data-key="sub_buttons0"]');
     set(field('type',row),'name','Actions');
     set(field('tap_action',row),'tap_action',{action:'navigate',navigation_path:'#lights'});
     const button = config.sub_buttons[0];
-    const original = {layout:'navigation',items:[{name:'Home',tap_action:{action:'navigate',navigation_path:'#old',navigation_replace:true}}]};
-    editor.setConfig(original);
+    const original = {type:'custom:signature-navigation',items:[{name:'Home',tap_action:{action:'navigate',navigation_path:'#old',navigation_replace:true}}]};
+    const nav = customElements.get('signature-navigation').getConfigElement();
+    nav.hass = hass;
+    nav.setConfig(original);
+    editor.replaceWith(nav);
+    editor = nav;
+    editor.addEventListener('config-changed',e=>{config=e.detail.config;});
+    root = editor.shadowRoot;
     const pathField = field('path');
     const usesViewPicker = !!pathField.schema.find(f=>f.name==='path').selector.navigation;
     const previousPath = pathField.data.path;
     set(field('path'),'path','#lights');
     root.querySelector('section > button').click();
     set(field('path',root.querySelector('[data-key="items1"]')),'path','#second');
-    set(field('family'),'family','activities');set(field('family'),'family','structure');set(field('layout'),'layout','navigation');
-    const destinations = config.items;
-    editor.setConfig({layout:'navigation',items:[]});
-    set(field('family'),'family','activities');set(field('family'),'family','structure');set(field('layout'),'layout','navigation');
-    return {button,previousPath,usesViewPicker,destinations,newEditorCount:config.items.length};
+    return {button,previousPath,usesViewPicker,destinations:config.items};
   });
   assert.deepEqual(result,{
     button:{name:'Actions',tap_action:{action:'navigate',navigation_path:'#lights'}},previousPath:'#old',usesViewPicker:true,
-    destinations:[{name:'Home',tap_action:{action:'navigate',navigation_path:'#lights',navigation_replace:true}},{path:'#second'}],newEditorCount:0,
+    destinations:[{name:'Home',tap_action:{action:'navigate',navigation_path:'#lights',navigation_replace:true}},{path:'#second'}],
   });
 });
 
@@ -54,13 +57,13 @@ test('room editor changes the displayed legacy measurement and can hide or clear
   await page.addScriptTag({content:outputFiles[0].text});
   const result = await page.evaluate(async () => {
     customElements.define('ha-form',class extends HTMLElement {});
-    const editor = customElements.get('signature-card').getConfigElement();
-    const card = document.createElement('signature-card');
+    const editor = customElements.get('signature-room').getConfigElement();
+    const card = document.createElement('signature-room');
     const hass = {language:'fr',connection:{},states:{
       'sensor.legacy':{state:'20',attributes:{unit_of_measurement:'°C'}},
       'sensor.selected':{state:'24',attributes:{unit_of_measurement:'°C'}},
     }};
-    const initial = {layout:'room',entity:'sensor.legacy',sub_buttons:[
+    const initial = {type:'custom:signature-room',entity:'sensor.legacy',sub_buttons:[
       {entity:'sensor.legacy',css_class:'room-temperature',tap_action:{action:'more-info'}},
       {entity:'light.room',name:'Lumière'},
     ]};
@@ -109,14 +112,14 @@ test('activity settings edit conditions, multiple readings and a distinct button
   const result = await page.evaluate(async () => {
     customElements.define('ha-form',class extends HTMLElement {});
     customElements.define('ha-card-conditions-editor',class extends HTMLElement {});
-    const editor = customElements.get('signature-card').getConfigElement();
+    const editor = customElements.get('signature-activities').getConfigElement();
     editor.hass = {language:'fr',states:{},connection:{},user:{id:'qa'}};
     document.body.append(editor);
     const tap_action = {action:'navigate',navigation_path:'/lovelace/printer'};
     const original = {condition:'state',entity:'sensor.printer',state_not:'offline'};
     let config;
     editor.addEventListener('config-changed',event=>{config=event.detail.config;});
-    editor.setConfig({layout:'activities',items:[{entity:'sensor.printer',visibility:[original],tap_action}]});
+    editor.setConfig({type:'custom:signature-activities',items:[{entity:'sensor.printer',visibility:[original],tap_action}]});
     const details = key => editor.shadowRoot.querySelector('details[data-key="'+key+'"]');
     const form = (container,key) => [...container.querySelectorAll('ha-form')].find(el=>el.schema.some(field=>field.name===key));
     const set = (container,key,value) => {

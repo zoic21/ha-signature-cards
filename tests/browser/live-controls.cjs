@@ -7,10 +7,10 @@ const bundle = process.env.SIGNATURE_TEST_BUNDLE || path.resolve(__dirname, '../
 
 async function dashboard(t) {
   const page = await fixture(t, {prepare:null});
-  await page.setContent('<signature-card></signature-card>');
+  await page.setContent('<main></main>');
   await page.addScriptTag({path:bundle,type:'module'});
   await page.evaluate(() => {
-    const host = document.querySelector('signature-card');
+    let host;
     const events = window.commands = [];
     document.addEventListener('hass-action', e => events.push(e.detail.config.tap_action));
     const make = (entity_id,state,attributes) => ({entity_id,state,attributes});
@@ -21,7 +21,15 @@ async function dashboard(t) {
         media_position:60,media_duration:150,media_position_updated_at:new Date(Date.now()-65000).toISOString()}),
     };
     const hass={states,user:{id:'qa'},connection:{},language:'fr'};
-    window.mount = config => {host.setConfig(config);host.hass=hass;};
+    window.mount = config => {
+      const tag = config.type.slice(7);
+      if (host?.localName !== tag) {
+        host = document.createElement(tag);
+        document.querySelector('main').replaceChildren(host);
+      }
+      host.setConfig(config);
+      host.hass = hass;
+    };
     window.state = (id,state,attributes) => {const old=host.hass;host.hass={...old,states:{...old.states,[id]:make(id,state,attributes)}};};
   });
   return page;
@@ -29,14 +37,14 @@ async function dashboard(t) {
 
 test('Compact shows the selected option and the humidifier setpoint with one switch', {skip:!source}, async t => {
   const page = await dashboard(t);
-  const host = page.locator('signature-card');
-  await page.evaluate(() => window.mount({layout:'compact',entity:'input_select.house',name:'Mode',show_state:false}));
+  const host = page.locator('signature-compact');
+  await page.evaluate(() => window.mount({type:'custom:signature-compact',entity:'input_select.house',name:'Mode',show_state:false}));
   assert.equal(await host.locator('.select-face .caption').textContent(), 'Présent');
   assert.equal(await host.locator('.secondary').isVisible(), false);
 
   await page.evaluate(() => {
     const entity = 'humidifier.test';
-    window.mount({layout:'compact',entity,controls:'humidity',show_state:false,sub_buttons_position:'end',
+    window.mount({type:'custom:signature-compact',entity,controls:'humidity',show_state:false,sub_buttons_position:'end',
       sub_buttons:[{type:'switch',entity}]});
     window.state(entity,'on',{humidity:55,current_humidity:42,min_humidity:30,max_humidity:60,target_humidity_step:5});
   });
@@ -56,15 +64,15 @@ test('Compact shows the selected option and the humidifier setpoint with one swi
 test('a cancelled PIN restores the reported selection, volume and brightness without a backend update', {skip:!source}, async t => {
   const page=await dashboard(t);
   const cases=[
-    [{layout:'compact',entity:'input_select.house'},'select','Présent','Absent'],
-    [{layout:'room',sub_buttons:[{type:'select',entity:'input_select.house'}]},'select','Présent','Absent'],
-    [{layout:'panel',entity:'media_player.lounge'},'input[type=range]','40','0'],
-    [{layout:'compact',preset:'hue',mode:'brightness',entity:'light.lounge'},'input[type=range]','50','0'],
+    [{type:'custom:signature-compact',entity:'input_select.house'},'select','Présent','Absent'],
+    [{type:'custom:signature-room',sub_buttons:[{type:'select',entity:'input_select.house'}]},'select','Présent','Absent'],
+    [{type:'custom:signature-panel',entity:'media_player.lounge'},'input[type=range]','40','0'],
+    [{type:'custom:signature-hue',mode:'brightness',entity:'light.lounge'},'input[type=range]','50','0'],
   ];
   const readings=[];
   for(const [config,selector,before,requested] of cases){
     await page.evaluate(config=>window.mount({...config,pin:{code:'1234'}}),config);
-    const control=page.locator('signature-card').locator(selector);
+    const control=page.locator(config.type.slice(7)).locator(selector);
     assert.equal(await control.inputValue(),before);
     const request = async () => {
       if(selector==='select')await control.selectOption(requested);
@@ -78,9 +86,9 @@ test('a cancelled PIN restores the reported selection, volume and brightness wit
   }
   assert.deepEqual(await page.evaluate(()=>window.commands),[]);
   assert.deepEqual(readings,cases.map(c=>c[2]));
-  const control = page.locator('signature-card input[type=range]');
+  const control = page.locator('signature-hue input[type=range]');
   assert.equal(await control.evaluate(el=>el.style.getPropertyValue('--brightness')),'50%');
-  assert.equal(await page.locator('signature-card .brightness output').textContent(),'50 %');
+  assert.equal(await page.locator('signature-hue .brightness output').textContent(),'50 %');
   await control.press('Home');
   const input = page.getByRole('dialog').locator('input');
   await input.focus(); await input.pressSequentially('1234'); await input.press('Enter');
@@ -89,7 +97,7 @@ test('a cancelled PIN restores the reported selection, volume and brightness wit
   ]);
   await page.evaluate(()=>window.state('light.lounge','off',{supported_color_modes:['brightness']}));
   assert.equal(await control.inputValue(),'0');
-  assert.equal(await page.locator('signature-card .brightness output').textContent(),'0 %');
+  assert.equal(await page.locator('signature-hue .brightness output').textContent(),'0 %');
 });
 
 test('the carousel uses the same elapsed playback time as the player and freezes on pause', {skip:!source}, async t => {
@@ -97,10 +105,10 @@ test('the carousel uses the same elapsed playback time as the player and freezes
   await page.clock.install({time:new Date('2026-02-05T12:00:00Z')});
   await page.clock.pauseAt(new Date('2026-02-05T12:00:01Z'));
   await page.evaluate(()=>{
-    window.mount({layout:'activities',items:[{entity:'media_player.lounge'}]});
+    window.mount({type:'custom:signature-activities',items:[{entity:'media_player.lounge'}]});
     window.state('media_player.lounge','playing',{media_title:'Concert',media_position:60,media_duration:150,media_position_updated_at:new Date(Date.now()-65000).toISOString()});
   });
-  const detail=page.locator('signature-card .detail');
+  const detail=page.locator('signature-activities .detail');
   assert.equal(await detail.textContent(),'Concert · 2:05');
   await page.clock.runFor(2000);
   assert.equal(await detail.textContent(),'Concert · 2:07');
@@ -115,13 +123,13 @@ test('the carousel uses the same elapsed playback time as the player and freezes
 test('compact reserves space for wrapped commands and bounds portraits before styles arrive', {skip:!source}, async t => {
   const page = await dashboard(t);
   await page.evaluate(() => {
-    window.mount({layout:'compact',commands_only:true,sub_buttons:[
+    window.mount({type:'custom:signature-compact',commands_only:true,sub_buttons:[
       {entity:'person.sample',show_icon:true,show_name:true,name:'Présence'},
       {entity:'input_select.house',icon:'mdi:power',show_icon:false,show_name:true,name:'Lun'}
     ]});
     window.state('person.sample','home',{entity_picture:'https://example.test/portrait.svg'});
   });
-  const result = await page.locator('signature-card').evaluate(host => {
+  const result = await page.locator('signature-compact').evaluate(host => {
     const card = host.shadowRoot.querySelector('ha-card');
     const icon = card.querySelector('.sub-icon');
     return {rows:host.getGridOptions().rows, size:[icon.offsetWidth,icon.offsetHeight],

@@ -32,11 +32,11 @@ async function setup(t, width = 1024, touch = false) {
   const page = await fixture(t, {
     prepare: null, viewport: {width, height: 720}, hasTouch: touch, reducedMotion: 'reduce'
   });
-  await page.setContent('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}</style><main><signature-card></signature-card></main>');
+  await page.setContent('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}</style><main><signature-activities></signature-activities></main>');
   await page.addScriptTag({path: bundle, type: 'module'});
   await page.evaluate(async () => {
-    await customElements.whenDefined('signature-card');
-    const card = document.querySelector('signature-card');
+    await customElements.whenDefined('signature-activities');
+    const card = document.querySelector('signature-activities');
     const tv = 'media_player.television', player = 'media_player.streamer', amp = 'media_player.receiver';
     const subscriptions = [], unsubscribed = [], actions = [], visibility = [];
     const make = (entity_id, state, attributes) => ({entity_id, state, attributes});
@@ -69,7 +69,7 @@ async function setup(t, width = 1024, touch = false) {
       card.hass = hass;
       await tick();
     };
-    await configure({layout: 'activities', items: [{entity: tv}, {entity: player}, {entity: amp}]});
+    await configure({type:'custom:signature-activities', items: [{entity: tv}, {entity: player}, {entity: amp}]});
     window.activityFixture = {card, root: card.shadowRoot, tv, player, amp, tick, configure, update,
       actions, entities, visibility, subscriptions, unsubscribed};
   });
@@ -134,9 +134,9 @@ test('Activities size to their labels, page by the next tile and open the correc
       {entity:tv,name:'Téléviseur de la chambre',control:'none'},
     ];
     const widths = () => [...root.querySelectorAll('.activity')].map(tile=>tile.getBoundingClientRect().width);
-    await configure({layout:'activities',items:items.slice(0,1)});
+    await configure({type:'custom:signature-activities',items:items.slice(0,1)});
     const single = widths()[0];
-    await configure({layout:'activities',items});
+    await configure({type:'custom:signature-activities',items});
     return {single,widths:widths()};
   });
   assert.equal(sizes.single,sizes.widths[0]);
@@ -217,7 +217,7 @@ test('Activities keep their text and compact widths when album artwork loads', {
     await update(progress, {state: '8', attributes: {unit_of_measurement: '%'}});
     await update(end, {state: '2026-12-05T21:40:00', attributes: {}});
     await update(player, {attributes: {media_title: 'So Easy (To Fall In Love)', media_position: 85}});
-    await configure({layout: 'activities', items: [
+    await configure({type:'custom:signature-activities', items: [
       {entity: printer, name: 'H2S', illustration, information: [{entity: progress}, {entity: end, format: 'time', prefix: 'Fin '}]},
       {entity: player, name: 'HomePod Salon', illustration: {...illustration, index: 3, media_artwork: true}, control: 'play_pause'},
     ]});
@@ -294,7 +294,7 @@ test('Playback ticks preserve the activity width and the position of the next ti
   await page.clock.install({time:new Date('2026-12-05T20:00:00Z')});
   await page.evaluate(async () => {
     const {configure,player,tv} = window.activityFixture;
-    await configure({layout:'activities',items:[{entity:player},{entity:tv}]});
+    await configure({type:'custom:signature-activities',items:[{entity:player},{entity:tv}]});
   });
   const read = () => page.evaluate(() => {
     const [tile,next] = window.activityFixture.root.querySelectorAll('.activity');
@@ -342,7 +342,7 @@ test('Jinja refresh preserves focus, condition results and subscriptions until r
     const items = [amp, tv].map(entity => ({
       entity, name: '{{ states("sensor.title") }}', visibility: [{condition: 'template', value_template: '{{ true }}'}]
     }));
-    await configure({layout: 'activities', hide_empty: true, items});
+    await configure({type:'custom:signature-activities', hide_empty: true, items});
     const backend = () => subscriptions.filter(entry => entry.message.type === 'subscribe_condition');
     const cond = backend()[0];
     const initial = card.hidden;

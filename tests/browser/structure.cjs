@@ -26,7 +26,7 @@ async function mount(t, width = 390, sidebar = 0) {
     const actions = [];
     host.addEventListener("hass-action",e=>actions.push(e.detail.config.tap_action));
     Object.assign(window,{host,root,hass,watchers,actions});
-    window.draw = config => (config.layout === "navigation" ? renderNavigation : renderHeader)(root,config,hass);
+    window.draw = config => (config.type === "custom:signature-navigation" ? renderNavigation : renderHeader)(root,config,hass);
     window.dispose = () => disposeStructure(root);
   });
   return page;
@@ -34,7 +34,7 @@ async function mount(t, width = 390, sidebar = 0) {
 
 test("Header matches page and section dimensions, preserves selection and keyboard routing", {skip}, async t => {
   const page = await mount(t);
-  const config = {layout:"header",name:"Maison",sub_buttons:[
+  const config = {type:"custom:signature-header",name:"Maison",sub_buttons:[
     {entity:"input_select.mode",type:"select",icon:"mdi:home"},
     {name:"Settings",icon:"mdi:cog",path:"#settings"}
   ]};
@@ -48,14 +48,14 @@ test("Header matches page and section dimensions, preserves selection and keyboa
   assert.equal(await page.evaluate(()=>actions.at(-1).navigation_path),"#settings");
   await page.setViewportSize({width:1024,height:768});
   assert.equal(await page.locator("h1").evaluate(e=>getComputedStyle(e).fontSize),"38px");
-  await page.evaluate(()=>draw({layout:"header",variant:"section",name:"Confort",icon:"mdi:home-thermometer"}));
+  await page.evaluate(()=>draw({type:"custom:signature-header",variant:"section",name:"Confort",icon:"mdi:home-thermometer"}));
   assert.equal((await page.locator("ha-card").boundingBox()).height,32);
   assert.equal(await page.locator("h2").evaluate(e=>getComputedStyle(e).fontSize),"18px");
 });
 
 for (const [width,sidebar] of [[390,0],[1024,180]]) test("Floating footer, route and popup at "+width+"px",{skip},async t => {
   const page = await mount(t,width,sidebar);
-  await page.evaluate(()=>draw({layout:"navigation",items:[
+  await page.evaluate(()=>draw({type:"custom:signature-navigation",items:[
     {name:"Maison",icon:"mdi:home",path:"/lovelace/home"},
     {name:"Étage",icon:"mdi:home-floor-1",path:"/lovelace/floor"},
     {name:"Popup",icon:"mdi:cog",path:"#settings"}
@@ -88,7 +88,7 @@ for (const [width,sidebar] of [[390,0],[1024,180]]) test("Floating footer, route
 test("conditional shortcuts publish once, retain their original PIN index and unsubscribe", {skip}, async t=>{
   const page=await mount(t);
   await page.evaluate(()=>{
-    draw({layout:"navigation",items:[
+    draw({type:"custom:signature-navigation",items:[
       {entity:"switch.other",visibility:[{condition:"state",entity:"switch.other",state:"on"}]},
       {name:"Condition",path:"#condition",icon:"mdi:clock",visibility:[{condition:"time",after:"11:00"}]}
     ]});
@@ -123,7 +123,7 @@ test("Floating navigation leaves the end of the dashboard reachable and releases
     view.append(layout);
     container.append(view);
     panel.append(container);
-    const options = {layout:"navigation",footer_bottom_offset:34,items:[{name:"Maison",path:"/lovelace/home"}]};
+    const options = {type:"custom:signature-navigation",footer_bottom_offset:34,items:[{name:"Maison",path:"/lovelace/home"}]};
     const space = () => view.lastElementChild === layout ? 0 : view.lastElementChild.offsetHeight;
     const end = options => {
       draw(options);

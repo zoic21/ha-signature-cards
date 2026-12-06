@@ -97,7 +97,7 @@ function mount(root) {
   }
   async function refresh() {
     clearTimeout(view.timer);
-    if (!view.config || (view.config.popup && !root.host.preview && !root.host.editMode && location.hash !== view.config.popup)) return;
+    if (!view.config?.entity || (view.config.popup && !root.host.preview && !root.host.editMode && location.hash !== view.config.popup)) return;
     if (view.pending) return;
     const now = Date.now(), age = now - (view.lastRead || 0);
     const stamp = view.hass.states?.[view.config.entity]?.last_updated;
@@ -132,5 +132,6 @@ export function renderHistory(root,config,hass) {
   let view = views.get(root);
   if (!view || view.config !== config) { disposeHistory(root); view = mount(root); }
   view.config = config; view.hass = hass;
+  if (!config.entity) view.rows = [];
   view.paint(); view.refresh();
 }

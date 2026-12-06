@@ -8,7 +8,7 @@ async function validateEditor(page, base, photo) {
     const existing=(await hass.callWS({type:'lovelace/dashboards/list'})).find(entry=>entry.url_path===dashboard);
     if(existing && existing.title!==marker) throw Error('A different dashboard already uses the fixture path');
     if(!existing) await hass.callWS({type:'lovelace/dashboards/create',url_path:dashboard,title:marker,mode:'storage',show_in_sidebar:false});
-    const config={type:'custom:signature-card',layout:'compact',entity:'light.qa_hue',name:marker,
+    const config={type:'custom:signature-flow',entity:'light.qa_hue',name:marker,
       qa_retained:{list:['unchanged']},tap_action:{action:'more-info'}};
     await hass.callWS({type:'lovelace/config/save',url_path:dashboard,
       config:{title:marker,views:[{title:'QA',path:'cards',cards:[config]}]}});
@@ -17,16 +17,9 @@ async function validateEditor(page, base, photo) {
   await page.getByRole('button',{name:/^(Edit|Modifier)$/}).click();
   const editor=page.locator('signature-card-editor');
   await editor.waitFor();
-  const choose=async (field,option)=>{
-    await editor.getByRole('button',{name:field}).first().click();
-    await page.getByRole('menuitem',{name:option,exact:true}).click();
-  };
-  await choose(/^(Famille|Family) /,/^(Météo|Weather)$/);
-  await choose(/^(Présentation|Layout) /,/^(Rose des vents|Wind rose)$/);
-  await choose(/^(Famille|Family) /,/^(Tuiles et équipements|Tiles and equipment)$/);
-  await choose(/^(Préréglage|Preset) /,/^(Éclairage Hue|Hue lighting)$/);
-  await choose(/^(Mode éclairage|Light mode)(?: |$)/,/^(Luminosité|Brightness)$/);
-  await choose(/^(Famille|Family) /,/^(Flux et bilans|Flows and balances)$/);
+  for (const name of [/^(Famille|Family)/,/^(Préréglage|Preset)/]) {
+    assert.equal(await editor.getByRole('button',{name}).count(),0);
+  }
   const fields=editor.locator('signature-data-editor');
   const sections=fields.locator('details');
   const slots=await sections.locator('summary').allTextContents();
@@ -57,13 +50,13 @@ async function validateEditor(page, base, photo) {
   await editor.waitFor({state:'detached'});
   const saved=await page.evaluate(async dashboard=>{
     const config=await document.querySelector('home-assistant').hass.callWS({type:'lovelace/config',url_path:dashboard});
-    const card=config.views[0].cards[0];return {layout:card.layout,slotNames:Object.values(card.slots||{}).map(slot=>slot.name),
+    const card=config.views[0].cards[0];return {type:card.type,slotNames:Object.values(card.slots||{}).map(slot=>slot.name),
       keep:card.qa_retained,action:card.tap_action,pin:card.pin?.code_hash,plain:card.pin?.code,rules:card.reactions?.rules?.length};
   },dashboard);
-  assert.equal(saved.layout,'flow');assert.deepEqual(saved.slotNames,[1,2,3,4,5,6].map(n=>'QA slot '+n));
+  assert.equal(saved.type,'custom:signature-flow');assert.deepEqual(saved.slotNames,[1,2,3,4,5,6].map(n=>'QA slot '+n));
   assert.deepEqual(saved.keep,{list:['unchanged']});assert.deepEqual(saved.action,{action:'more-info'});
   assert.equal(saved.pin,crypto.createHash('sha256').update(temporary).digest('hex'));assert.equal(saved.plain,undefined);
   assert.equal(saved.rules,1);
-  return {savedLayout:saved.layout,slots:saved.slotNames.length,retainedUnknownField:true,rules:1,pinStoredAsHash:true};
+  return {savedType:saved.type,slots:saved.slotNames.length,retainedUnknownField:true,rules:1,pinStoredAsHash:true};
 }
 module.exports={validateEditor};

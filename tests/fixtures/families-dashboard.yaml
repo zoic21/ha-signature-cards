@@ -8,8 +8,7 @@ views:
   cards:
   - type: vertical-stack
     cards:
-    - type: custom:signature-card
-      layout: header
+    - type: custom:signature-header
       name: Maison
       sub_buttons:
       - name: Présent
@@ -42,14 +41,12 @@ views:
         tap_action:
           action: navigate
           navigation_path: '#activites'
-    - type: custom:signature-card
-      layout: weather
+    - type: custom:signature-weather
       presentation: strip
       entity: weather.qa_forecast
       name: Météo
       count: 3
-    - type: custom:signature-card
-      layout: activities
+    - type: custom:signature-activities
       name: Activités
       items:
       - name: Télévision
@@ -90,45 +87,38 @@ views:
         - type: vertical-stack
           cards:
           - &id001
-            type: custom:signature-card
-            layout: header
+            type: custom:signature-header
             name: Confort
             variant: section
           - &id002
             type: horizontal-stack
             cards:
-            - type: custom:signature-card
-              layout: square
+            - type: custom:signature-square
               name: Extérieur
               entity: sensor.qa_outdoor
               icon: mdi:tree
-            - type: custom:signature-card
-              layout: square
+            - type: custom:signature-square
               name: Intérieur
               entity: sensor.lab_temperature
               icon: mdi:home
           - &id003
             type: horizontal-stack
             cards:
-            - type: custom:signature-card
-              layout: square
+            - type: custom:signature-square
               name: Pluie
               entity: sensor.qa_rain
               icon: mdi:weather-rainy
-            - type: custom:signature-card
-              layout: square
+            - type: custom:signature-square
               name: Vent
               entity: sensor.qa_wind_speed
               icon: mdi:windsock
           - &id004
-            type: custom:signature-card
-            layout: compact
+            type: custom:signature-compact
             name: Air intérieur
             entity: sensor.qa_air
             icon: mdi:air-filter
           - &id005
-            type: custom:signature-card
-            layout: compact
+            type: custom:signature-compact
             name: Présence
             show_name: false
             show_icon: false
@@ -152,13 +142,11 @@ views:
         - type: vertical-stack
           cards:
           - &id006
-            type: custom:signature-card
-            layout: header
+            type: custom:signature-header
             name: Énergie & eau
             variant: section
           - &id007
-            type: custom:signature-card
-            layout: flow
+            type: custom:signature-flow
             name: Flux
             slots: &id009
               1:
@@ -205,8 +193,7 @@ views:
               columns: 12
               rows: auto
           - &id008
-            type: custom:signature-card
-            layout: compact
+            type: custom:signature-compact
             name: Échéance atteinte
             entity: sensor.qa_charge
             icon: mdi:car-electric
@@ -225,8 +212,7 @@ views:
         - *id006
         - *id007
         - *id008
-    - type: custom:signature-card
-      layout: navigation
+    - type: custom:signature-navigation
       items:
       - name: Maison
         icon: mdi:home
@@ -566,8 +552,7 @@ views:
   sections:
   - type: grid
     cards:
-    - type: custom:signature-card
-      layout: room
+    - type: custom:signature-room
       name: Séjour
       icon: mdi:sofa
       temperature_entity: sensor.lab_temperature
@@ -587,8 +572,7 @@ views:
         rows: auto
   - type: grid
     cards:
-    - type: custom:signature-card
-      layout: panel
+    - type: custom:signature-panel
       name: Puissance
       entity: sensor.qa_power
       show_state: true
@@ -597,8 +581,7 @@ views:
         rows: auto
   - type: grid
     cards:
-    - type: custom:signature-card
-      layout: wind_rose
+    - type: custom:signature-wind-rose
       entity: input_number.qa_direction
       speed_entity: sensor.qa_wind_speed
       hours: 1
@@ -610,8 +593,7 @@ views:
     - *id007
   - type: grid
     cards:
-    - type: custom:signature-card
-      layout: energy_balance
+    - type: custom:signature-energy-balance
       imports: &id020
       - sensor.qa_grid_energy
       solar: &id021
@@ -623,8 +605,7 @@ views:
         rows: auto
   - type: grid
     cards:
-    - type: custom:signature-card
-      layout: weather
+    - type: custom:signature-weather
       presentation: summary
       entity: weather.qa_forecast
       name: Météo
@@ -634,10 +615,8 @@ views:
         rows: auto
   - type: grid
     cards:
-    - type: custom:signature-card
-      layout: compact
+    - type: custom:signature-hue
       name: Hue light
-      preset: hue
       entity: light.qa_hue
       mode: light
       grid_options:
@@ -645,10 +624,8 @@ views:
         rows: auto
   - type: grid
     cards:
-    - type: custom:signature-card
-      layout: compact
+    - type: custom:signature-hue
       name: Hue brightness
-      preset: hue
       entity: light.qa_hue
       mode: brightness
       grid_options:
@@ -656,9 +633,7 @@ views:
         rows: auto
   - type: grid
     cards:
-    - type: custom:signature-card
-      layout: compact
-      preset: irrigation
+    - type: custom:signature-irrigation
       entity: calendar.qa_garden
       sub_buttons: []
       role: next
@@ -672,9 +647,7 @@ views:
         rows: auto
   - type: grid
     cards:
-    - type: custom:signature-card
-      layout: compact
-      preset: irrigation
+    - type: custom:signature-irrigation
       entity: calendar.qa_garden
       sub_buttons: []
       role: history
@@ -688,10 +661,8 @@ views:
         rows: auto
   - type: grid
     cards:
-    - type: custom:signature-card
-      layout: compact
+    - type: custom:signature-irrigation
       name: Jours
-      preset: irrigation
       role: weekdays
       show_icon: false
       show_state: false
@@ -707,8 +678,7 @@ views:
         rows: auto
   - type: grid
     cards:
-    - type: custom:signature-card
-      layout: compact
+    - type: custom:signature-compact
       entity: input_boolean.qa_pin
       name: PIN QA
       tap_action:
@@ -720,8 +690,7 @@ views:
         rows: auto
   - type: grid
     cards:
-    - type: custom:signature-card
-      layout: header
+    - type: custom:signature-header
       name: Réactions QA
       reactions:
         rules:
@@ -744,8 +713,7 @@ views:
   sections:
   - type: grid
     cards:
-    - type: custom:signature-card
-      layout: weather
+    - type: custom:signature-weather
       presentation: ranges
       entity: weather.qa_forecast
       name: Météo
@@ -755,8 +723,7 @@ views:
         rows: auto
   - type: grid
     cards:
-    - type: custom:signature-card
-      layout: weather
+    - type: custom:signature-weather
       presentation: ribbon
       entity: weather.qa_forecast
       name: Météo
@@ -766,10 +733,8 @@ views:
         rows: auto
   - type: grid
     cards:
-    - type: custom:signature-card
-      layout: compact
+    - type: custom:signature-hue
       name: Hue scene
-      preset: hue
       entity: scene.qa_evening
       mode: scene
       selected: true
@@ -779,10 +744,8 @@ views:
         rows: auto
   - type: grid
     cards:
-    - type: custom:signature-card
-      layout: compact
+    - type: custom:signature-hue
       name: Hue animation
-      preset: hue
       entity: light.qa_hue
       mode: animation
       sub_buttons:
@@ -809,10 +772,8 @@ views:
         rows: auto
   - type: grid
     cards:
-    - type: custom:signature-card
-      layout: compact
+    - type: custom:signature-hue
       name: Hue popup
-      preset: hue
       entity: light.qa_hue
       mode: popup
       lights:
@@ -822,9 +783,7 @@ views:
         rows: auto
   - type: grid
     cards:
-    - type: custom:signature-card
-      layout: compact
-      preset: irrigation
+    - type: custom:signature-irrigation
       entity: calendar.qa_garden
       sub_buttons: []
       role: empty
@@ -838,8 +797,7 @@ views:
         rows: auto
   - type: grid
     cards:
-    - type: custom:signature-card
-      layout: panel
+    - type: custom:signature-panel
       name: heading
       entity: sensor.qa_power
       variant: heading
@@ -848,8 +806,7 @@ views:
         rows: auto
   - type: grid
     cards:
-    - type: custom:signature-card
-      layout: panel
+    - type: custom:signature-panel
       name: strip
       entity: sensor.qa_power
       variant: strip
@@ -858,8 +815,7 @@ views:
         rows: auto
   - type: grid
     cards:
-    - type: custom:signature-card
-      layout: room
+    - type: custom:signature-room
       name: illustrated
       entity: sensor.qa_power
       room_mode: illustrated

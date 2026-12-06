@@ -1,3 +1,4 @@
+import {cardKind} from './cards.js';
 import {setFormValues} from './form-values.js';
 // Fields are projected from the raw Lovelace config. Only edited fields are written back.
 const same = (left, right) => left === right || JSON.stringify(left) === JSON.stringify(right);
@@ -203,7 +204,7 @@ class SignatureDataEditor extends HTMLElement {
   render() {
     if (!this.isConnected || !this._hass || !this._value) return;
     const language = (this._hass.language || this._hass.locale?.language || 'en').startsWith('fr') ? 'fr' : 'en';
-    const layout = this._value.layout;
+    const layout = cardKind(this._value);
     if (this.layout !== layout || this.language !== language) {
       this.layout=layout; this.language=language;
       this.groups=[];

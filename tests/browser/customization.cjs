@@ -6,15 +6,15 @@ const fixture = source && require(path.resolve(source,'styles/test/browser.cjs')
 
 test('scoped styles, icon gestures, options and a terminal range value survive state changes', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
-  await page.setContent('<signature-card></signature-card><signature-card></signature-card>');
+  await page.setContent('<signature-compact></signature-compact><signature-compact></signature-compact>');
   await page.addScriptTag({path:path.resolve(__dirname,'../../dist/ha-signature-cards.js'),type:'module'});
   await page.evaluate(() => {
-    const [card,other] = document.querySelectorAll('signature-card');
-    const config = {entity:'sensor.target',name:'Target', styles:'ha-card{--probe:yes}',
+    const [card,other] = document.querySelectorAll('signature-compact');
+    const config = {type:'custom:signature-compact',entity:'sensor.target',name:'Target', styles:'ha-card{--probe:yes}',
       tap_action:{action:'more-info'},icon_actions:{tap_action:{action:'navigate',navigation_path:'#details'}},
       sub_buttons:[{type:'select',entity:'input_select.mode'}],
       range:{entity:'input_text.target',min:5,max:20,step:5,end_value:'Auto',unit:'W'}};
-    card.setConfig(config); other.setConfig({entity:config.entity});
+    card.setConfig(config); other.setConfig({type:'custom:signature-compact',entity:config.entity});
     const states = Object.fromEntries([['sensor.target','10',{}],['input_text.target','17',{}],
       ['input_select.mode','A',{options:['A','B']}]].map(([id,state,attributes]) => [id,{entity_id:id,state,attributes}]));
     card.hass = other.hass = {connection:{},states};
@@ -25,7 +25,7 @@ test('scoped styles, icon gestures, options and a terminal range value survive s
       card.hass = {...card.hass,states:{...card.hass.states,'input_text.target':{...current,state:value}}};
     };
   });
-  const first = page.locator('signature-card').first();
+  const first = page.locator('signature-compact').first();
   const marker = await page.locator('ha-card').evaluateAll(cards => cards.map(c => getComputedStyle(c).getPropertyValue('--probe').trim()));
   assert.deepEqual(marker,['yes','']);
   await first.locator('.icon').click();
@@ -43,11 +43,11 @@ test('scoped styles, icon gestures, options and a terminal range value survive s
 
 test('daily history reads only on opening, shows positive days and expands the table', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
-  await page.setContent('<signature-card></signature-card>');
+  await page.setContent('<signature-daily-history></signature-daily-history>');
   await page.addScriptTag({path:path.resolve(__dirname,'../../dist/ha-signature-cards.js'),type:'module'});
   await page.evaluate(() => {
-    const card = document.querySelector('signature-card');
-    card.setConfig({layout:'daily_history',entity:'sensor.energy',name:'Energy',popup:'#details',visible_rows:2,positive_only:true});
+    const card = document.querySelector('signature-daily-history');
+    card.setConfig({type:'custom:signature-daily-history',entity:'sensor.energy',name:'Energy',popup:'#details',visible_rows:2,positive_only:true});
     window.requests = [];
     card.hass = {connection:{},config:{time_zone:'Europe/Paris'},states:{},callWS:async message => {
       requests.push(message);
@@ -59,7 +59,7 @@ test('daily history reads only on opening, shows positive days and expands the t
   await page.waitForTimeout(20);
   assert.equal(await page.evaluate(()=>requests.length),0);
   await page.evaluate(()=>{location.hash='details';});
-  await page.waitForFunction(()=>document.querySelector('signature-card').shadowRoot.querySelector('tbody').rows.length===2);
+  await page.waitForFunction(()=>document.querySelector('signature-daily-history').shadowRoot.querySelector('tbody').rows.length===2);
   assert.equal(await page.evaluate(()=>requests.length),2);
   await page.locator('button.toggle').click();
   assert.equal(await page.locator('tbody tr').count(),4);
@@ -67,7 +67,7 @@ test('daily history reads only on opening, shows positive days and expands the t
 
 test('two cards share a template subscription and show a sub-button on the first true result', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
-  await page.setContent('<signature-card></signature-card><signature-card></signature-card>');
+  await page.setContent('<signature-compact></signature-compact><signature-compact></signature-compact>');
   await page.addScriptTag({path:path.resolve(__dirname,'../../dist/ha-signature-cards.js'),type:'module'});
   await page.evaluate(() => {
     window.subscriptions = [];
@@ -75,8 +75,8 @@ test('two cards share a template subscription and show a sub-button on the first
       connection:{subscribeMessage:async (cb, msg) => {
         const entry = {cb,msg}; subscriptions.push(entry); return () => entry.closed = true;
       }}};
-    for (const host of document.querySelectorAll('signature-card')) {
-      host.setConfig({layout:'compact',entity:'sensor.sample',sub_buttons:[
+    for (const host of document.querySelectorAll('signature-compact')) {
+      host.setConfig({type:'custom:signature-compact',entity:'sensor.sample',sub_buttons:[
         {name:'Remote',visibility:[{condition:'template',value_template:'{{ true }}'}]},
         {name:'Local',visibility:{condition:'state',entity:'sensor.sample',state:'1'}}]});
       host.hass = hass;
@@ -89,8 +89,8 @@ test('two cards share a template subscription and show a sub-button on the first
   await page.evaluate(()=>subscriptions[0].cb({result:true}));
   await remote.first().waitFor();
   assert.equal(await remote.count(),2);
-  await page.evaluate(()=>document.querySelector('signature-card').remove());
+  await page.evaluate(()=>document.querySelector('signature-compact').remove());
   assert.equal(await page.evaluate(()=>subscriptions[0].closed),undefined);
-  await page.evaluate(()=>document.querySelector('signature-card').remove());
+  await page.evaluate(()=>document.querySelector('signature-compact').remove());
   assert.equal(await page.evaluate(()=>subscriptions[0].closed),true);
 });

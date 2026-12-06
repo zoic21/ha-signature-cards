@@ -18,7 +18,7 @@ test("footer bounds preserve zero-valued opacity, blur, margin and bottom inset"
 });
 test("header shortcuts inherit group visibility and support class- or index-based styles", () => {
   const onlyOn = {condition:"state",entity:"switch.example",state:"on"};
-  const items = structureItems({layout:"header",sub_button:{main:[{visibility:[onlyOn],group:[{entity:"sensor.wind",
+  const items = structureItems({type:"custom:signature-header",sub_button:{main:[{visibility:[onlyOn],group:[{entity:"sensor.wind",
     css_class:"metric",name:"Vent"},{icon:"mdi:home",path:"#home"}]}]},sub_button_styles:{metric:{type:"metric"},2:{color:"teal"}}});
   assert.deepEqual(items.map(item=>item.visibility),[[onlyOn],[onlyOn]]);
   assert.equal(items[0].type,"metric");
@@ -28,6 +28,6 @@ test("header shortcuts inherit group visibility and support class- or index-base
 });
 test("native action targets remain intact during navigation migration", () => {
   const action = {action:"perform-action",perform_action:"script.turn_on",target:{entity_id:"script.test"}};
-  const items=structureItems({layout:"navigation",sub_button:{bottom:[{name:"Run",tap_action:action}]}});
+  const items=structureItems({type:"custom:signature-navigation",sub_button:{bottom:[{name:"Run",tap_action:action}]}});
   assert.equal(items[0].tap_action,action);
 });

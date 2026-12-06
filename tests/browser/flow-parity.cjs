@@ -14,9 +14,9 @@ test('Flow pauses outside the viewport or in a hidden tab and resumes with the l
   const page = await fixture(t, {prepare:null, viewport:{width:800,height:600}, reducedMotion:'no-preference'});
   await page.addScriptTag({path:bundle,type:'module'});
   await page.evaluate(() => {
-    const card = document.createElement('signature-card');
+    const card = document.createElement('signature-flow');
     card.style.cssText = 'display:block;width:500px;margin-top:1000px';
-    card.setConfig({layout:'flow', slots:{2:{name:'Grid',primary:'sensor.grid'}}});
+    card.setConfig({type:'custom:signature-flow', slots:{2:{name:'Grid',primary:'sensor.grid'}}});
     const reading = state => ({language:'en',states:{'sensor.grid':{state,attributes:{unit_of_measurement:'W'}}}});
     card.hass = reading('500');
     document.body.append(card);
@@ -64,9 +64,9 @@ test('Flow geometry, wires, texts, responsive rails and arrow directions match t
       assert.deepEqual(fixtureResult.errors, []);
       const result = await page.evaluate(async ({width}) => {
         const ctx = window.contexts.find(entry => entry._signatureFlow);
-        const card = document.createElement('signature-card');
+        const card = document.createElement('signature-flow');
         card.style.cssText = 'display:block;width:' + width + 'px';
-        card.setConfig({type:'custom:signature-card', layout:'flow', ...ctx.config.signature_flow});
+        card.setConfig({type:'custom:signature-flow', ...ctx.config.signature_flow});
         card.hass = ctx._hass;
         document.body.append(card);
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -113,8 +113,8 @@ test('Energy balance compares Recorder query, segments and accessible tooltip ag
       const bubble={card:root,elements:{mainContainer:host},config:{signature_energy_balance:options}};
       const css = new Function('hass','onTeardown','return `' + code + '`;').call(bubble, hass, fn => bubble.teardown=fn);
       const style=document.createElement('style'); style.textContent=css; shadow.append(style);
-      const card=document.createElement('signature-card');card.style.cssText='display:block;width:328px';
-      card.setConfig({type:'custom:signature-card',layout:'energy_balance',...options});card.hass=hass;document.body.append(card);
+      const card=document.createElement('signature-energy-balance');card.style.cssText='display:block;width:328px';
+      card.setConfig({type:'custom:signature-energy-balance',...options});card.hass=hass;document.body.append(card);
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       function read(container, element){
         const segments=[...container.querySelectorAll('.seb-segment')];
@@ -144,13 +144,13 @@ test('Flow routes each tap to its own target and pauses a dependent wire when th
   const page = await fixture(t);
   await page.addScriptTag({path:bundle, type:'module'});
   await page.evaluate(async () => {
-    await customElements.whenDefined('signature-card');
-    const card = document.createElement('signature-card');
+    await customElements.whenDefined('signature-flow');
+    const card = document.createElement('signature-flow');
     const hass = {language:'en', states:{
       'sensor.solar':{state:'900',attributes:{unit_of_measurement:'W'}},
       'sensor.battery':{state:'70',attributes:{unit_of_measurement:'%'}},
     }, entities:{}, connection:{}};
-    const options = {type:'custom:signature-card', layout:'flow', slots:{
+    const options = {type:'custom:signature-flow', slots:{
       4:{name:'Solar',primary:'sensor.solar',secondary:'sensor.battery',tap_action:{action:'navigate',navigation_path:'#production'}},
       5:{name:'House',primary:'sensor.solar'}}};
     card.setConfig(options);card.hass=hass;
@@ -161,7 +161,7 @@ test('Flow routes each tap to its own target and pauses a dependent wire when th
     window.testActions=[];
     card.addEventListener('hass-action', e=>window.testActions.push([e.detail.config.entity,e.detail.config.tap_action.action]));
   });
-  const tile = page.locator('signature-card').locator('.sf-slot-4');
+  const tile = page.locator('signature-flow').locator('.sf-slot-4');
   await tile.locator('.sf-icon').click();
   await tile.locator('.sf-value').focus(); await page.keyboard.press('Enter');
   await tile.locator('.sf-secondary').click();
@@ -180,11 +180,11 @@ test('Flow updates the affected meter and preserves independent alert, precision
   const page = await fixture(t);
   await page.addScriptTag({path:bundle,type:'module'});
   const observed = await page.evaluate(async () => {
-    const card = document.createElement('signature-card');
+    const card = document.createElement('signature-flow');
     const sensor = state => ({state,attributes:{unit_of_measurement:'W'}});
     const states = {'sensor.pv':sensor('10.5'),'sensor.grid':sensor('17'),'sensor.meter_direction':sensor('80')};
     const base = {language:'en',locale:{language:'en'},entities:{},states,connection:{}};
-    card.setConfig({layout:'flow',slots:{
+    card.setConfig({type:'custom:signature-flow',slots:{
       1:{name:'Solar',primary:'sensor.pv',flow_entity:'sensor.meter_direction'},
       2:{name:'Grid',primary:'sensor.grid'},
     }});

@@ -1,7 +1,7 @@
 import {roomMeasurementEntity, roomMeasurementKey, tileButtons} from './tiles.js';
 import {setFormValues, renderedFormValues} from './form-values.js';
-import {families, familyOf, layoutOf} from './families.js';
-import {equipmentLabels, equipmentFields, equipmentChoices, familyChoices, layoutChoices, presetChoices} from './equipment-fields.js';
+import {cardKind} from './cards.js';
+import {equipmentLabels, equipmentFields, equipmentChoices} from './equipment-fields.js';
 import './pin-editor.js';
 import './reactions-editor.js';
 import './data-editor.js';
@@ -38,9 +38,6 @@ function artworkKey(config) {
 
 function display(config, key) {
   switch (key) {
-    case 'family': return familyOf(layoutOf(config));
-    case 'preset': return config.preset ?? 'default';
-    case 'layout': return config.layout ?? 'compact';
     case 'alert_badge': return config.alert_manager !== false && config.alert_manager?.show_badge !== false;
     case 'image_url': {
       const field = config[artworkKey(config)];
@@ -52,8 +49,10 @@ function display(config, key) {
     case 'temperature_entity': case 'humidity_entity': return roomMeasurementEntity(config,key);
     case 'show_state': return config.show_state ?? (roomMeasurementKey(config) ? true : undefined);
     case 'room_mode': return config.room_mode ?? (config.illustration || config.image ? 'illustrated' : 'classic');
-    case 'variant': return config.variant ?? (config.layout === 'header' ? 'page' : 'classic');
+    case 'variant': return config.variant ?? (cardKind(config) === 'header' ? 'page' : 'classic');
     case 'media_layout': return config.media_layout ?? 'classic';
+    case 'calendar': return config.calendar ?? (config.entity?.startsWith('calendar.') ? config.entity : undefined);
+    case 'presentation': return config.presentation ?? 'carousel';
     case 'mode': return config.mode ?? 'light';
     case 'role': return config.role ?? 'next';
     case 'secondary_attribute': return config.secondary?.attribute;
@@ -76,40 +75,13 @@ function assign(target, key, value) {
 
 // Only the displayed field that changed is patched. Unexposed YAML properties
 // (including keys inside an illustration or an alert policy) retain their values.
-export function editField(config, key, value, hass) {
+export function editField(config, key, value) {
   if (equal(display(config, key), value)) return config;
   const next = { ...config };
   switch (key) {
-    case 'family': return editField(config, 'layout', families[value]?.[0] ?? 'compact', hass);
-    case 'preset':
-      if (value === 'default') delete next.preset;
-      else {
-        next.preset = value;
-        const domain = value === 'hue' ? 'light.' : 'calendar.';
-        const first = Object.keys(hass?.states || {}).find(id => id.startsWith(domain));
-        if (first && !next.entity?.startsWith(domain)) next.entity = first;
-        if (value === 'irrigation' && !next.calendar && first) next.calendar = first;
-      }
-      break;
-    case 'layout':
-      next.layout = value;
-      if (!['compact','panel'].includes(value)) delete next.preset;
-      if (value === 'navigation' && !Array.isArray(next.items)) {
-        const path = globalThis.location?.pathname;
-        const french = (hass?.language || hass?.locale?.language || '').startsWith('fr');
-        next.items = [{name:french ? 'Accueil' : 'Home',icon:'mdi:home',path:path && path !== '/' ? path : '/lovelace/0'}];
-      }
-      if (value === 'activities' && Array.isArray(next.items)) next.items = next.items.filter(item => item?.entity);
-      if (value === 'daily_history' && !next.entity) next.entity = Object.keys(hass?.states || {}).find(id => id.startsWith('sensor.'));
-      if (value === 'weather' && !next.entity?.startsWith('weather.')) next.entity = Object.keys(hass?.states || {}).find(id => id.startsWith('weather.'));
-      if (value === 'wind_rose' && !next.entity?.startsWith('sensor.')) next.entity = Object.keys(hass?.states || {}).find(id => id.startsWith('sensor.') && /wind|direction/.test(id));
-      if (value === 'activities' && !Array.isArray(next.items)) next.items = next.entity ? [{entity: next.entity}] : [];
-      if (['compact','square'].includes(value) && !next.entity) {
-        const first = next.items?.find(item => item?.entity)?.entity
-          ?? Object.keys(hass?.states || {}).find(id => id.startsWith('sensor.'))
-          ?? Object.keys(hass?.states || {})[0];
-        if (first) next.entity = first;
-      }
+    case 'calendar':
+      if (!value && config.entity?.startsWith('calendar.')) delete next.entity;
+      assign(next, key, value);
       break;
     case 'alert_badge': {
       if (value === true && config.alert_manager === false) delete next.alert_manager;
@@ -173,7 +145,7 @@ export function editField(config, key, value, hass) {
 const labels = {
   ...equipmentLabels,
   styles:['CSS personnalisé','Custom CSS'],
-  layout:['Présentation','Layout'], entity:['Entité','Entity'], name:['Nom','Name'], icon:['Icône','Icon'],
+  presentation:['Présentation','Presentation'], entity:['Entité','Entity'], name:['Nom','Name'], icon:['Icône','Icon'],
   alert_badge:["Afficher le badge d’alerte",'Show alert badge'], hide_empty:['Masquer le carrousel vide','Hide empty carousel'],
   secondary_text:['Texte secondaire personnalisé','Custom secondary text'], secondary_entity:['Entité secondaire','Secondary entity'],
   secondary_attribute:['Attribut secondaire','Secondary attribute'], image_url:["URL de l’illustration",'Artwork URL'],
@@ -193,8 +165,8 @@ const labels = {
 };
 
 const choices = {
-  ...equipmentChoices, family:familyChoices, preset:presetChoices,
-  layout:[['compact','Compact','Compact'],['square','Carré','Square'],['activities','Activités','Activities']],
+  ...equipmentChoices,
+  presentation:[['carousel','Carrousel','Carousel'],['chips','Résumé compact','Compact summary']],
   controls:[['auto','Automatiques','Automatic'],['none','Aucune','None'],['toggle','Interrupteur','Switch'],['number','Nombre','Number'],
     ['cover','Volet','Cover'],['climate','Thermostat','Thermostat'],['humidity',"Consigne d’humidité",'Target humidity'],
     ['media','Lecteur multimédia','Media player'],['select','Liste','Select']],
@@ -266,14 +238,10 @@ class SignatureCardEditor extends HTMLElement {
     super();
     this.attachShadow({mode:'open'});
     this._forms = [];
-    this._itemLists = new Map();
   }
 
   setConfig(config) {
-    if (!equal(this._config,config)) {
-      this._itemLists.clear();
-      this._draft = undefined;
-    }
+    if (!equal(this._config,config)) this._draft = undefined;
     this._config = config;
     this._render();
   }
@@ -314,15 +282,6 @@ class SignatureCardEditor extends HTMLElement {
 
   _emit(config) {
     if (equal(this._config, config)) return;
-    if (config.layout !== this._config.layout) {
-      // Navigation links and activities share the YAML key "items" but have different schemas.
-      const previousLayout = layoutOf(this._config);
-      if (['navigation','activities'].includes(previousLayout)) this._itemLists.set(previousLayout,this._config.items);
-      if (this._itemLists.has(config.layout)) {
-        config = {...config};
-        assign(config, 'items', this._itemLists.get(config.layout));
-      }
-    }
     this._config = config;
     this._render();
     this.dispatchEvent(new CustomEvent('config-changed', {detail:{config}, bubbles:true, composed:true}));
@@ -354,7 +313,7 @@ class SignatureCardEditor extends HTMLElement {
         const value = event.detail.value[name];
         if (value === undefined && (previous === undefined || !Object.hasOwn(renderedFormValues(form), name))) continue;
         if (previous == null && (value === '' || value === false)) continue;
-        if (!equal(previous, value)) next = editField(next, name, value, this._hass);
+        if (!equal(previous, value)) next = editField(next, name, value);
       }
       if (next !== before) save(next);
     });
@@ -477,7 +436,7 @@ class SignatureCardEditor extends HTMLElement {
   }
 
   _list(parent, key, measurements) {
-    const nav = key === 'items' && this._config.layout === 'navigation';
+    const nav = key === 'items' && cardKind(this._config) === 'navigation';
     const activities = key === 'items' && !nav;
     const list = this._config[key] || [];
     // Preserve grouped or otherwise advanced sub-button structures edited in YAML.
@@ -508,7 +467,7 @@ class SignatureCardEditor extends HTMLElement {
         if (fresh) this._draft = undefined;
         this._emit({...this._config, [key]:next});
       };
-      const special = this._config.layout === 'square' ? ['badge','Badge','Badge'] : ['mode_badge','Badge de mode','Mode badge'];
+      const special = cardKind(this._config) === 'square' ? ['badge','Badge','Badge'] : ['mode_badge','Badge de mode','Mode badge'];
       const fields = nav ? ['name','icon',...(!row.tap_action || row.tap_action.action === 'navigate' ? ['path'] : []),'entity'] : activities ? ['entity','name','control','icon','image_url'] :
         ['entity','name',['type',[...choices.type,special]],'icon','show_state'];
       this._form(group, fields, read, save);
@@ -564,17 +523,16 @@ class SignatureCardEditor extends HTMLElement {
     if (!this._config || !this._hass || !this.isConnected) return;
     if (!customElements.get('ha-form')) { this._loadForm(); return; }
     const config = this._config;
-    const layout = config.layout || 'compact';
-    const activities = layout === 'activities';
-    const nav = layout === 'navigation';
+    const kind = cardKind(config);
+    const activities = kind === 'activities';
+    const nav = kind === 'navigation';
     const listKey = activities || nav ? 'items' : 'sub_buttons';
-    const family = familyOf(layout);
-    const legacy = !config.preset && ['compact','square'].includes(layout);
-    const dataView = ['weather','flow'].includes(family);
+    const basicTile = ['compact','square'].includes(kind);
+    const dataView = ['weather','wind_rose','flow','energy_balance','daily_history'].includes(kind);
     if (!activities) this._draft = undefined;
     const list = config[listKey];
     const measurements = new Map();
-    if (layout === 'room' && Array.isArray(list) && !list.some(item => item?.buttons || item?.group)) {
+    if (kind === 'room' && Array.isArray(list) && !list.some(item => item?.buttons || item?.group)) {
       for (const item of tileButtons(config)) {
         const key = roomMeasurementKey(item);
         if (key) measurements.set(item.index - 1,key);
@@ -583,7 +541,7 @@ class SignatureCardEditor extends HTMLElement {
     const activityStructure = item => activities && [visibilityPreset(item?.visibility) === 'custom',
       activityInformationMode(item || {}), activityInformationFields(item || {}).map(spec=>spec?.entity),
       item?.control === 'action'];
-    const structure = JSON.stringify([this._language, layout, config.preset, config.mode, config.role,
+    const structure = JSON.stringify([this._language, kind, config.mode, config.role, activities && config.presentation,
       config.media_layout, config.entity?.startsWith('media_player.'),
       Array.isArray(list) ? list.map((row,index) => [!!(row?.buttons || row?.group), activityStructure(row),
         nav && !!row?.tap_action && row.tap_action.action !== 'navigate', measurements.get(index)]) : typeof list,
@@ -601,28 +559,32 @@ class SignatureCardEditor extends HTMLElement {
       const body = document.createElement('div');
       this.shadowRoot.replaceChildren(style,body);
       const t = key => labels[key][this._language];
-      this._form(body,['family', ...(!activities ? [['layout',layoutChoices.filter(([key]) => families[family].includes(key))]] : [])],read,save);
-      if (['compact','panel'].includes(layout)) this._form(body,['preset'],read,save);
-      this._form(body, activities ? ['name','hide_empty','alert_badge'] : nav || layout === 'flow' || layout === 'energy_balance' ?
-        ['name','alert_badge'] : ['entity','name','icon','alert_badge'],read,save);
-      const extras = equipmentFields(config);
+      const identity = ['name','icon','alert_badge'];
+      if (activities) this._form(body,['name','presentation','hide_empty','alert_badge'],read,save);
+      else if (nav || ['flow','energy_balance'].includes(kind)) this._form(body,['name','alert_badge'],read,save);
+      else if (kind === 'irrigation' && config.role !== 'weekdays') this._form(body,identity,read,save);
+      else this._form(body,['entity',...identity],read,save);
+      const extras = equipmentFields(kind, config);
       if (extras.length) this._form(body, extras, read, save);
-      if (layout === 'room') this._roomMeasurements(body,read,save,measurements);
+      if (kind === 'room') this._roomMeasurements(body,read,save,measurements);
       if (dataView) this._component(body,'signature-data-editor');
-      if (legacy) {
-        const specific = layout === 'square' ? ['square_mode','auto_height'] : ['compact_mode','value_style','controls'];
+      if (basicTile) {
+        const specific = kind === 'square' ? ['square_mode','auto_height'] : ['compact_mode','value_style','controls'];
         this._form(body,specific,read,save);
         const appearance = this._details(body,t('appearance'),'appearance');
         this._form(appearance,['image_url','color','secondary_entity','secondary_attribute','secondary_text'],read,save);
         this._form(this._details(body,t('actions'),'actions'),actions,read,save);
       }
-      if (!legacy && !activities && !nav && !dataView) {
+      if (!basicTile && !activities && !nav && !dataView) {
         this._form(this._details(body,t('appearance'),'appearance'),['image_url','color'],read,save);
         this._form(this._details(body,t('actions'),'actions'),actions,read,save);
       }
-      const usesButtons = !config.preset || (config.preset === 'hue' && config.mode === 'animation')
-        || (config.preset === 'irrigation' && config.role === 'weekdays');
-      if (!dataView && usesButtons) this._list(body,listKey,measurements);
+      if (activities && config.presentation === 'chips') {
+        this._form(this._details(body,t('actions'),'actions'),actions,read,save);
+      }
+      const usesButtons = !dataView && (kind === 'hue' ? config.mode === 'animation'
+        : kind === 'irrigation' ? config.role === 'weekdays' : true);
+      if (usesButtons) this._list(body,listKey,measurements);
       this._form(this._details(body,t('styles'),'styles'),['styles'],read,save);
       for (const option of ['pin','reactions']) {
         const panel = this._details(body,t(option),option);

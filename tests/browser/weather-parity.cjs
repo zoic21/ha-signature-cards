@@ -53,7 +53,7 @@ test('forecasts match Bubble for all three existing views and retain a 52px tabl
     for(const mode of ['ribbon','ranges','summary']){
       const opts={entity,local:{temperature:'sensor.local'},count:3,forecast_type:'daily'};
       const reference=oldCard(code,'signature_weather',{...opts,layout:mode},hass);
-      weatherCards.renderWeather(root,{...opts,layout:'weather',presentation:mode},hass);
+      weatherCards.renderWeather(root,{...opts,type:'custom:signature-weather',presentation:mode},hass);
       for(const {cb} of requests.slice(-2))cb({forecast:forecasts});
       const values = view=>Array.from(view.querySelectorAll('.sw-entry')).map(e=>[e.textContent,e.getAttribute('aria-label')]);
       readings.push({same:JSON.stringify(values(root))===JSON.stringify(values(reference.root)),
@@ -61,7 +61,7 @@ test('forecasts match Bubble for all three existing views and retain a 52px tabl
       reference.dispose();weatherCards.disposeWeather(root);await Promise.resolve();
     }
     const before = requests.length;
-    const config={entity,layout:'weather',presentation:'strip'};
+    const config={entity,type:'custom:signature-weather',presentation:'strip'};
     weatherCards.renderWeather(root,config,hass);requests.at(-1).cb({forecast:forecasts});
     weatherCards.renderWeather(root,config,{...hass,states:{...hass.states,unrelated:{state:'x'}}});
     const heights=[320,390,1024].map(width=>{root.host.style.width=width+'px';return root.querySelector('ha-card').getBoundingClientRect().height;});
@@ -104,7 +104,7 @@ test('wind petals, speed legend and tooltip match Bubble, and hidden cards only 
         requests.push(msg);const start=Date.parse(msg.start_time)/1000;
         return {[direction]:[{s:'359',lu:start},{s:'O',lu:start+1800}],[speed]:[{s:'0',lu:start},{s:'3',lu:start+900}]};
       }};
-    const cfg={layout:'wind_rose',entity:direction,speed_entity:speed,hours:1};
+    const cfg={type:'custom:signature-wind-rose',entity:direction,speed_entity:speed,hours:1};
     weatherCards.renderWindRose(root,cfg,hass);const initial=requests.length;
     root.host.hidden=false;
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
@@ -140,8 +140,8 @@ test('live weather entities retain local units, suppress stale data and recover 
       [heading]:{state:'ONO',attributes:{}}},config:{time_zone:'Europe/Paris'},locale:{language:'fr'},connection};
     const options = {entity:provider,local:{wind_gust_speed:gust,wind_bearing:heading},forecast_type:'twice_daily'};
     const ref=oldCard(code,'signature_weather',{...options,layout:'summary'},hass);
-    const card=document.createElement('signature-card'); document.body.append(card);
-    card.setConfig({...options,layout:'weather',presentation:'summary'}); card.hass=hass;
+    const card=document.createElement('signature-weather'); document.body.append(card);
+    card.setConfig({...options,type:'custom:signature-weather',presentation:'summary'}); card.hass=hass;
     await flush();
     const forecast = temperature => [{datetime:new Date(Date.now()+3600000).toISOString(),
       is_daytime:false,condition:'cloudy',temperature,templow:35}];
@@ -195,9 +195,9 @@ test('history remains valid while the wind sensor is offline and retries a faile
         [speed]:[{s:'12',lu:start},{s:'unknown',lu:start+1800}]};};
     const hass={connection,states:{[direction]:{state:'SSO',attributes:{}},[speed]:{state:'12',attributes:{unit_of_measurement:'mph'}}},
       locale:{language:'fr'},callWS:msg=>new Promise((resolve,reject)=>requests.push({accept:()=>resolve(history(msg)),reject}))};
-    const cfg={layout:'wind_rose',entity:direction,speed_entity:speed,hours:1};
+    const cfg={type:'custom:signature-wind-rose',entity:direction,speed_entity:speed,hours:1};
     const ref=oldCard(code,'signature_wind_rose',cfg,hass);
-    const card=document.createElement('signature-card'); document.body.append(card); card.setConfig(cfg);card.hass=hass;
+    const card=document.createElement('signature-wind-rose'); document.body.append(card); card.setConfig(cfg);card.hass=hass;
     await flush(); requests.forEach(r=>r.accept()); await flush();
     const sample=root=>({direction:root.querySelector('.swr-value').textContent,
       coverage:root.querySelector('.swr-footer').title,sector:root.querySelector('.swr-sector[tabindex="0"]').getAttribute('aria-label'),

@@ -1,23 +1,21 @@
-# Migrer les modules Bubble vers Signature Cards 1.1
+# Passer des modules Bubble à Signature Cards
 
-Une installation de **Signature Cards** fournit un seul type de carte, `custom:signature-card`. Dans l’éditeur, la famille sert à trouver une présentation. En YAML, `layout` choisit cette présentation, `preset` adapte une tuile à un équipement et les blocs `pin` et `reactions` s’appliquent à la carte qui les porte.
-
-Les cartes Signature 1.0 en `layout: compact`, `square` ou `activities` gardent leur configuration. Les exemples et le réglage de leurs badges Alert Manager figurent dans le [guide des cartes de base](cartes.md). La mise à jour conserve aussi le raccourci historique sans `layout` pour une Compact. Les cartes Bubble existantes continuent à utiliser leur ressource et leurs modules jusqu’à ce que vous les remplaciez dans la vue.
+Chaque carte Signature possède un type YAML indiqué ci-dessous. Les blocs `pin` et `reactions` s’appliquent à la carte qui les porte. Pour des cartes Signature 1.x, consultez le [tableau de correspondance des types](familles.md).
 
 ## Correspondance des douze modules
 
 | Module Bubble | Configuration Signature | Ce qu’il faut transférer ou vérifier |
 |---|---|---|
-| `signature_room` | `layout: room` | Choisir `room_mode: classic` ou `illustrated`. Reporter l’illustration, `temperature_entity`, `humidity_entity` et la liste `sub_buttons`. Les anciens sous-boutons identifiés par `room-temperature` et `room-humidity` sont aussi reconnus. La pièce illustrée met en avant la température. |
-| `signature_panel` | `layout: panel` | Reporter la mesure principale et jusqu’à deux mesures supplémentaires visibles dans `information`. Reprendre `variant: classic`, `heading` ou `strip`. Pour un lecteur, reprendre `entity`, `media_layout`, `media_progress` et ses commandes. Les statistiques journalières dépendent des variations enregistrées par Recorder. |
-| `signature_header` | `layout: header` | Un ancien bouton de titre devient `variant: page` et un `separator` devient `variant: section`. Placer les pastilles dans `sub_buttons`. Conserver noms, icônes, actions et éventuels `sub_button_styles`. |
-| `signature_navigation` | `layout: navigation` | Transférer les anciens `sub_button.bottom` vers `items`, dans le même ordre. Utiliser `path` ou une `tap_action` de navigation. Reprendre `footer_width`, `footer_bottom_offset`, `mobile_margin`, `blur` et `opacity` selon le besoin. La carte place elle-même la barre flottante. Elle sélectionne d’abord la vue exacte, puis le premier lien du même tableau de bord. |
-| `signature_weather` | `layout: weather` | Renommer le choix d’affichage de l’ancien bloc en `presentation: ribbon`, `ranges` ou `summary`. Le défaut Signature est `strip`, bandeau compact avec horloge facultative. Pour conserver le défaut Bubble, indiquer explicitement `presentation: ribbon`. Reprendre `entity`, `forecast_type`, `count` et les sources `local` utilisées. |
-| `signature_wind_rose` | `layout: wind_rose` | Conserver la direction dans `entity` ou `direction_entity`, et la vitesse facultative dans `speed_entity`. Reporter la période `hours` (1, 24 ou 168), l’orientation et le seuil de calme. Il faut un historique de direction pour tracer la rose. |
-| `signature_flow` | `layout: flow` | Remonter `slots` et conserver les positions numérotées de 1 à 6, y compris les trous. Copier les entités, unités, échelles et actions de chaque position. Pour une valeur principale en Jinja, fournir `flow_entity` si la branche doit être animée par une mesure signée. |
-| `signature_energy_balance` | `layout: energy_balance` | Remonter les listes `imports`, `solar`, `discharges`, `exports`, `charges`, ainsi que `segments`, `time_zone` et `unit`. Employer des compteurs d’énergie de même unité, avec des statistiques Recorder depuis minuit. Limite de 16 sources distinctes et un seul groupe par source. |
-| `signature_hue` | `layout: compact` ou `panel`, `preset: hue` | Choisir le `mode` existant parmi `light`, `brightness`, `scene`, `animation` et `popup`. Reprendre les entités et les actions. Une scène personnalisée peut garder sa `palette` et son `status`. Le mode `popup` construit un contenu à partir de `lights` et `scenes`. |
-| `signature_irrigation` | `layout: compact` ou `panel`, `preset: irrigation` | Reprendre `role: next`, `history`, `empty` ou `weekdays`. Pour les vues calendrier, transférer `calendar`, `stations`, et, pour l’historique, la source `logging_entity` et éventuellement `logging_attribute`. Garder `popup` pour limiter l’affichage au fragment correspondant. Les jours utilisent leurs sous-boutons et actions. |
+| `signature_room` | `custom:signature-room` | Choisir `room_mode: classic` ou `illustrated`. Reporter l’illustration, `temperature_entity`, `humidity_entity` et la liste `sub_buttons`. Les anciens sous-boutons identifiés par `room-temperature` et `room-humidity` sont aussi reconnus. La pièce illustrée met en avant la température. |
+| `signature_panel` | `custom:signature-panel` | Reporter la mesure principale et jusqu’à deux mesures supplémentaires visibles dans `information`. Reprendre `variant: classic`, `heading` ou `strip`. Pour un lecteur, reprendre `entity`, `media_layout`, `media_progress` et ses commandes. Les statistiques journalières dépendent des variations enregistrées par Recorder. |
+| `signature_header` | `custom:signature-header` | Un ancien bouton de titre devient `variant: page` et un `separator` devient `variant: section`. Placer les pastilles dans `sub_buttons`. Conserver noms, icônes, actions et éventuels `sub_button_styles`. |
+| `signature_navigation` | `custom:signature-navigation` | Transférer les anciens `sub_button.bottom` vers `items`, dans le même ordre. Utiliser `path` ou une `tap_action` de navigation. Reprendre `footer_width`, `footer_bottom_offset`, `mobile_margin`, `blur` et `opacity` selon le besoin. La carte place elle-même la barre flottante. Elle sélectionne d’abord la vue exacte, puis le premier lien du même tableau de bord. |
+| `signature_weather` | `custom:signature-weather` | Renommer le choix d’affichage de l’ancien bloc en `presentation: ribbon`, `ranges` ou `summary`. Le défaut Signature est `strip`, bandeau compact avec horloge facultative. Pour conserver le défaut Bubble, indiquer explicitement `presentation: ribbon`. Reprendre `entity`, `forecast_type`, `count` et les sources `local` utilisées. |
+| `signature_wind_rose` | `custom:signature-wind-rose` | Conserver la direction dans `entity` ou `direction_entity`, et la vitesse facultative dans `speed_entity`. Reporter la période `hours` (1, 24 ou 168), l’orientation et le seuil de calme. Il faut un historique de direction pour tracer la rose. |
+| `signature_flow` | `custom:signature-flow` | Remonter `slots` et conserver les positions numérotées de 1 à 6, y compris les trous. Copier les entités, unités, échelles et actions de chaque position. Pour une valeur principale en Jinja, fournir `flow_entity` si la branche doit être animée par une mesure signée. |
+| `signature_energy_balance` | `custom:signature-energy-balance` | Remonter les listes `imports`, `solar`, `discharges`, `exports`, `charges`, ainsi que `segments`, `time_zone` et `unit`. Employer des compteurs d’énergie de même unité, avec des statistiques Recorder depuis minuit. Limite de 16 sources distinctes et un seul groupe par source. |
+| `signature_hue` | `custom:signature-hue` | Choisir le `mode` existant parmi `light`, `brightness`, `scene`, `animation` et `popup`. Reprendre les entités et les actions. Une scène personnalisée peut garder sa `palette` et son `status`. Le mode `popup` construit un contenu à partir de `lights` et `scenes`. |
+| `signature_irrigation` | `custom:signature-irrigation` | Reprendre `role: next`, `history`, `empty` ou `weekdays`. Pour les vues calendrier, transférer `calendar`, `stations`, et, pour l’historique, la source `logging_entity` et éventuellement `logging_attribute`. Garder `popup` pour limiter l’affichage au fragment correspondant. Les jours utilisent leurs sous-boutons et actions. |
 | `signature_pin` | Bloc `pin` | Reporter le hachage et, le cas échéant, les utilisateurs et les numéros des commandes à protéger. L’alias historique `signature_pin` est également lu. |
 | `signature_reactions` | Bloc `reactions` | Renommer le bloc et conserver `rules`, les filtres par compte, les temporisations et les actions. Placer la même configuration sur les vues qui doivent maintenir la réaction pendant une navigation. |
 
@@ -25,7 +23,7 @@ Les cartes Signature 1.0 en `layout: compact`, `square` ou `activities` gardent 
 
 Les identifiants ci-dessous sont fictifs. L’éditeur ne convertit pas une carte Bubble existante. Créez la nouvelle carte à côté de l’ancienne sur une vue de test. Pour une barre flottante, affichez une seule variante à la fois sur la vue afin de pouvoir utiliser ses boutons.
 
-**Prévisions météo.** L’ancien `layout` décrit le dessin des prévisions. Le nouveau `layout` choisit la carte, et `presentation` choisit le dessin.
+**Prévisions météo.** Utilisez `custom:signature-weather` et reportez le `layout` du module Bubble dans `presentation`.
 
 **Avant**
 
@@ -44,8 +42,7 @@ signature_weather:
 **Après**
 
 ```yaml
-type: custom:signature-card
-layout: weather
+type: custom:signature-weather
 entity: weather.maison
 presentation: ribbon
 forecast_type: daily
@@ -78,8 +75,7 @@ sub_button:
 **Après**
 
 ```yaml
-type: custom:signature-card
-layout: navigation
+type: custom:signature-navigation
 footer_width: 420
 items:
   - {name: Maison, icon: 'mdi:home', path: /lovelace/maison}
@@ -109,8 +105,7 @@ signature_flow:
 **Après**
 
 ```yaml
-type: custom:signature-card
-layout: flow
+type: custom:signature-flow
 slots:
   1:
     name: Solaire
@@ -140,8 +135,7 @@ Dans l’éditeur de la carte, activez la protection, choisissez sa portée, pui
 Exemple de migration d’un `signature_pin` existant. Le hachage public ci-dessous correspond à **0073**, uniquement pour reproduire l’exemple. Remplacez-le dans l’éditeur avant d’utiliser la carte sur votre tableau de bord.
 
 ```yaml
-type: custom:signature-card
-layout: header
+type: custom:signature-header
 name: Maison
 sub_buttons:
   - entity: sensor.temperature_salon
@@ -174,8 +168,7 @@ Les filtres `users` de la carte (sous `reactions`) et de chaque règle se cumule
 Exemple à placer sur l’en-tête du tableau de bord. Au prochain passage à l’état ouvert, la tablette affiche la vue Entrée. La fermeture du portail ou l’expiration de la minute déclenche le retour. Pour maintenir ce retour, placez le même bloc `reactions` sur une carte de la vue Entrée. Remplacez l’identifiant fictif par l’ID du compte connecté sur la tablette.
 
 ```yaml
-type: custom:signature-card
-layout: header
+type: custom:signature-header
 name: Maison
 reactions:
   users: [ID_COMPTE_TABLETTE]

@@ -1,16 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {cardKind} from '../src/cards.js';
 globalThis.HTMLElement ??= class {};
 globalThis.customElements ??= {get:()=>undefined,define(){}};
 const { dataSections, projectDataSection, patchDataSection } = await import('../src/data-editor.js');
 
 function change(config,id,values) {
-  const section = dataSections(config.layout).find(s=>s.id===id);
+  const section = dataSections(cardKind(config)).find(s=>s.id===id);
   return patchDataSection(config,section,{...projectDataSection(config,section),...values});
 }
 
 test('changing one flow slot preserves other slots, templates, inherited settings and nested actions',()=>{
-  const base={layout:'flow',slots:{2:{name:'Réseau',primary:"{{ states('sensor.power') }}",animation:{speed:123},tap_action:{action:'navigate',navigation_path:'#flow'}},
+  const base={type:'custom:signature-flow',slots:{2:{name:'Réseau',primary:"{{ states('sensor.power') }}",animation:{speed:123},tap_action:{action:'navigate',navigation_path:'#flow'}},
     6:{primary:'sensor.six'}},pin:{users:['custom']}};
   const renamed=change(base,'slot2',{name:'Raccordement'});
   assert.equal(renamed.slots[2].primary,base.slots[2].primary); assert.equal(renamed.slots[2].animation,base.slots[2].animation);
@@ -26,7 +27,7 @@ test('changing one flow slot preserves other slots, templates, inherited setting
 });
 
 test('energy groups retain external statistics, raw segment options and siblings',()=>{
-  const base={layout:'energy_balance',imports:['external:utility'],segments:[{name:'Réseau',color:'#123456',extra:'keep'},{name:'PV'}]};
+  const base={type:'custom:signature-energy-balance',imports:['external:utility'],segments:[{name:'Réseau',color:'#123456',extra:'keep'},{name:'PV'}]};
   const edits=change(base,'main',{solar:['sensor.pv','sensor.aux']});
   assert.deepEqual(edits.imports,['external:utility']);assert.deepEqual(edits.solar,['sensor.pv','sensor.aux']);
   const segment=change(edits,'segment0',{name:'Raccordement'});
@@ -34,7 +35,7 @@ test('energy groups retain external statistics, raw segment options and siblings
 });
 
 test('weather keeps local short form until needed, and preserves unknown data when updating advanced sources',()=>{
-  const base={layout:'weather',presentation:'summary',local:{humidity:'sensor.air',temperature:{entity:'sensor.t',unit:'°C',future:'ok'}}};
+  const base={type:'custom:signature-weather',presentation:'summary',local:{humidity:'sensor.air',temperature:{entity:'sensor.t',unit:'°C',future:'ok'}}};
   assert.equal(change(base,'localhumidity',{}), base);
   assert.equal(change(base,'localhumidity',{entity:'sensor.other'}).local.humidity,'sensor.other');
   assert.deepEqual(change(base,'localhumidity',{attribute:'humidity'}).local.humidity,{entity:'sensor.air',attribute:'humidity'});
@@ -48,7 +49,7 @@ test('weather keeps local short form until needed, and preserves unknown data wh
 });
 
 test('wind editor keeps hours numeric and retains hidden dependent options and entity targets',()=>{
-  const base={layout:'wind_rose',entity:'sensor.dir',hours:24,calm_threshold:2,alert_manager:{ignore_pending:true}};
+  const base={type:'custom:signature-wind-rose',entity:'sensor.dir',hours:24,calm_threshold:2,alert_manager:{ignore_pending:true}};
   const next=change(base,'main',{hours:'168',color:'#112233'});
   assert.equal(next.hours,168);assert.equal(next.calm_threshold,2);assert.equal(next.alert_manager,base.alert_manager);
   assert.equal(change(next,'main',{}),next);

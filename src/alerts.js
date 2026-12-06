@@ -1,3 +1,4 @@
+import {cardKind} from './cards.js';
 import { resolveAccent } from './appearance.js';
 
 const entityPattern = /^[a-z0-9_]+\.[a-z0-9_]+$/;
@@ -69,9 +70,10 @@ export function activityAlertPolicy(parent, local) {
 export function alertSourceIds(config, structureItems) {
   const parent = config?.alert_manager;
   // Items own their badges. A header can also show one on its title.
-  const items = structureItems ?? (config?.layout === 'activities' && Array.isArray(config.items) ? config.items : undefined);
+  const kind = cardKind(config);
+  const items = structureItems ?? (kind === 'activities' && Array.isArray(config.items) ? config.items : undefined);
   const policies = items ? items.map(item => activityAlertPolicy(parent, item?.alert_manager)) : [];
-  if (!items || config.layout === 'header') policies.push(parent);
+  if (!items || kind === 'header') policies.push(parent);
   const ids = new Set();
   for (const options of policies) {
     if (options === false) continue;

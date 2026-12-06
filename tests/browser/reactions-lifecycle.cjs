@@ -32,8 +32,8 @@ test('a PIN-gated reaction runs once and never replays after cancellation, permi
       return conn;
     }
     const original = window.original = connection();
-    const card = window.card = document.createElement('signature-card');
-    const config = window.config = {layout:'header', name:'Maison', pin:{code:'0012'}, reactions:{rules:[{
+    const card = window.card = document.createElement('signature-header');
+    const config = window.config = {type:'custom:signature-header', name:'Maison', pin:{code:'0012'}, reactions:{rules:[{
       trigger:'template', template:"{{ is_state('binary_sensor.gate','on') }}",
       action:{action:'navigate',navigation_path:'#camera'}, return_on_false:true
     }]}};
@@ -106,9 +106,9 @@ test('header and navigation watch independent child badge policies when the pare
     const home = 'sensor.living_room';
     const base = {states:{[home]:{entity_id:home,state:'20',attributes:{}}},user:{id:'qa'},connection:{},language:'fr'};
     const row = {entity:home,alert_manager:true};
-    const cards = ['header','navigation'].map(layout => {
-      const c = document.createElement('signature-card');
-      c.setConfig({layout, name:'Maison',alert_manager:false,[layout==='header'?'sub_buttons':'items']:[row]});
+    const cards = ['header','navigation'].map(kind => {
+      const c = document.createElement('signature-' + kind);
+      c.setConfig({type:'custom:' + c.localName, name:'Maison',alert_manager:false,[kind==='header'?'sub_buttons':'items']:[row]});
       c.hass=base;document.body.append(c);return c;
     });
     const check = () => cards.map(c=>c.shadowRoot.querySelectorAll('.signature-alert-badge').length);
@@ -125,43 +125,66 @@ test('header and navigation watch independent child badge policies when the pare
   assert.deepEqual(badges,{before:[0,0],active:[1,1],resolved:[0,0]});
 });
 
-test('the public editor round-trips all families and both presets with PIN and reaction options intact', {skip:!source}, async t => {
+test('the card picker opens and saves fourteen dedicated editors', {skip:!source}, async t => {
   const page = await signaturePage(t);
   const observed = await page.evaluate(async () => {
     customElements.define('ha-form',class extends HTMLElement {});
-    const editor = customElements.get('signature-card').getConfigElement();
+    document.documentElement.lang = 'fr';
     const pin = {code_hash:'a'.repeat(64),scope:'sub_buttons',sub_buttons:[1]};
     const reactions={enabled:false,rules:[{trigger:'idle',seconds:120,action:{action:'navigate',navigation_path:'/lovelace/home'}}]};
-    editor.hass={language:'fr',user:{id:'qa'},states:{'light.test':{attributes:{}},'sensor.test':{attributes:{}},'calendar.test':{attributes:{}}},connection:{}};
-    const seed={layout:'compact',entity:'sensor.test',name:'Initial',pin,reactions,advanced_example:99};
-    editor.setConfig(seed);document.body.append(editor);
-    const changes=[];
-    editor.addEventListener('config-changed',event => changes.push(event.detail.config));
-    const forms = () => [...editor.shadowRoot.querySelectorAll('ha-form')];
-    const select=(key,value) => {
-      const form=forms().find(f=>f.schema.some(field=>field.name===key));
-      if(!form)throw Error('Missing editor selector '+key);
-      form.dispatchEvent(new CustomEvent('value-changed',{detail:{value:{...form.data,[key]:value}},bubbles:true,composed:true}));
-    };
-    for(const family of ['activities','structure','weather','flow','tiles']){
-      select('family',family);
-      if(family==='structure')select('layout','navigation');
-      if(family==='weather')select('layout','wind_rose');
-      if(family==='flow')select('layout','energy_balance');
+    const hass={language:'fr',user:{id:'qa'},states:{},connection:{},callWS:async () => ({})};
+    const cards = [];
+    for (const entry of window.customCards) {
+      const Constructor = customElements.get(entry.type);
+      const initial = {type:'custom:' + entry.type, ...Constructor.getStubConfig(hass),
+        name:'Initial',pin,reactions,advanced_example:99};
+      const card = document.createElement(entry.type);
+      card.preview = true;
+      card.hass = hass;
+      card.setConfig(initial);
+      document.body.append(card);
+      await Promise.resolve();
+      const rendered = card.shadowRoot.children.length > 0;
+      card.remove();
+      const editor = Constructor.getConfigElement();
+      editor.hass = hass;
+      editor.setConfig(initial);
+      document.body.append(editor);
+      let config;
+      editor.addEventListener('config-changed',event => { config = event.detail.config; });
+      const forms = [...editor.shadowRoot.querySelectorAll('ha-form')];
+      const fields = forms.flatMap(form => form.schema.map(field => field.name));
+      const form = forms.find(form => form.schema.some(field => field.name === 'name'));
+      form.dispatchEvent(new CustomEvent('value-changed',
+        {detail:{value:{...form.data,name:'Renamed'}},bubbles:true,composed:true}));
+      for (const option of ['pin','reactions']) {
+        const group=editor.shadowRoot.querySelector('details[data-key="'+option+'"]');
+        group.open=true;group.dispatchEvent(new Event('toggle'));
+        if(!group.querySelector('signature-'+option+'-editor'))throw Error('Missing '+option);
+      }
+      cards.push({
+        type:entry.type, name:entry.name, rendered, fields,
+        retained:config?.type === initial.type && config.name === 'Renamed' && config.pin === pin
+          && config.reactions === reactions && config.advanced_example === 99,
+      });
+      editor.remove();
     }
-    for(const layout of ['square','room','panel','compact'])select('layout',layout);
-    select('preset','hue');select('preset','irrigation');select('preset','default');
-    for(const option of ['pin','reactions']){
-      const group=editor.shadowRoot.querySelector('details[data-key="'+option+'"]');
-      group.open=true;group.dispatchEvent(new Event('toggle'));
-      if(!group.querySelector('signature-'+option+'-editor'))throw Error('Missing '+option);
-    }
-    return {layouts:[...new Set(changes.map(c=>c.layout))],presets:[...new Set(changes.map(c=>c.preset).filter(Boolean))],
-      retained:changes.every(c=>c.pin===pin && c.reactions===reactions && c.advanced_example===99)};
+    return {cards, legacy:!!customElements.get('signature-card')};
   });
-  assert.equal(observed.layouts.length,11);
-  assert.deepEqual(observed.presets,['hue','irrigation']);
-  assert.equal(observed.retained,true);
+  assert.equal(observed.legacy,false);
+  assert.deepEqual(observed.cards.map(card=>card.type),[
+    'compact','square','room','panel','activities','header','navigation','weather','wind-rose','flow',
+    'energy-balance','daily-history','hue','irrigation',
+  ].map(kind=>'signature-'+kind));
+  for (const card of observed.cards) {
+    assert.ok(card.rendered && card.retained, card.type);
+    assert.ok(!card.fields.some(field=>['family','layout','preset'].includes(field)), card.type);
+  }
+  const lookup = kind => observed.cards.find(card=>card.type==='signature-'+kind);
+  assert.equal(lookup('irrigation').name,'Signature Arrosage');
+  assert.ok(lookup('irrigation').fields.includes('role'));
+  assert.ok(lookup('hue').fields.includes('mode'));
+  assert.ok(lookup('activities').fields.includes('presentation'));
 });
 
 test('native form edits survive when Home Assistant changes its data before sending the event', {skip:!source}, async t => {
@@ -170,7 +193,7 @@ test('native form edits survive when Home Assistant changes its data before send
     customElements.define('ha-form', class extends HTMLElement {});
     const editor = document.createElement('signature-card-editor');
     editor.hass = {language:'fr',user:{id:'qa'},connection:{},states:{}};
-    const original = {layout:'header',name:'Initial',reactions:{enabled:false,rules:[
+    const original = {type:'custom:signature-header',name:'Initial',reactions:{enabled:false,rules:[
       {trigger:'idle',seconds:120,action:{action:'navigate',navigation_path:'/lovelace/old'}}
     ]}};
     editor.setConfig(original);

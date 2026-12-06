@@ -15,7 +15,7 @@ import { renderFlow, renderEnergyBalance, disposeFlow } from "./flow.js";
 import { renderHue, renderIrrigation, disposeEquipment } from "./equipment.js";
 import { installPin, disposePin } from "./pin.js";
 import { updateReactions, disposeReactions } from "./reactions.js";
-import { rendererOf, validateConfig, gridOptions } from "./families.js";
+import { cards, cardTag, stubConfig, validateConfig, gridOptions } from "./cards.js";
 
 const renderers = {daily_history:renderHistory, compact:renderCompact, square:renderSquare, activities:renderActivities,
   room:renderRoom, panel:renderPanel, header:renderHeader, navigation:renderNavigation,
@@ -27,8 +27,8 @@ const disposers = {daily_history:disposeHistory, compact:disposeCompact, activit
 const validEntity = id => typeof id === "string" && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(id);
 
 // Conditional thresholds can refer to an entity even when the key is named "above" or "below".
-function dependencies(config) {
-  const structure = ['header', 'navigation'].includes(config.layout) ? structureItems(config) : undefined;
+function dependencies(config, kind) {
+  const structure = ['header', 'navigation'].includes(kind) ? structureItems(config) : undefined;
   const ids = new Set([...collectEntityIds(config), ...alertSourceIds(config, structure)]);
   const queries = new Set();
   let location = false;
@@ -55,20 +55,16 @@ class SignatureCard extends HTMLElement {
 
   static getConfigElement() { return document.createElement("signature-card-editor"); }
   static getStubConfig(hass, entities = [], fallback = []) {
-    const ids = [...entities, ...fallback, ...Object.keys(hass?.states ?? {})];
-    const entity = ids.find(id => id.startsWith("sensor.")) ?? ids[0];
-    return entity ? { layout: "compact", entity } : { layout: "activities", items: [] };
+    return stubConfig(this.kind, hass, entities, fallback);
   }
 
   setConfig(config) {
-    validateConfig(config);
+    const kind = this.constructor.kind;
+    validateConfig(config, kind);
     this._stop();
-    const layout = rendererOf(config);
-    if (layout !== this._layout) this.shadowRoot.replaceChildren();
     this._config = config;
-    this._layout = layout;
     this._fields = compileTemplates(config);
-    this._watch = dependencies(config);
+    this._watch = dependencies(config, kind);
     this._last = null;
     this._schedule();
   }
@@ -93,8 +89,8 @@ class SignatureCard extends HTMLElement {
     this._hass = value;
     this._schedule();
   }
-  getCardSize() { return ({square:2,room:2,panel:3,wind_rose:4,flow:5})[this._layout] ?? 1; }
-  getGridOptions() { return gridOptions(this._config); }
+  getCardSize() { return ({square:2,room:2,panel:3,wind_rose:4,flow:5})[this.constructor.kind] ?? 1; }
+  getGridOptions() { return gridOptions(this.constructor.kind, this._config); }
   connectedCallback() { this._last = null; this._schedule(); }
   disconnectedCallback() { this._stop(); disposeReactions(this); }
   _stop() {
@@ -102,7 +98,7 @@ class SignatureCard extends HTMLElement {
     this._templates = null;
     for (const remove of this._listeners) remove();
     this._listeners = [];
-    disposers[this._layout]?.(this.shadowRoot);
+    disposers[this.constructor.kind]?.(this.shadowRoot);
     disposePin(this);
   }
   _schedule() {
@@ -115,6 +111,7 @@ class SignatureCard extends HTMLElement {
   }
   _update() {
     const hass = this._hass;
+    const kind = this.constructor.kind;
     const prev = this._last;
     const force = this._dirty;
     this._dirty = false;
@@ -127,11 +124,11 @@ class SignatureCard extends HTMLElement {
         this._schedule();
       });
       this._templateChanged = true;
-      if (!['activities','header','navigation'].includes(this._layout)) {
+      if (!['activities','header','navigation'].includes(kind)) {
         const refresh = () => { this._dirty = true; this._schedule(); };
         this._listeners.push(watchControlVisibility(this._config,hass.connection,refresh));
       }
-      if (this._layout !== "activities") {
+      if (kind !== "activities") {
         for (const query of this._watch.queries) {
           const media = matchMedia(query);
           const refresh = () => { this._dirty = true; this._schedule(); };
@@ -166,13 +163,24 @@ class SignatureCard extends HTMLElement {
       }
     }
     this._last = hass;
-    renderers[this._layout](this.shadowRoot, this._renderConfig, hass, this._config);
+    renderers[kind](this.shadowRoot, this._renderConfig, hass, this._config);
   }
 }
 
-if (!customElements.get("signature-card")) customElements.define("signature-card", SignatureCard);
-const catalog = (window.customCards ??= []);
-if (!catalog.some(card => card.type === "signature-card")) catalog.push({
-  type: "signature-card", name: "Signature", description: "Tiles, activities, dashboard navigation, weather and energy flows.",
-  preview: true, documentationURL: "https://github.com/zoic21/ha-signature-cards"
-});
+const catalogue = (window.customCards ??= []);
+const isFrench = () => (document.querySelector("home-assistant")?.hass?.language || document.documentElement.lang).startsWith("fr");
+for (const [kind, [fr, en, descriptionFr, descriptionEn]] of Object.entries(cards)) {
+  const type = cardTag(kind);
+  if (!customElements.get(type)) {
+    customElements.define(type, class extends SignatureCard { static kind = kind; });
+  }
+  if (!catalogue.some(card => card.type === type)) {
+    catalogue.push({
+      type,
+      get name() { return "Signature " + (isFrench() ? fr : en); },
+      get description() { return isFrench() ? descriptionFr : descriptionEn; },
+      preview: true,
+      documentationURL: "https://github.com/zoic21/ha-signature-cards/blob/main/docs/familles.md",
+    });
+  }
+}

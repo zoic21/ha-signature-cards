@@ -86,14 +86,14 @@ test('Narrow panels align readings with missing labels and room columns align th
   const page = await fixture(t,{prepare:null});
   await page.addScriptTag({path:path.resolve(__dirname,'../../dist/ha-signature-cards.js')});
   const layout = await page.evaluate(async () => {
-    await customElements.whenDefined('signature-card');
-    const card = document.createElement('signature-card');
+    await customElements.whenDefined('signature-panel');
+    const card = document.createElement('signature-panel');
     card.style.width = '344px';
     const states = Object.fromEntries([['sensor.flow','6.7','L/min'],['sensor.use','11','L'],['sensor.cost','0.04','€']]
       .map(([entity_id,state,unit_of_measurement])=>[entity_id,{state,attributes:{unit_of_measurement}}]));
     card.hass = {connection:{},states,language:'fr'};
     document.body.append(card);
-    card.setConfig({layout:'panel',name:'Débit',entity:'sensor.flow',information:[
+    card.setConfig({type:'custom:signature-panel',name:'Débit',entity:'sensor.flow',information:[
       {name:'Consommation',entity:'sensor.use'}, {name:'Coût',entity:'sensor.cost'}]});
     await Promise.resolve();
     const rect = element => element.getBoundingClientRect();
@@ -101,10 +101,14 @@ test('Narrow panels align readings with missing labels and room columns align th
     const readings = [...root.querySelectorAll('.metric')].map(row => rect(row.querySelector('.number')).top);
     const label = root.querySelectorAll('.metric .label')[1];
     const clipped = [label,...root.querySelectorAll('.metric .number')].some(element => element.scrollWidth > element.clientWidth + 1);
-    card.setConfig({layout:'room',room_control_columns:3,sub_buttons:['Balcon','Étendage','Portillon','Avant','Arrière','Escalier']
+    const room = document.createElement('signature-room');
+    room.style.width = card.style.width;
+    room.hass = card.hass;
+    card.replaceWith(room);
+    room.setConfig({type:'custom:signature-room',room_control_columns:3,sub_buttons:['Balcon','Étendage','Portillon','Avant','Arrière','Escalier']
       .map(name => ({name,icon:'mdi:lightbulb',show_name:true}))});
     await Promise.resolve();
-    const controls = [...root.querySelectorAll('.commands .sub .glyph')].map(glyph=>rect(glyph).left);
+    const controls = [...room.shadowRoot.querySelectorAll('.commands .sub .glyph')].map(glyph=>rect(glyph).left);
     return {readings,clipped,controls};
   });
   assert.equal(layout.readings.length,3);
@@ -122,8 +126,8 @@ test('Recorder-only panel changes day without hass updates and resumes exactly o
   await page.addScriptTag({content:bundle.outputFiles[0].text});
   await page.evaluate(() => {
     window.queries = [];
-    const panel = document.createElement('signature-card');
-    panel.setConfig({type:'custom:signature-card', layout:'panel', name:'Daily imports',
+    const panel = document.createElement('signature-panel');
+    panel.setConfig({type:'custom:signature-panel', name:'Daily imports',
       statistics:{statistic_ids:['utility:import'],decimals:0}});
     panel.hass = {connection:{},states:{},themes:{},language:'en',config:{time_zone:'UTC'},
       callWS:async message => {
@@ -134,7 +138,7 @@ test('Recorder-only panel changes day without hass updates and resumes exactly o
   });
   const result = () => page.evaluate(() => ({
     starts:window.queries.map(q => q.start_time),
-    value:document.querySelector('signature-card')?.shadowRoot.querySelector('.metric .number').textContent
+    value:document.querySelector('signature-panel')?.shadowRoot.querySelector('.metric .number').textContent
   }));
   assert.equal((await result()).value,'10');
   await page.clock.runFor(30100);
@@ -150,7 +154,7 @@ test('Recorder-only panel changes day without hass updates and resumes exactly o
     document.dispatchEvent(new Event('visibilitychange'));
   });
   assert.equal((await result()).value,'30');
-  await page.evaluate(() => document.querySelector('signature-card').remove());
+  await page.evaluate(() => document.querySelector('signature-panel').remove());
   await page.clock.fastForward(120000);
   assert.equal((await result()).starts.length,3);
 });

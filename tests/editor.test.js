@@ -25,17 +25,6 @@ test('an unrelated form edit retains advanced settings, actions, and unknown con
   assert.equal(editField({alert_manager:false},'alert_badge',true).alert_manager,undefined);
 });
 
-test('layout switches preserve previous layouts and seed a valid first entity when available', () => {
-  const original = {entity:'switch.test',controls:'toggle'};
-  const activities = editField(original,'layout','activities');
-  assert.deepEqual(activities.items,[{entity:'switch.test'}]);
-  assert.equal(activities.controls,'toggle');
-  const fromList = editField({layout:'activities',items:[{entity:'media_player.test',control:'volume'}]},'layout','square');
-  assert.equal(fromList.entity,'media_player.test');
-  assert.equal(fromList.items[0].control,'volume');
-  assert.equal(editField({layout:'activities',items:[]},'layout','compact',{states:{'light.test':{},'sensor.demo':{}}}).entity,'sensor.demo');
-});
-
 test('visibility presets write real dashboard conditions and leave unrelated options intact', () => {
   const item = {entity:'switch.test',control:'power',visibility:[{condition:'numeric_state',above:2}]};
   const renamed = editField(item,'name','Device');
@@ -84,10 +73,10 @@ test('secondary entity and text can be picked, edited or cleared without losing 
 
 test('equipment forms show controls used by the selected presentation', async () => {
   const { equipmentFields } = await import('../src/equipment-fields.js');
-  const keys = config => equipmentFields(config).map(field=>Array.isArray(field) ? field[0] : field);
-  assert.deepEqual(keys({layout:'panel',entity:'sensor.temperature'}),['variant','information']);
-  assert.deepEqual(keys({layout:'panel',entity:'media_player.tv'}),['media_layout']);
-  assert.deepEqual(keys({layout:'panel',entity:'media_player.tv',media_layout:'aligned'}),['media_layout','media_progress']);
-  assert.deepEqual(keys({preset:'irrigation',role:'weekdays'}),['role']);
-  assert.ok(keys({preset:'irrigation',role:'history'}).includes('calendar'));
+  const keys = (kind, config) => equipmentFields(kind, config).map(field=>Array.isArray(field) ? field[0] : field);
+  assert.deepEqual(keys('panel',{entity:'sensor.temperature'}),['variant','information']);
+  assert.deepEqual(keys('panel',{entity:'media_player.tv'}),['media_layout']);
+  assert.deepEqual(keys('panel',{entity:'media_player.tv',media_layout:'aligned'}),['media_layout','media_progress']);
+  assert.deepEqual(keys('irrigation',{role:'weekdays'}),['role']);
+  assert.ok(keys('irrigation',{role:'history'}).includes('calendar'));
 });

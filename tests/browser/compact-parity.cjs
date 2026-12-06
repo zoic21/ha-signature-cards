@@ -48,8 +48,8 @@ async function mountPair(page, kind, scenario) {
     bubble.setConfig({...tile, type:'custom:bubble-card', card_type:scenario.type, button_type:'state',
       force_icon:true, scrolling_effect:false, card_layout:'large', rows:1, modules:[], styles:reference,
       signature_compact:options, sub_button:{main:sub}});
-    const signature = document.createElement('signature-card');
-    signature.setConfig({...tile, ...options, type:'custom:signature-card', layout:'compact'});
+    const signature = document.createElement('signature-compact');
+    signature.setConfig({...tile, ...options, type:'custom:signature-compact'});
     document.querySelector('#cards').append(bubble, signature);
     bubble.hass = hass;
     signature.hass = hass;

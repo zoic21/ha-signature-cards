@@ -38,8 +38,8 @@ test('Irrigation agrees with published Bubble on calendar windows, durations, vi
       const signature=context(), bubble=context(), pairs=[];
       for (const role of ['history','next','empty']) {
         const config={calendar:'calendar.garden',stations:['potager'],popup:'#garden',logging_entity:'switch.logs',role};
-        const host=document.createElement('signature-card');
-        host.setConfig({type:'custom:signature-card',layout:'compact',preset:'irrigation',...config});
+        const host=document.createElement('signature-irrigation');
+        host.setConfig({type:'custom:signature-irrigation',...config});
         host.hass=signature.hass; document.body.append(host);
         const card=document.createElement('ha-card');document.body.append(card);
         for (const name of ['bubble-name','dp-value','dp-secondary','dp-unit']) {
