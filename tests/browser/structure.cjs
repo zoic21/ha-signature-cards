@@ -104,3 +104,52 @@ test("conditional shortcuts publish once, retain their original PIN index and un
   await page.evaluate(()=>dispose());
   assert.equal(await page.evaluate(()=>watchers[0].closed),true);
 });
+
+test("Floating navigation leaves the end of the dashboard reachable and releases its space", {skip}, async t=>{
+  const page = await mount(t,402);
+  const result = await page.evaluate(async () => {
+    const panel = document.querySelector("ha-panel-lovelace");
+    const container = document.createElement("div");
+    container.id = "view";
+    container.style.paddingBottom = "30px";
+    const view = document.createElement("hui-view");
+    view.style.cssText = "display:flex;flex-direction:column";
+    const layout = document.createElement("div");
+    layout.style.cssText = "display:grid;grid-template-columns:1fr 1fr;align-items:start";
+    const lastCard = document.createElement("button");
+    lastCard.style.cssText = "display:block;margin-top:1000px;height:60px";
+    lastCard.textContent = "Dernière carte";
+    layout.append(lastCard,host);
+    view.append(layout);
+    container.append(view);
+    panel.append(container);
+    const options = {layout:"navigation",footer_bottom_offset:34,items:[{name:"Maison",path:"/lovelace/home"}]};
+    const space = () => view.lastElementChild === layout ? 0 : view.lastElementChild.offsetHeight;
+    const end = options => {
+      draw(options);
+      window.scrollTo(0,document.documentElement.scrollHeight);
+      const bar = root.querySelector("ha-card");
+      return bar.getBoundingClientRect().top - lastCard.getBoundingClientRect().bottom;
+    };
+    const clearance = end(options);
+    const reserved = space();
+    const newClearance = end({...options,footer_bottom_offset:54});
+    const resized = space();
+    host.editMode = true;
+    draw(options);
+    const editing = space();
+    host.editMode = false;
+    draw({...options,items:[]});
+    const empty = space();
+    draw(options);
+    dispose();
+    const disposed = space();
+    const popup = document.createElement("div");
+    popup.className = "bubble-pop-up";
+    popup.attachShadow({mode:"open"}).append(host);
+    layout.append(popup);
+    draw(options);
+    return {clearance,reserved,newClearance,resized,editing,empty,disposed,popup:space()};
+  });
+  assert.deepEqual(result,{clearance:12,reserved:80,newClearance:12,resized:100,editing:0,empty:0,disposed:0,popup:0});
+});

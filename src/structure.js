@@ -7,6 +7,7 @@ import { matchesVisibility, isServerCondition, serverCondition } from "./visibil
 import { structureStyles } from "./structure-styles.js";
 
 const views = new WeakMap();
+const navigationSpaces = new WeakMap();
 const none = { action: "none" };
 const moreInfo = { action: "more-info" };
 
@@ -66,10 +67,47 @@ export function structureItems(config) {
   });
 }
 
-function panelFor(host) {
-  for (let element = host; element; element = element.parentElement || element.getRootNode()?.host) {
-    if (element.localName === "ha-panel-lovelace") return element;
+function navigationContext(host) {
+  let page;
+  for (let element = host; element; element = element.assignedSlot || element.parentElement || element.getRootNode()?.host) {
+    if (element.matches(".bubble-pop-up,dialog,ha-dialog,[role=dialog],[role=alertdialog]")) page = null;
+    if (element.localName === "hui-view" && page === undefined) page = element;
+    if (element.localName === "ha-panel-lovelace") return {panel:element,page};
   }
+  return {};
+}
+
+function syncNavigationSpace(view) {
+  const {page,card} = view;
+  if (!page) return;
+  let height = 0;
+  const barHeight = view.floating ? card.getBoundingClientRect().height : 0;
+  if (barHeight) {
+    const bottom = parseFloat(getComputedStyle(card).insetBlockEnd) || 0;
+    const container = page.parentElement;
+    // Lovelace already reserves its own bottom inset, including the safe area.
+    const padding = container?.id === "view" ? parseFloat(getComputedStyle(container).paddingBlockEnd) || 0 : 0;
+    height = Math.max(0,barHeight + bottom + 12 - padding);
+  }
+  let space = navigationSpaces.get(page);
+  if (!space && height) {
+    const spacer = node("div");
+    spacer.setAttribute("aria-hidden","true");
+    spacer.style.cssText = "display:block;flex:none;pointer-events:none";
+    space = {spacer, bars:new Map()};
+    navigationSpaces.set(page,space);
+  }
+  if (!space) return;
+  if (height) space.bars.set(view,height);
+  else space.bars.delete(view);
+  if (!space.bars.size) {
+    space.spacer.remove();
+    navigationSpaces.delete(page);
+    return;
+  }
+  space.spacer.style.blockSize = Math.max(...space.bars.values()) + "px";
+  // Keep the reservation outside the layout grid, below all its columns.
+  if (space.spacer.parentElement !== page) page.append(space.spacer);
 }
 
 function syncRoute(view) {
@@ -86,17 +124,30 @@ function startNavigation(view) {
   const routeUpdate = () => syncRoute(view);
   const events = ["location-changed","popstate","hashchange"];
   for (const event of events) window.addEventListener(event, routeUpdate);
-  view.stopRoutes = () => { for (const event of events) window.removeEventListener(event, routeUpdate); };
-  const panel = panelFor(view.root.host);
-  if (panel) {
-    const measure = () => {
+  const {panel,page} = navigationContext(view.root.host);
+  view.page = page;
+  const measure = () => {
+    if (panel) {
       const box = panel.getBoundingClientRect();
       view.card.style.setProperty("--panel-left", box.left + "px");
       view.card.style.setProperty("--panel-width", box.width + "px");
-    };
+    }
+    syncNavigationSpace(view);
+  };
+  view.stopRoutes = () => {
+    for (const event of events) window.removeEventListener(event, routeUpdate);
+    if (page) window.removeEventListener("resize",measure);
+    view.floating = false;
+    syncNavigationSpace(view);
+  };
+  if (panel) {
     measure();
     view.observer = new ResizeObserver(measure);
     view.observer.observe(panel);
+    if (page) {
+      view.observer.observe(view.card);
+      window.addEventListener("resize",measure);
+    }
   }
 }
 
@@ -290,6 +341,12 @@ function paint(view) {
     if (!visible.length && editing) text(view.empty,(hass.language || "en").startsWith("fr") ? "Ajouter une destination" : "Add a destination");
     const options = footerOptions(config);
     for (const [k,v] of Object.entries(options)) card.style.setProperty("--"+k,k === "opacity" ? v+"%" : v+"px");
+    const floating = !editing && !card.hidden;
+    if (view.floating !== floating || view.bottom !== options.bottom) {
+      view.floating = floating;
+      view.bottom = options.bottom;
+      syncNavigationSpace(view);
+    }
     syncRoute(view);
   } else {
     const id = config.entity;

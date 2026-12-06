@@ -184,6 +184,8 @@ sub_buttons:
 
 Ajoutez la barre aux vues où vous souhaitez la retrouver. Chaque destination de `items` a un `path` ou une `tap_action`. Un chemin absolu permet de souligner la vue courante. `footer_width`, `footer_bottom_offset` et `mobile_margin` ajustent la largeur et les marges en pixels. Dans **Destinations**, le sélecteur propose les vues de votre tableau de bord et accepte aussi une adresse saisie, comme `#activites`.
 
+Une barre flottante visible réserve automatiquement la place nécessaire en bas de sa vue, y compris dans une disposition à plusieurs colonnes, pour laisser la dernière carte défiler au-dessus du menu.
+
 ```yaml
 type: custom:signature-card
 layout: navigation
