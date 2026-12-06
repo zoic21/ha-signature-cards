@@ -71,6 +71,9 @@ test('illustrated irrigation zone opens its own mobile dialog and uses live stat
   assert.equal(await dialog.locator('canvas:visible').count(), 2);
   assert.equal(await dialog.evaluate(el => el.offsetWidth), 390);
   assert.match(await dialog.locator('.history-body').innerText(), /20 min/);
+  assert.deepEqual(await dialog.locator('ha-dropdown .caption').allTextContents(),
+    ['24 h', 'Coucher du soleil', 'Aucune', '7 derniers jours']);
+  assert.equal(await dialog.locator('ha-dropdown-item[selected]').count(), 4);
   const daySizes = await dialog.locator('.day').evaluateAll(days => days.map(el => [el.offsetWidth, el.offsetHeight, el.offsetTop]));
   assert.equal(daySizes.length, 7);
   assert.ok(daySizes.every(([width, height, top]) => width >= 44 && height >= 44 && top === daySizes[0][2]));
@@ -78,6 +81,7 @@ test('illustrated irrigation zone opens its own mobile dialog and uses live stat
   await dialog.getByRole('button', { name: '5 min' }).click();
   await dialog.getByRole('button', { name: 'Augmenter · Durée' }).click();
   await dialog.getByRole('combobox', { name: 'Départ' }).selectOption('Sunrise');
+  await dialog.getByRole('combobox', { name: 'Restriction' }).selectOption('Odd');
   await dialog.getByRole('button', { name: 'Lun' }).click();
   await page.evaluate(() => {
     const { card, hass } = window.zone;
@@ -94,9 +98,18 @@ test('illustrated irrigation zone opens its own mobile dialog and uses live stat
     ['opensprinkler.run', { entity_id: 'switch.station', run_seconds: 300 }],
     ['number.set_value', { value: 1860 }],
     ['select.select_option', { option: 'Sunrise' }],
+    ['select.select_option', { option: 'Odd' }],
     ['toggle', undefined],
     ['opensprinkler.stop', { entity_id: 'switch.station' }],
   ]);
+  await dialog.getByRole('combobox', { name: 'Période des mesures' }).selectOption('6');
+  await dialog.getByRole('combobox', { name: 'Période d’arrosage' }).selectOption('1');
+  assert.equal(await dialog.locator('ha-dropdown .caption').first().textContent(), '6 h');
+  assert.equal(await dialog.locator('ha-dropdown .caption').last().textContent(), 'Hier');
+  assert.equal(await dialog.locator('.history-body .bar').count(), 1);
+  const measureQueries = await page.evaluate(() => window.zone.queries);
+  assert.equal(measureQueries.length, 2);
+  assert.equal(Date.parse(measureQueries[1].end_time) - Date.parse(measureQueries[1].start_time), 6 * 3_600_000);
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
   await page.evaluate(() => {

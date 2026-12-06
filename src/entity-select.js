@@ -21,7 +21,9 @@ export const selectorStyles = `
 .selector-dropdown {--wa-color-surface-raised:var(--signature-card-background,var(--ha-card-background,var(--card-background-color,#fff)))}
 `;
 
-export function entitySelect(host, face = node('button','select-face')) {
+const optionText = value => value;
+
+export function optionSelect(onChoose, face = node('button','select-face')) {
   const ownsFace = !face.firstChild;
   const icon = ownsFace ? node('span','selector-icon',face) : null;
   const caption = ownsFace ? node('span','caption',face) : null;
@@ -34,13 +36,11 @@ export function entitySelect(host, face = node('button','select-face')) {
   menu.setAttribute('placement','bottom-end');
   menu.append(face);
   const select = node('select','selector-fallback',el);
-  let context, lastOptions, reported, items = [], lastIcon;
+  let options = [], lastOptions, lastOptionLabel, reported, items = [], lastIcon;
 
   function choose(value, origin) {
-    if (!context || select.disabled || value === reported || !context.options.includes(value)) return;
-    const {hass,id,domain,media} = context;
-    runAction(hass,host,id,{action:'perform-action',perform_action:domain + (media ? '.select_source' : '.select_option'),
-      target:{entity_id:id},data:media ? {source:value} : {option:value}},origin);
+    if (select.disabled || value === reported || !options.includes(value)) return;
+    onChoose(value, origin);
   }
   menu.addEventListener('wa-select', event => choose(event.detail?.item?.value,face));
   select.addEventListener('change', () => {
@@ -49,41 +49,34 @@ export function entitySelect(host, face = node('button','select-face')) {
     choose(value,select);
   });
 
-  function update(hass,id,label,disabled = false,config = {}) {
-    const domain = id?.split('.')[0], media = domain === 'media_player';
-    const entity = hass.states?.[id];
-    const values = entity?.attributes?.[media ? 'source_list' : 'options'];
-    const options = Array.isArray(values) ? values : [];
-    context = {hass,id,domain,media,options};
+  function update({ values, value, label, caption: display, glyph, disabled = false, optionLabel = optionText }) {
+    options = values;
     const key = JSON.stringify(options);
-    if (key !== lastOptions) {
+    if (key !== lastOptions || optionLabel !== lastOptionLabel) {
       // Keep the trigger, keyboard focus and open menu on unrelated state updates.
       for (const item of items) item.remove();
       items = options.map(value => {
         const item = node('ha-dropdown-item');
         item.setAttribute('value',value);
-        text(item,value);
+        text(item,optionLabel(value));
         return item;
       });
       menu.append(...items);
-      select.replaceChildren(...options.map(value => new Option(value,value)));
+      select.replaceChildren(...options.map(value => new Option(optionLabel(value),value)));
       lastOptions = key;
+      lastOptionLabel = optionLabel;
     }
-    reported = (media ? entity?.attributes?.source : entity?.state) ?? '';
+    reported = value;
     select.value = reported;
     for (const item of items) item.toggleAttribute('selected',item.getAttribute('value') === reported);
-    select.disabled = face.disabled = disabled || !options.length || !['select','input_select','media_player'].includes(domain)
-      || ['unknown','unavailable'].includes(entity?.state);
+    select.disabled = face.disabled = disabled || !options.length;
     if (select.disabled && menu.open) menu.open = false;
-    const title = label || entity?.attributes?.friendly_name || id || '—';
-    select.setAttribute('aria-label',title);
-    face.setAttribute('aria-label',title);
-    face.title = title;
+    select.setAttribute('aria-label',label);
+    face.setAttribute('aria-label',label);
+    face.title = label;
     face.tabIndex = customElements.get('ha-dropdown') ? 0 : -1;
     if (ownsFace) {
-      const current = media ? reported : entity && formatState(hass,id);
-      text(caption,config.show_state === false ? config.name : current || config.name || title);
-      const glyph = config.show_icon === false ? undefined : config.icon;
+      text(caption,display);
       if (glyph !== lastIcon) {
         icon.replaceChildren(...glyph ? [createIcon(glyph)] : []);
         lastIcon = glyph;
@@ -92,4 +85,34 @@ export function entitySelect(host, face = node('button','select-face')) {
     }
   }
   return {el,face,chevron,select,update};
+}
+
+export function entitySelect(host, face, optionLabel) {
+  let context;
+  const control = optionSelect((value, origin) => {
+    const {hass,id,domain,media} = context;
+    runAction(hass,host,id,{action:'perform-action',perform_action:domain + (media ? '.select_source' : '.select_option'),
+      target:{entity_id:id},data:media ? {source:value} : {option:value}},origin);
+  },face);
+  return {
+    ...control,
+    update(hass,id,label,disabled = false,config = {}) {
+      const domain = id?.split('.')[0], media = domain === 'media_player';
+      const entity = hass.states?.[id];
+      const list = entity?.attributes?.[media ? 'source_list' : 'options'];
+      const values = Array.isArray(list) ? list : [];
+      const value = (media ? entity?.attributes?.source : entity?.state) ?? '';
+      const title = label || entity?.attributes?.friendly_name || id || '—';
+      const current = optionLabel ? (values.includes(value) ? optionLabel(value) : '—')
+        : media ? value : entity && formatState(hass,id);
+      context = {hass,id,domain,media};
+      control.update({
+        values, value, label:title, optionLabel,
+        caption:config.show_state === false ? config.name : current || config.name || title,
+        glyph:config.show_icon === false ? undefined : config.icon,
+        disabled:disabled || !['select','input_select','media_player'].includes(domain)
+          || ['unknown','unavailable'].includes(entity?.state),
+      });
+    },
+  };
 }

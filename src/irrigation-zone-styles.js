@@ -1,3 +1,5 @@
+import { selectorStyles } from './entity-select.js';
+
 export const zoneStyles = `
 :host {
   display: block;
@@ -69,8 +71,8 @@ dialog::backdrop { background: #0008; }
 .steppers { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
 .stepper { min-width: 0; padding: 5px 5px 0; background: var(--control); border-radius: var(--control-radius); }
 .step-label { min-height: 19px; display: flex; align-items: center; margin-inline: 2px; gap: 3px; color: var(--secondary-text-color); font-size: var(--signature-caption-font-size, 12px); }
-.step-label select { min-width: 0; max-width: 100%; padding: 2px 0; font-size: inherit; }
-select option { background: var(--surface); color: var(--primary-text-color); }
+.step-label > span { flex: none; }
+.steppers:has(.selector) .step-label { min-height: var(--touch); }
 .step { display: grid; grid-template-columns: minmax(36px, 1fr) max-content minmax(36px, 1fr); align-items: center; text-align: center; }
 .step button { min-height: var(--touch); color: var(--secondary-text-color); padding: 0; font-size: 20px; }
 .step output { font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 600; }
@@ -109,4 +111,14 @@ summary { min-height: 36px; align-content: center; color: var(--secondary-text-c
 @media (max-width: 600px) {
   dialog { width: 100%; margin: auto 0 0; max-height: calc(100dvh - max(12px, env(safe-area-inset-top))); border-radius: var(--radius) var(--radius) 0 0; }
 }
+${selectorStyles}
+.section .selector {
+  flex: 0 1 auto; min-height: var(--touch);
+  font-size: var(--signature-secondary-font-size, 13px);
+}
+.section .selector .select-face {
+  background: var(--control); background-clip: padding-box; border-block: 4px solid transparent;
+}
+.step-label .selector { font-size: inherit; color: var(--primary-text-color); }
+.section .step-label .select-face { background-color: var(--surface); padding-inline: 4px; }
 `;

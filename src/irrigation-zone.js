@@ -1,6 +1,7 @@
 import { node, text } from './card-dom.js';
 import { createArtwork, createIcon, formatState, makeAlertBadge, runAction } from './common.js';
 import { adjustment } from './compact-controls.js';
+import { entitySelect, optionSelect } from './entity-select.js';
 import { numericValue, resolveAccent } from './appearance.js';
 import { calendarFormat, calendarReader, flag, irrigationDate, irrigationDay, irrigationDuration } from './irrigation-calendar.js';
 import { drawZoneGraph, readZoneHistory, summarizeIrrigation } from './irrigation-zone-history.js';
@@ -42,17 +43,17 @@ function reading(parent, label, extra = '') {
   return node('strong', '', block);
 }
 
-function selector(parent, className, label, options, change) {
-  const select = node('select', className, parent);
-  select.setAttribute('aria-label', label);
-  select.setAttribute('title', label);
-  if (options) for (const [value, name] of options) {
-    const option = node('option', '', select);
-    option.value = value;
-    text(option, name);
-  }
-  select.addEventListener('change', () => change(select));
-  return select;
+function periodSelect(parent, label, options, current, onChoose) {
+  const labels = new Map(options.map(([value, name]) => [String(value), name]));
+  const values = [...labels.keys()];
+  const optionLabel = value => labels.get(value);
+  const control = optionSelect(value => {
+    update(value);
+    onChoose(Number(value));
+  });
+  const update = value => control.update({ values, value, label, caption: optionLabel(value), optionLabel });
+  parent.append(control.el);
+  update(String(current));
 }
 
 function displayOption(value, t) {
@@ -66,37 +67,10 @@ function displayOption(value, t) {
   })[value.toLowerCase()] ?? value;
 }
 
-function entitySelect(view, parent, id, label) {
-  let choices;
-  const control = selector(parent, '', label, null, select => {
-    const option = select.value;
-    const state = view.hass.states?.[id];
-    select.value = state?.state ?? '';
-    if (known(state) && state.attributes.options?.includes(option) && state.state !== option)
-      service(view, control, id, id.split('.')[0] + '.select_option', { option });
-  });
-  view.controls.push(() => {
-    const state = view.hass.states?.[id];
-    const available = known(state);
-    const source = state?.attributes?.options;
-    const key = JSON.stringify([source, available]);
-    if (choices !== key) {
-      choices = key;
-      control.replaceChildren();
-      const empty = node('option', '', control);
-      empty.value = '';
-      empty.hidden = true;
-      text(empty, '—');
-      if (available && Array.isArray(source)) for (const value of source) {
-        const option = node('option', '', control);
-        option.value = value;
-        text(option, displayOption(String(value), view.t));
-      }
-    }
-    control.value = available && source?.includes(state.state) ? state.state : '';
-    control.disabled = !available || !source?.length;
-  });
-  return control;
+function mountEntitySelect(view, parent, id, label) {
+  const control = entitySelect(view.root.host, undefined, value => displayOption(String(value), view.t));
+  parent.append(control.el);
+  view.controls.push(() => control.update(view.hass, id, label, !known(view.hass.states?.[id])));
 }
 
 function stepText(view, state, value, kind) {
@@ -116,7 +90,7 @@ function stepper(view, parent, id, label, kind, modeId) {
   const surface = node('section', 'stepper', parent);
   const heading = node('div', 'step-label', surface);
   text(node('span', '', heading), label + (modeId ? ' · ' : ''));
-  if (modeId) entitySelect(view, heading, modeId, label);
+  if (modeId) mountEntitySelect(view, heading, modeId, label);
   const row = node('div', 'step', surface);
   let numeric, pending, timeout;
   const change = (origin, direction) => {
@@ -170,7 +144,7 @@ function mountProgram(view, parent) {
     const row = node('div', 'row restriction', section);
     const label = t('Restriction', 'Restriction');
     text(node('span', '', row), label);
-    entitySelect(view, row, c.restriction_entity, label).className = 'control';
+    mountEntitySelect(view, row, c.restriction_entity, label);
   }
 }
 
@@ -218,11 +192,11 @@ function mountCharts(view, parent) {
     const heading = node('h3', 'chart-label', index === 0 ? toolbar : section);
     heading.style.setProperty('--chart-color', color);
     heading.append(createIcon(icon), label);
-    if (index === 0) selector(toolbar, 'control', t('Période des mesures', 'Sensor history period'),
-      [[6, '6 h'], [24, '24 h'], [48, '48 h']], select => {
-        view.hours = Number(select.value);
+    if (index === 0) periodSelect(toolbar, t('Période des mesures', 'Sensor history period'),
+      [[6, '6 h'], [24, '24 h'], [48, '48 h']], view.hours, hours => {
+        view.hours = hours;
         updateCharts(view);
-      }).value = String(view.hours);
+      });
     const graph = node('div', 'chart', section);
     const canvas = node('canvas', '', graph);
     canvas.width = 700;
@@ -292,11 +266,11 @@ function mountHistory(view, parent) {
   const section = node('section', 'section history', parent);
   const heading = node('div', 'row', section);
   text(node('h3', '', heading), t('Historique d’arrosage', 'Watering history'));
-  selector(heading, 'control', t('Période d’arrosage', 'Watering history period'),
-    [[1, t('Hier', 'Yesterday')], [3, t('3 derniers jours', 'Last 3 days')], [7, t('7 derniers jours', 'Last 7 days')]], select => {
-      view.days = Number(select.value);
+  periodSelect(heading, t('Période d’arrosage', 'Watering history period'),
+    [[1, t('Hier', 'Yesterday')], [3, t('3 derniers jours', 'Last 3 days')], [7, t('7 derniers jours', 'Last 7 days')]], view.days, days => {
+      view.days = days;
       update(view);
-    }).value = String(view.days);
+    });
   const stats = node('div', 'history-body', section);
   const count = reading(stats, t('Arrosages', 'Waterings'));
   const duration = reading(stats, t('Durée cumulée', 'Total duration'));
