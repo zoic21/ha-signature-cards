@@ -89,7 +89,11 @@ class SignatureCard extends HTMLElement {
     this._hass = value;
     this._schedule();
   }
-  getCardSize() { return ({square:2,room:2,panel:3,wind_rose:4,flow:5})[this.constructor.kind] ?? 1; }
+  getCardSize() {
+    const kind = this.constructor.kind;
+    if (kind === 'irrigation' && this.getGridOptions().rows === 2) return 2;
+    return ({square:2,room:2,panel:3,wind_rose:4,flow:5})[kind] ?? 1;
+  }
   getGridOptions() { return gridOptions(this.constructor.kind, this._config); }
   connectedCallback() { this._last = null; this._schedule(); }
   disconnectedCallback() { this._stop(); disposeReactions(this); }

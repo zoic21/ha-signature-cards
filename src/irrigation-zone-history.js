@@ -92,7 +92,7 @@ export function summarizeIrrigation(events, now, zone, locale, days) {
   const weekday = calendarFormat(locale, { weekday: 'short', timeZone: zone });
   const bins = Array.from({ length: days }, (_, index) => {
     const at = localMidnight(now, index - days, zone);
-    return { day: irrigationDay(at, zone), label: weekday.format(at).replace(/\.$/, ''), seconds: 0 };
+    return { at, day: irrigationDay(at, zone), label: weekday.format(at).replace(/\.$/, ''), seconds: 0 };
   });
   const byDay = new Map(bins.map(bin => [bin.day, bin]));
   const history = events.filter(event => {

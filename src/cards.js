@@ -82,7 +82,9 @@ export function validateConfig(config, expectedKind = cardKind(config)) {
 }
 
 export function gridOptions(kind, config = {}) {
-  if (kind === 'square') return {columns:6, rows:2, min_columns:3, min_rows:2};
+  if (kind === 'square' || (kind === 'irrigation' && config.role === 'zone' && config.tile_layout === 'square')) {
+    return {columns:6, rows:2, min_columns:3, min_rows:2};
+  }
   if (kind === 'room') return {columns:6, rows:'auto', min_columns:3, min_rows:1};
   const compact = kind === 'compact' && !(config.commands_only || config.range || config.multiline
     || (Array.isArray(config.sub_buttons) && config.sub_buttons.some(item => /^bottom-/.test(item?.group_name ?? ''))));

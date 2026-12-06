@@ -113,7 +113,7 @@ name: Éclairage du salon
 type: custom:signature-irrigation
 role: zone
 name: Potager
-zone: Jardin
+tile_layout: square
 entity: sensor.qa_soil_moisture
 conductivity_entity: sensor.qa_soil_ec
 illustration: /local/plants/potager.webp
@@ -142,6 +142,8 @@ threshold_entity: input_number.qa_moisture_threshold
 ```
 
 La tuile ouvre sa propre fenêtre. Renseignez `entity` pour l’humidité et ajoutez `conductivity_entity` quand un capteur EC est disponible. Les mesures proviennent de Recorder et les traits pointillés indiquent les démarrages du capteur binaire `running_entity`. Renseignez le commutateur de station OpenSprinkler dans `station_entity` pour les commandes 5, 20 et 30 minutes. Les autres entités pilotent le programme et le complément. Déclarez `day_entities` du lundi au dimanche, avec `null` pour un jour à omettre.
+
+Le format `tile_layout: square` présente l’humidité en grand et le prochain arrosage en bas. Le popup affiche par défaut une barre par jour sur les 30 derniers jours terminés et la moyenne quotidienne, calculée sur la période entière, jours sans arrosage compris.
 
 Pour l’arrosage, utilisez le nom d’événement du calendrier dans `stations`. Le rapprochement ignore la casse. Le rôle `next` lit les dates futures. Le rôle `history` lit les sept jours précédant le début du jour courant pour les arrosages d’au moins une minute. Il nécessite une `logging_entity` dont l’attribut `logging_enabled` indique que la journalisation est active. Vous pouvez choisir un autre attribut avec `logging_attribute`. Le rôle `empty` peut accompagner `history` pour expliquer l’absence de données. Le champ facultatif `popup: "#jardin"` limite les vues calendrier à l’ouverture de ce fragment dans l’URL. Omettez ce champ pour les garder visibles sur la page.
 

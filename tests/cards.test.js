@@ -17,6 +17,8 @@ test('card types determine validation and grid behaviour', () => {
   assert.equal(gridOptions('weather',{presentation:'strip'}).rows,1);
   assert.equal(gridOptions('weather').rows,1);
   assert.equal(gridOptions('flow').rows,'auto');
+  assert.deepEqual(gridOptions('irrigation',{role:'zone',tile_layout:'square'}),gridOptions('square'));
+  assert.equal(gridOptions('irrigation',{role:'zone'}).rows,1);
 });
 
 test('card defaults select compatible entities and work without available entities', () => {

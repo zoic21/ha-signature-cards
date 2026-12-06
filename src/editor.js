@@ -55,6 +55,7 @@ function display(config, key) {
     case 'presentation': return config.presentation ?? 'carousel';
     case 'mode': return config.mode ?? 'light';
     case 'role': return config.role ?? 'next';
+    case 'tile_layout': return config.tile_layout ?? 'compact';
     case 'secondary_attribute': return config.secondary?.attribute;
     case 'activity_information_mode': return activityInformationMode(config);
     case 'visibility_preset': return visibilityPreset(config.visibility);
@@ -584,7 +585,7 @@ class SignatureCardEditor extends HTMLElement {
         this._form(this._details(body,t('actions'),'actions'),actions,read,save);
       }
       if (!basicTile && !activities && !nav && !dataView) {
-        this._form(this._details(body,t('appearance'),'appearance'),['image_url','color'],read,save);
+        this._form(this._details(body,t('appearance'),'appearance'),['image_url','color',...(irrigationZone ? ['tile_layout'] : [])],read,save);
         if (!irrigationZone) this._form(this._details(body,t('actions'),'actions'),actions,read,save);
       }
       if (activities && config.presentation === 'chips') {

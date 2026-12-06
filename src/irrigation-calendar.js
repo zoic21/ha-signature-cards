@@ -40,16 +40,16 @@ const dayText = (date, tz) =>
     day: "2-digit",
   }).format(date);
 const days = new Map();
-export function calendarDays(now, tz) {
+export function calendarDays(now, tz, historyDays = 7) {
   const today = dayText(now, tz);
-  const key = tz + ";" + today;
+  const key = tz + ";" + today + ";" + historyDays;
   if (!days.has(key)) {
     if (days.size >= 8) days.clear();
     days.set(key, {
       today,
       tomorrow: dayText(localMidnight(now, 1, tz), tz),
       cutoff: localMidnight(now, 0, tz),
-      first: localMidnight(now, -7, tz),
+      first: localMidnight(now, -historyDays, tz),
       last: localMidnight(now, 366, tz),
     });
   }
@@ -83,14 +83,14 @@ export function normalizeEvents(data) {
 }
 
 const pools = new WeakMap();
-// Each calendar and logging source owns one request and one minute timer. The
+// Each calendar, logging source and history window owns one request and one timer. The
 // last subscriber leaving also invalidates an in-flight response.
-export function calendarReader(hass, config) {
+export function calendarReader(hass, config, historyDays = 7) {
   const connection = hass.connection ?? hass;
   const calendar = config.calendar || config.entity;
   const loggingEntity = config.logging_entity;
   const attribute = config.logging_attribute || "logging_enabled";
-  const key = JSON.stringify([calendar, loggingEntity, attribute]);
+  const key = JSON.stringify([calendar, loggingEntity, attribute, historyDays]);
   let pool = pools.get(connection);
   if (!pool) pools.set(connection, (pool = new Map()));
   if (pool.has(key)) return pool.get(key);
@@ -130,7 +130,7 @@ export function calendarReader(hass, config) {
         return;
       }
       const tz = snapshot.config?.time_zone || "UTC";
-      const range = calendarDays(now, tz);
+      const range = calendarDays(now, tz, historyDays);
       const logging = flag(
         snapshot.states?.[loggingEntity]?.attributes?.[attribute],
       );
@@ -194,7 +194,7 @@ export function calendarReader(hass, config) {
             .filter(Boolean),
         ),
       ].sort();
-      const range = calendarDays(now, tz);
+      const range = calendarDays(now, tz, historyDays);
       const key = JSON.stringify([aliases, range.cutoff, logging]);
       if (!views.has(key)) {
         const stationEvents = events.filter((event) =>

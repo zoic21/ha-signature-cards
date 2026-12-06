@@ -3,11 +3,13 @@ import { createArtwork, createIcon, formatState, makeAlertBadge, runAction } fro
 import { adjustment } from './compact-controls.js';
 import { entitySelect, optionSelect } from './entity-select.js';
 import { numericValue, resolveAccent } from './appearance.js';
+import { stateParts } from './value.js';
 import { calendarFormat, calendarReader, flag, irrigationDate, irrigationDay, irrigationDuration } from './irrigation-calendar.js';
 import { drawZoneGraph, readZoneHistory, summarizeIrrigation } from './irrigation-zone-history.js';
 import { zoneStyles } from './irrigation-zone-styles.js';
 
 const views = new WeakMap();
+const historyDays = 30;
 const language = hass => hass.locale?.language || hass.language || 'en';
 const known = entity => entity && !['unknown', 'unavailable'].includes(entity.state);
 
@@ -267,17 +269,24 @@ function mountHistory(view, parent) {
   const heading = node('div', 'row', section);
   text(node('h3', '', heading), t('Historique d’arrosage', 'Watering history'));
   periodSelect(heading, t('Période d’arrosage', 'Watering history period'),
-    [[1, t('Hier', 'Yesterday')], [3, t('3 derniers jours', 'Last 3 days')], [7, t('7 derniers jours', 'Last 7 days')]], view.days, days => {
+    [[1, t('Hier', 'Yesterday')], [3, t('3 derniers jours', 'Last 3 days')], [7, t('7 derniers jours', 'Last 7 days')],
+      [historyDays, t('30 derniers jours', 'Last 30 days')]], view.days, days => {
       view.days = days;
       update(view);
     });
   const stats = node('div', 'history-body', section);
   const count = reading(stats, t('Arrosages', 'Waterings'));
   const duration = reading(stats, t('Durée cumulée', 'Total duration'));
-  const bars = node('div', 'bars', stats);
+  const mean = reading(stats, t('Moyenne / jour', 'Daily average'));
+  const plot = node('div', 'history-plot', stats);
+  const bars = node('div', 'bars', plot);
+  bars.setAttribute('role', 'img');
+  const axis = node('div', 'axis', plot);
+  axis.setAttribute('aria-hidden', 'true');
   const detail = node('details', '', section);
   text(node('summary', '', detail), t('Détail des arrosages', 'Watering details'));
-  view.history = { stats, count, duration, bars, detail, list: node('ul', 'history-list', detail), message: node('small', '', section) };
+  view.history = { stats, count, duration, mean, bars, axis, detail,
+    list: node('ul', 'history-list', detail), message: node('small', '', section) };
 }
 
 function timezone(view) { return view.hass.config?.time_zone || 'UTC'; }
@@ -304,15 +313,30 @@ function displayHistory(view, data, status, logging, now) {
   }
   view.historyKey = key;
   const { history, bins, seconds } = summarizeIrrigation(data.history, now, zone, view.language, view.days);
+  const average = seconds / bins.length;
+  const number = new Intl.NumberFormat(view.language, { maximumFractionDigits: 2 });
+  const minutes = value => number.format(value / 60) + ' min';
   text(ui.count, history.length);
-  text(ui.duration, new Intl.NumberFormat(view.language, { maximumFractionDigits: 1 }).format(seconds / 60) + ' min');
+  text(ui.duration, minutes(seconds));
+  text(ui.mean, minutes(average));
   const longest = Math.max(1, ...bins.map(bin => bin.seconds));
+  ui.bars.classList.toggle('has-mean', average > 0);
+  ui.bars.setAttribute('aria-label', t('Arrosage par jour · moyenne ', 'Watering per day · average ') + minutes(average));
+  ui.bars.style.setProperty('--mean', 100 * average / longest + '%');
   ui.bars.replaceChildren(...bins.map(bin => {
     const bar = node('span', 'bar');
-    bar.title = bin.label + ' · ' + irrigationDuration(bin.seconds);
-    node('i', '', bar).style.setProperty('--fill', Math.round(27 * bin.seconds / longest) + 'px');
-    text(node('small', '', bar), bin.label);
+    bar.title = irrigationDate(bin.at, now, zone, view.language) + ' · ' + irrigationDuration(bin.seconds);
+    bar.classList.toggle('empty', !bin.seconds);
+    node('i', '', bar).style.setProperty('--fill', 100 * bin.seconds / longest + '%');
     return bar;
+  }));
+  const fullMonth = bins.length > 7;
+  const ticks = fullMonth ? [0, 7, 14, 21, bins.length - 1].map(index => bins[index]) : bins;
+  const shortDate = calendarFormat(view.language, { day: '2-digit', month: '2-digit', timeZone: zone });
+  ui.axis.replaceChildren(...ticks.map(bin => {
+    const label = node('small');
+    text(label, fullMonth ? shortDate.format(bin.at) : bin.label);
+    return label;
   }));
   ui.detail.hidden = !history.length;
   ui.list.replaceChildren(...history.map(event => {
@@ -333,6 +357,8 @@ function mount(view) {
   const style = node('style');
   style.textContent = zoneStyles;
   const card = node('ha-card', 'irrigation-zone');
+  const square = c.tile_layout === 'square';
+  card.classList.toggle('square', square);
   const tile = view.tile = button(card, 'access', '', () => {
     if (!view.dialog.open) {
       view.dialog.showModal();
@@ -344,8 +370,14 @@ function mount(view) {
   const name = c.name || view.hass.states?.[c.entity]?.attributes.friendly_name || t('Arrosage', 'Irrigation');
   const identity = node('span', 'identity', tile);
   text(node('span', 'name', identity), name);
+  if (square) {
+    const value = node('span', 'tile-moisture', identity);
+    view.tileValue = node('span', '', value);
+    view.tileUnit = node('span', 'tile-unit', value);
+    value.hidden = !c.entity;
+  }
   view.subtitle = node('span', 'subtitle', identity);
-  tile.append(createIcon('mdi:chevron-right'));
+  if (!square) tile.append(createIcon('mdi:chevron-right'));
   view.badge = node('span', 'badge', card);
 
   const dialog = view.dialog = node('dialog');
@@ -420,7 +452,13 @@ function update(view) {
 
   const humidity = c.entity ? sensorText(view, c.entity) : '';
   const hint = humidity && humidity !== '—' ? humidity + t(' d’humidité', ' moisture') : humidity;
-  const subtitle = active ? activeText : [hint, schedule].filter(Boolean).join(' · ');
+  if (view.tileValue) {
+    const reading = known(hass.states?.[c.entity]) ? stateParts(hass, c.entity) : { value: '—', unit: '' };
+    text(view.tileValue, reading.value);
+    text(view.tileUnit, reading.unit);
+  }
+  const details = view.tileValue ? schedule : [hint, schedule].filter(Boolean).join(' · ');
+  const subtitle = active ? activeText : details;
   text(view.subtitle, subtitle);
   view.subtitle.title = subtitle;
   const accent = resolveAccent(c.color, '#4caf50');
@@ -472,7 +510,7 @@ export function renderZone(root, config, hass) {
   if (!view || view.config !== config || view.language !== locale) {
     disposeZone(root);
     view = { root, config, hass, language: locale, t: (fr, en) => locale.startsWith('fr') ? fr : en,
-      controls: [], cleanup: [], hours: 24, days: 7 };
+      controls: [], cleanup: [], hours: 24, days: historyDays };
     views.set(root, view);
     mount(view);
     if (config.calendar) {
@@ -482,7 +520,7 @@ export function renderZone(root, config, hass) {
           update(view);
         }
       };
-      view.reader = calendarReader(hass, config);
+      view.reader = calendarReader(hass, config, historyDays);
       view.reader.add(view.refresh);
     }
   }

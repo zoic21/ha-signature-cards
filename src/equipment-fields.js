@@ -9,6 +9,7 @@ export const equipmentLabels = {
   role:['Vue arrosage','Irrigation view'], calendar:['Calendrier','Calendar'], stations:['Stations','Stations'], popup:['Popup associée','Linked popup'],
   logging_entity:['Entité de journalisation','Logging entity'], logging_attribute:['Attribut du journal','Logging attribute'],
   zone:['Sous-titre de la zone','Zone subtitle'],
+  tile_layout:['Format de la tuile','Tile layout'],
   conductivity_entity:['Conductivité du sol (EC)','Soil conductivity (EC)'],
   station_entity:['Interrupteur de la station OpenSprinkler','OpenSprinkler station switch'],
   running_entity:['Arrosage en cours','Watering in progress'],
@@ -28,6 +29,7 @@ export const equipmentLabels = {
 const choice = (value,fr,en) => [value,fr,en];
 const opt = (...values) => values.map(v=>Array.isArray(v)?choice(...v):choice(v,v,v));
 export const equipmentChoices = {
+  tile_layout: opt(['compact','Compact','Compact'],['square','Carré','Square']),
   room_mode: opt(['classic','Classique','Classic'],['illustrated','Illustrée','Illustrated']),
   media_layout: opt(['classic','Classique','Classic'],['aligned','Aligné','Aligned'],['expanded','Étendu','Expanded']),
   mode: opt(['light','Lumière','Light'],['brightness','Luminosité','Brightness'],['scene','Scène','Scene'],['animation','Animation','Animation'],['popup','Groupe de lumières','Light group']),

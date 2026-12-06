@@ -15,7 +15,7 @@ test('illustrated irrigation zone opens its own mobile dialog and uses live stat
     const state = (state, attributes = {}) => ({ state, attributes });
     const number = (value, unit, step) => state(value, { min: -6000, max: 6000, step, unit_of_measurement: unit });
     const days = Array.from({ length: 7 }, (_, index) => 'switch.day_' + index);
-    const actions = [], queries = [];
+    const actions = [], queries = [], calendarQueries = [];
     const hass = {
       connection: {}, language: 'fr', config: { time_zone: 'Europe/Paris' }, states: {
         'sensor.moisture': state('23', { unit_of_measurement: '%' }),
@@ -31,10 +31,13 @@ test('illustrated irrigation zone opens its own mobile dialog and uses live stat
         'select.restriction': state('None', { options: ['None', 'Odd', 'Even'] }),
         ...Object.fromEntries(days.map(id => [id, state('on')])),
       },
-      async callApi() {
+      async callApi(method, url) {
+        calendarQueries.push(url);
         return [
           { summary: 'Potager', start: new Date(now + day).toISOString(), end: new Date(now + day).toISOString() },
           { summary: 'Potager', start: new Date(now - 2*day).toISOString(), end: new Date(now - 2*day + 1_200_000).toISOString(), description: 'Run once' },
+          { summary: 'Potager', start: new Date(now - 28*day).toISOString(), end: new Date(now - 28*day + 600_000).toISOString() },
+          { summary: 'Potager', start: new Date(now - 31*day).toISOString(), end: new Date(now - 31*day + 60_000).toISOString() },
         ];
       },
       async callWS(request) {
@@ -49,6 +52,7 @@ test('illustrated irrigation zone opens its own mobile dialog and uses live stat
     };
     const config = {
       type: 'custom:signature-irrigation', role: 'zone', name: 'Potager', entity: 'sensor.moisture',
+      illustration: 'https://garden.example/plant.webp',
       conductivity_entity: 'sensor.ec', calendar: 'calendar.garden', stations: ['Potager'], logging_entity: 'switch.logs',
       running_entity: 'binary_sensor.running', station_entity: 'switch.station', program_entity: 'switch.program',
       duration_entity: 'number.duration', offset_entity: 'number.offset', start_mode_entity: 'select.mode',
@@ -59,7 +63,7 @@ test('illustrated irrigation zone opens its own mobile dialog and uses live stat
     card.hass = hass;
     card.setConfig(config);
     document.querySelector('main').append(card);
-    window.zone = { hass, actions, queries, card, config };
+    window.zone = { hass, actions, queries, calendarQueries, card, config };
   });
   const card = page.locator('signature-irrigation');
   await card.locator('.access .subtitle').filter({ hasText: /Demain/ }).waitFor();
@@ -70,9 +74,23 @@ test('illustrated irrigation zone opens its own mobile dialog and uses live stat
   await dialog.locator('canvas').first().waitFor();
   assert.equal(await dialog.locator('canvas:visible').count(), 2);
   assert.equal(await dialog.evaluate(el => el.offsetWidth), 390);
-  assert.match(await dialog.locator('.history-body').innerText(), /20 min/);
+  assert.deepEqual(await dialog.locator('.history-body .metric strong').allTextContents(), ['2', '30 min', '1 min']);
+  assert.equal(await dialog.locator('.history-body .bar').count(), 30);
+  assert.equal(await dialog.locator('.history-body .bar.empty').count(), 28);
+  assert.equal(await dialog.locator('.history-body .bars.has-mean').count(), 1);
+  assert.equal(await dialog.locator('.history-body .axis small').count(), 5);
+  const calendarQueries = await page.evaluate(() => window.zone.calendarQueries);
+  assert.equal(calendarQueries.length, 1);
+  const start = Date.parse(new URL(calendarQueries[0], 'https://garden.example/').searchParams.get('start'));
+  assert.ok(Date.now() - start >= 29 * 86_400_000 && Date.now() - start <= 32 * 86_400_000);
+  const centerOffset = await dialog.locator('.hero .art').evaluate(art => {
+    const image = art.getBoundingClientRect();
+    const hero = art.parentElement.getBoundingClientRect();
+    return Math.abs(image.top + image.height / 2 - hero.top - hero.height / 2);
+  });
+  assert.ok(centerOffset <= 1);
   assert.deepEqual(await dialog.locator('ha-dropdown .caption').allTextContents(),
-    ['24 h', 'Coucher du soleil', 'Aucune', '7 derniers jours']);
+    ['24 h', 'Coucher du soleil', 'Aucune', '30 derniers jours']);
   assert.equal(await dialog.locator('ha-dropdown-item[selected]').count(), 4);
   const daySizes = await dialog.locator('.day').evaluateAll(days => days.map(el => [el.offsetWidth, el.offsetHeight, el.offsetTop]));
   assert.equal(daySizes.length, 7);
@@ -115,8 +133,13 @@ test('illustrated irrigation zone opens its own mobile dialog and uses live stat
   await page.evaluate(() => {
     const { card, config } = window.zone;
     const { conductivity_entity, ...singleSensor } = config;
-    card.setConfig(singleSensor);
+    card.style.width = '172px';
+    card.setConfig({ ...singleSensor, tile_layout: 'square' });
   });
+  assert.deepEqual(await card.evaluate(el => el.getGridOptions()), { columns: 6, rows: 2, min_columns: 3, min_rows: 2 });
+  assert.equal(await card.evaluate(el => el.getCardSize()), 2);
+  assert.equal(await card.locator('ha-card.square').evaluate(el => el.offsetHeight), 120);
+  assert.equal(await card.locator('.tile-moisture').innerText(), '23%');
   await card.locator('.access').click();
   await dialog.locator('canvas').first().waitFor();
   assert.equal(await dialog.locator('canvas').count(), 1);
