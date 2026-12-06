@@ -161,6 +161,45 @@ test('Activities size to their labels, page by the next tile and open the correc
   assert.deepEqual(events,[[{action:'more-info'}],['media_player.streamer']]);
 });
 
+test('Clicking the activity rail clears its keyboard outline and Tab shows focus again', {skip}, async t => {
+  const page = await setup(t);
+  const rail = page.locator('.rail');
+  const main = page.locator('.activity .main').first();
+  await page.evaluate(() => window.activityFixture.card.style.setProperty('--primary-text-color','#222'));
+  const outline = locator => locator.evaluate(el => getComputedStyle(el).outlineStyle);
+  await page.keyboard.press('Tab');
+  assert.equal(await outline(rail),'solid');
+  await rail.click({position:{x:1,y:26}});
+  assert.equal(await outline(rail),'none');
+  await page.keyboard.press('Tab');
+  assert.equal(await outline(main),'solid');
+});
+
+test('Only the hovered activity is shaded, with its normal rounded surface', {skip}, async t => {
+  const page = await setup(t);
+  await page.evaluate(() => {
+    window.activityFixture.card.style.cssText =
+      '--primary-text-color:#222;--signature-card-border-radius:24px;--signature-card-hover-opacity:.15';
+  });
+  const tiles = page.locator('.activity');
+  const surface = tile => tile.evaluate(el => {
+    const style = getComputedStyle(el);
+    return {image:style.backgroundImage, radius:style.borderRadius, width:el.offsetWidth};
+  });
+  const first = tiles.nth(0), second = tiles.nth(1);
+  const initial = await surface(first);
+  const other = await surface(second);
+  assert.equal(initial.image,'none');
+  await first.locator('.main').hover();
+  assert.deepEqual(await surface(second),other);
+  const hovered = await surface(first);
+  assert.match(hovered.image,/^linear-gradient\(/);
+  assert.equal(hovered.radius,initial.radius);
+  assert.equal(hovered.width,initial.width);
+  await page.mouse.move(900,100);
+  assert.deepEqual(await surface(first),initial);
+});
+
 test('Activities keep their text and compact widths when album artwork loads', {skip}, async t => {
   const page = await setup(t);
   const atlas = 'https://artwork.test/atlas.svg', album = 'https://artwork.test/album.svg';

@@ -16,7 +16,7 @@ const words = {
 };
 
 const css = `
-:host {display:block;min-width:0}
+:host {display:block;min-width:0;-webkit-tap-highlight-color:transparent}
 :host([hidden]),[hidden] {display:none!important}
 * {box-sizing:border-box}
 .carousel {container-type:inline-size;display:flex;align-items:center;gap:3px;height:52px;color:var(--primary-text-color);font-family:var(--signature-font-family,var(--ha-font-family-body,inherit))}
@@ -24,16 +24,21 @@ const css = `
 .rail::-webkit-scrollbar {display:none}
 .activity,.empty {height:52px;min-width:0;display:flex;gap:5px;align-items:center;padding:2px 6px;border-radius:var(--signature-card-border-radius,22px);background:var(--signature-card-background,var(--ha-card-background,var(--card-background-color,#fff)));border:1px solid var(--signature-card-border-color,color-mix(in srgb,var(--primary-text-color) 5%,transparent));box-shadow:var(--signature-card-box-shadow,var(--ha-card-box-shadow,0 2px 10px rgb(0 0 0/.035)));scroll-snap-align:start}
 .rail>.activity {flex:0 0 auto;width:max-content;max-width:100%}
+@media (hover:hover) {
+  .activity:hover {
+    --activity-hover-tint:color-mix(in srgb,currentColor calc(var(--signature-card-hover-opacity,.03)*100%),transparent);
+    background-image:linear-gradient(var(--activity-hover-tint),var(--activity-hover-tint));
+  }
+}
 .empty {width:100%;padding-inline:14px;color:var(--secondary-text-color);font-size:13px}
 button,input {font:inherit;color:inherit}
 button {border:0;cursor:pointer;background:transparent;padding:0}
-.rail,button {-webkit-tap-highlight-color:transparent}
+button,input,.rail {outline:none}
 button:disabled,input:disabled {opacity:.42;cursor:default}
-button:focus-visible,input:focus-visible,.rail:focus-visible {
+.carousel:not([data-pointer]) :is(button,input,.rail):focus-visible {
   outline:2px solid color-mix(in srgb,var(--primary-text-color) 38%,transparent);outline-offset:-2px
 }
 .rail {border-radius:var(--signature-card-border-radius,22px)}
-.rail:focus:not(:focus-visible),button:focus:not(:focus-visible) {outline:none}
 /* A dedicated artwork column keeps image pixels out of the intrinsic tile width. */
 .main {--art-size:clamp(28px,5.3cqi,45px);flex:0 1 auto;min-width:0;min-height:44px;display:grid;grid-template-columns:var(--art-size) minmax(0,max-content);align-items:center;gap:6px;border-radius:12px;text-align:start}
 .main:disabled {opacity:1;pointer-events:none}
@@ -378,6 +383,12 @@ function createView(root) {
   const link = node('button','chip-link',frame);
   root.replaceChildren(style, frame);
   const view = { root, frame, rail, prev, next, empty, tail, count, link, rows: new Map(), subscriptions: new Map() };
+  // Browsers can keep :focus-visible when the already focused rail is clicked.
+  frame.addEventListener("pointerdown", () => frame.setAttribute("data-pointer",""));
+  view.onTab = event => {
+    if (event.key === "Tab") frame.removeAttribute("data-pointer");
+  };
+  document.addEventListener("keydown", view.onTab, true);
   prev.addEventListener("click", () => page(view, -1));
   next.addEventListener("click", () => page(view, 1));
   rail.addEventListener("scroll", () => updateNavigation(view), { passive: true });
@@ -473,6 +484,7 @@ export function disposeActivities(root) {
   clearSubscriptions(view);
   view.observer.disconnect();
   cancelAnimationFrame(view.navigationFrame);
+  document.removeEventListener("keydown", view.onTab, true);
   document.removeEventListener("visibilitychange", view.tick);
   clearInterval(view.clock);
   for (const row of view.rows.values()) clearTimeout(row.reconcile);
