@@ -10,6 +10,8 @@ export const equipmentLabels = {
   logging_entity:['Entité de journalisation','Logging entity'], logging_attribute:['Attribut du journal','Logging attribute'],
   zone:['Sous-titre de la zone','Zone subtitle'],
   tile_layout:['Format de la tuile','Tile layout'],
+  history_presentation:['Présentation de l’historique','History presentation'],
+  history_days:['Période maximale du calendrier','Calendar window'],
   conductivity_entity:['Conductivité du sol (EC)','Soil conductivity (EC)'],
   station_entity:['Interrupteur de la station OpenSprinkler','OpenSprinkler station switch'],
   running_entity:['Arrosage en cours','Watering in progress'],
@@ -30,6 +32,8 @@ const choice = (value,fr,en) => [value,fr,en];
 const opt = (...values) => values.map(v=>Array.isArray(v)?choice(...v):choice(v,v,v));
 export const equipmentChoices = {
   tile_layout: opt(['compact','Compact','Compact'],['square','Carré','Square']),
+  history_presentation: opt(['table','Tableau','Table'],['bars','Barres quotidiennes','Daily bars']),
+  history_days: opt(['7','7 jours','7 days'],['30','30 jours','30 days']),
   room_mode: opt(['classic','Classique','Classic'],['illustrated','Illustrée','Illustrated']),
   media_layout: opt(['classic','Classique','Classic'],['aligned','Aligné','Aligned'],['expanded','Étendu','Expanded']),
   mode: opt(['light','Lumière','Light'],['brightness','Luminosité','Brightness'],['scene','Scène','Scene'],['animation','Animation','Animation'],['popup','Groupe de lumières','Light group']),
@@ -47,7 +51,11 @@ export function equipmentFields(kind, config) {
       return [['variant',opt(['classic','Classique','Classic'],['heading','Titre','Heading'],['strip','Bandeau','Strip'])],'information'];
     case 'header': return [['variant',opt(['page','Page','Page'],['section','Section','Section'])]];
     case 'navigation': return ['footer_width','footer_bottom_offset','mobile_margin'];
-    case 'irrigation': return ['weekdays','zone'].includes(config.role) ? ['role'] : ['role','calendar','stations','popup','logging_entity','logging_attribute'];
+    case 'irrigation':
+      if (['weekdays','zone'].includes(config.role)) return ['role'];
+      return ['role','calendar','stations','popup','logging_entity','logging_attribute','history_days',
+        ...(config.role === 'history' ? ['history_presentation'] : []),
+        ...(!config.role || config.role === 'next' ? ['station_entity'] : [])];
     case 'hue': return ['mode',...(config.mode === 'popup'? ['lights','scenes'] : config.mode === 'scene' ? ['palette','selected'] : [])];
     default:return [];
   }

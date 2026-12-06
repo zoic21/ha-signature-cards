@@ -145,3 +145,52 @@ test('illustrated irrigation zone opens its own mobile dialog and uses live stat
   assert.equal(await dialog.locator('canvas').count(), 1);
   assert.equal(await dialog.locator('.readings .metric').count(), 2);
 });
+
+test('calendar companion shows next and 30-day bars only on its popup route, with one calendar read', { skip: !source }, async t => {
+  const page = await fixture(t, { prepare: null, viewport: { width: 390, height: 844 } });
+  await page.setContent('<!doctype html><main></main>');
+  await page.addScriptTag({ path: bundle, type: 'module' });
+  await page.evaluate(() => {
+    const now = Date.now(), day = 86_400_000;
+    const event = (offset, minutes) => ({
+      summary: 'Citronnier',
+      start: new Date(now + offset * day).toISOString(),
+      end: new Date(now + offset * day + minutes * 60_000).toISOString(),
+    });
+    const base = {
+      type: 'custom:signature-irrigation', calendar: 'calendar.garden', stations: ['Citronnier'],
+      logging_entity: 'switch.logs', popup: '#citronnier-details', history_days: 30,
+    };
+    const hass = {
+      connection: {}, language: 'fr', config: { time_zone: 'Europe/Paris' }, states: {
+        'calendar.garden': { state: 'on', attributes: {} },
+        'switch.logs': { state: 'on', attributes: { logging_enabled: true } },
+      },
+      async callApi() { window.calendarReads++; return [event(-25, 30), event(-31, 10), event(1, 0)]; },
+    };
+    window.calendarReads = 0;
+    for (const role of ['next', 'history']) {
+      const card = document.createElement('signature-irrigation');
+      card.setConfig({ ...base, role, ...(role === 'history' ? { history_presentation: 'bars' } : {}) });
+      card.hass = hass;
+      document.querySelector('main').append(card);
+    }
+  });
+  const cards = page.locator('signature-irrigation');
+  await cards.first().waitFor({ state: 'hidden' });
+  await cards.last().waitFor({ state: 'hidden' });
+  assert.equal(await page.evaluate(() => window.calendarReads), 0);
+  await page.evaluate(() => { location.hash = '#citronnier-details'; });
+  const history = cards.last();
+  await history.locator('.bar').first().waitFor();
+  assert.match(await cards.first().locator('.reading').innerText(), /Demain/);
+  assert.equal(await history.locator('.bar').count(), 30);
+  assert.deepEqual(await history.locator('.history-body .metric strong').allTextContents(), ['1', '30 min', '1 min']);
+  await history.getByRole('combobox', { name: 'Période d’arrosage' }).selectOption('7');
+  assert.equal(await history.locator('.bar').count(), 7);
+  assert.deepEqual(await history.locator('.history-body .metric strong').allTextContents(), ['0', '0 min', '0 min']);
+  assert.equal(await page.evaluate(() => window.calendarReads), 1);
+  await page.evaluate(() => { location.hash = ''; });
+  await cards.first().waitFor({ state: 'hidden' });
+  await history.waitFor({ state: 'hidden' });
+});

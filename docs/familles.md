@@ -147,6 +147,8 @@ Le format `tile_layout: square` présente l’humidité en grand et le prochain 
 
 Pour l’arrosage, utilisez le nom d’événement du calendrier dans `stations`. Le rapprochement ignore la casse. Le rôle `next` lit les dates futures. Le rôle `history` lit les sept jours précédant le début du jour courant pour les arrosages d’au moins une minute. Il nécessite une `logging_entity` dont l’attribut `logging_enabled` indique que la journalisation est active. Vous pouvez choisir un autre attribut avec `logging_attribute`. Le rôle `empty` peut accompagner `history` pour expliquer l’absence de données. Le champ facultatif `popup: "#jardin"` limite les vues calendrier à l’ouverture de ce fragment dans l’URL. Omettez ce champ pour les garder visibles sur la page.
 
+Dans un popup composé de plusieurs cartes, utilisez `role: history` avec `history_presentation: bars` pour retrouver le bilan quotidien, les durées et le détail des arrosages. La période initiale est de 30 jours terminés et le bloc affiche aussi les états vides et indisponibles. Donnez la même valeur `history_days: 30` à la carte `role: next` du popup pour partager la lecture du calendrier. Renseignez `station_entity` sur celle-ci pour afficher l’état suspendu de la zone.
+
 ## Activités
 
 Choisissez **Carrousel** ou **Résumé compact** (`presentation: chips`) selon l’espace disponible. Le résumé affiche les illustrations, un compteur de débordement et une action de surface.

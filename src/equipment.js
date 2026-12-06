@@ -21,11 +21,13 @@ import {
   irrigationDuration,
 } from "./irrigation-calendar.js";
 import { disposeZone, renderZone } from "./irrigation-zone.js";
+import { mountWateringHistory, wateringHistoryStyles } from "./irrigation-history-view.js";
 
 const views = new WeakMap();
 const more = { action: "more-info" };
 const css =
   compactStyles +
+  wateringHistoryStyles +
   `
 :host([hidden]),[hidden]{display:none!important}
 ha-card.equipment{display:block;position:relative;padding:0;min-height:0}
@@ -512,7 +514,7 @@ function time(t, tz, locale) {
     hourCycle: "h23",
   }).format(t);
 }
-function displayIrrigation(v, role, config, hass, reader) {
+function displayIrrigation(v, role, config, hass, reader, historyDays) {
   const now = Date.now(),
     tz = hass.config?.time_zone || "UTC",
     locale = hass.language ?? hass.locale?.language ?? "fr";
@@ -529,6 +531,19 @@ function displayIrrigation(v, role, config, hass, reader) {
   );
   const status = reader.status,
     ready = status === "ready";
+  if (v.kind === "irrigation-history-bars") {
+    if (!v.summary || v.locale !== locale || v.historyDays !== historyDays) {
+      v.summary?.section.remove();
+      v.summary = mountWateringHistory(v.card, locale, historyDays);
+      v.locale = locale;
+      v.historyDays = historyDays;
+    }
+    v.card.style.setProperty("--accent", resolveAccent(config.color, "#4caf50"));
+    v.summary.update({ events: history, status, logging, now, zone: tz });
+    setCardVisible(v, true);
+    refreshBadge(v, config, hass);
+    return;
+  }
   if (role === "history") {
     if (v.data !== history || v.locale !== locale || v.tz !== tz) {
       v.table ??= node("table", "table-card", v.card);
@@ -577,7 +592,8 @@ function displayIrrigation(v, role, config, hass, reader) {
         v.title,
         trans(hass, "Prochain arrosage prévu", "Next irrigation"),
       );
-      const day = ready && next ? irrigationDay(next.start, tz) : null;
+      const paused = hass.states?.[config.station_entity]?.state === "off";
+      const day = !paused && ready && next ? irrigationDay(next.start, tz) : null;
       text(
         v.sub,
         day === null
@@ -590,7 +606,7 @@ function displayIrrigation(v, role, config, hass, reader) {
       );
       text(
         v.value,
-        ready
+        paused ? trans(hass, "Zone suspendue", "Zone paused") : ready
           ? next
             ? time(next.start, tz, locale)
             : trans(hass, "Aucun prévu", "None scheduled")
@@ -603,8 +619,8 @@ function displayIrrigation(v, role, config, hass, reader) {
         ? logging
           ? trans(
               hass,
-              "Aucun arrosage sur les 7 derniers jours",
-              "No irrigation in the last 7 days",
+              `Aucun arrosage sur les ${historyDays} derniers jours`,
+              `No irrigation in the last ${historyDays} days`,
             )
           : trans(hass, "Journalisation désactivée", "Logging disabled")
         : status === "loading"
@@ -660,7 +676,9 @@ export function renderIrrigation(root, config, hass) {
     delegated(root, config, hass, "weekdays");
     return;
   }
-  const v = getView(root, "irrigation-" + role);
+  const bars = role === "history" && config.history_presentation === "bars";
+  const historyDays = Number(config.history_days ?? (bars ? 30 : 7)) === 30 ? 30 : 7;
+  const v = getView(root, bars ? "irrigation-history-bars" : "irrigation-" + role);
   v.hass = hass;
   v.config = config;
   v.refresh ??= () => {
@@ -673,12 +691,12 @@ export function renderIrrigation(root, config, hass) {
     setCardVisible(v, false);
     return;
   }
-  const next = calendarReader(hass, config);
+  const next = calendarReader(hass, config, historyDays);
   if (v.reader !== next) {
     releaseReader(v);
     v.reader = next;
     next.add(v.refresh);
   }
   v.reader.read(hass);
-  displayIrrigation(v, role, config, hass, v.reader);
+  displayIrrigation(v, role, config, hass, v.reader, historyDays);
 }

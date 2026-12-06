@@ -1,4 +1,5 @@
 import { selectorStyles } from './entity-select.js';
+import { wateringHistoryStyles } from './irrigation-history-view.js';
 
 export const zoneStyles = `
 :host {
@@ -111,23 +112,7 @@ dialog::backdrop { background: #0008; }
 .chart-message { margin-block: 2px; min-height: 28px; display: grid; align-content: center; }
 .axis { display: flex; justify-content: space-between; gap: 2px; margin-block-start: 4px; }
 .axis small { white-space: nowrap; }
-.history { padding-block-end: 8px; }
-.history-body { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; align-items: end; }
-.history-body .metric { padding-inline: 0; }
-.history-body .metric + .metric { padding-inline-start: 8px; }
-.history-plot { grid-column: 1/-1; }
-.bars { display: flex; align-items: stretch; height: 36px; gap: 2px; position: relative; }
-.bars.has-mean::after {
-  content: ''; pointer-events: none; position: absolute; inset-inline: 0; inset-block-end: var(--mean);
-  border-block-start: 1px dashed var(--secondary-text-color);
-}
-.bar { display: flex; align-items: end; justify-content: center; flex: 1; min-width: 0; }
-.bar i { width: 100%; max-width: 16px; height: var(--fill); min-height: 2px; background: var(--accent); border-radius: 3px; }
-.bar.empty i { opacity: .25; }
-details { margin-block-start: 4px; }
-summary { min-height: 36px; align-content: center; color: var(--secondary-text-color); font-size: var(--signature-secondary-font-size, 13px); }
-.history-list { list-style: none; padding: 0; margin: 0; font-size: var(--signature-caption-font-size, 12px); }
-.history-list li { display: flex; justify-content: space-between; gap: 6px; padding-block: 8px; border-block-start: 1px solid var(--divider-color, var(--edge)); }
+${wateringHistoryStyles}
 @container (max-width: 365px) { .content .days { gap: 2px; } }
 @container (max-width: 335px) {
   .manual h3 { max-width: 7em; }

@@ -56,6 +56,8 @@ function display(config, key) {
     case 'mode': return config.mode ?? 'light';
     case 'role': return config.role ?? 'next';
     case 'tile_layout': return config.tile_layout ?? 'compact';
+    case 'history_presentation': return config.history_presentation ?? 'table';
+    case 'history_days': return String(config.history_days ?? (config.history_presentation === 'bars' ? 30 : 7));
     case 'secondary_attribute': return config.secondary?.attribute;
     case 'activity_information_mode': return activityInformationMode(config);
     case 'visibility_preset': return visibilityPreset(config.visibility);

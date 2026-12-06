@@ -1,11 +1,12 @@
 import { node, text } from './card-dom.js';
 import { createArtwork, createIcon, formatState, makeAlertBadge, runAction } from './common.js';
 import { adjustment } from './compact-controls.js';
-import { entitySelect, optionSelect } from './entity-select.js';
+import { entitySelect } from './entity-select.js';
 import { numericValue, resolveAccent } from './appearance.js';
 import { stateParts } from './value.js';
-import { calendarFormat, calendarReader, flag, irrigationDate, irrigationDay, irrigationDuration } from './irrigation-calendar.js';
-import { drawZoneGraph, readZoneHistory, summarizeIrrigation } from './irrigation-zone-history.js';
+import { calendarFormat, calendarReader, flag, irrigationDate, irrigationDay } from './irrigation-calendar.js';
+import { drawZoneGraph, readZoneHistory } from './irrigation-zone-history.js';
+import { mountWateringHistory, periodSelect } from './irrigation-history-view.js';
 import { zoneStyles } from './irrigation-zone-styles.js';
 
 const views = new WeakMap();
@@ -43,19 +44,6 @@ function reading(parent, label, extra = '') {
   const block = node('div', 'metric ' + extra, parent);
   text(node('small', '', block), label);
   return node('strong', '', block);
-}
-
-function periodSelect(parent, label, options, current, onChoose) {
-  const labels = new Map(options.map(([value, name]) => [String(value), name]));
-  const values = [...labels.keys()];
-  const optionLabel = value => labels.get(value);
-  const control = optionSelect(value => {
-    update(value);
-    onChoose(Number(value));
-  });
-  const update = value => control.update({ values, value, label, caption: optionLabel(value), optionLabel });
-  parent.append(control.el);
-  update(String(current));
 }
 
 function displayOption(value, t) {
@@ -262,90 +250,9 @@ function updateCharts(view) {
   });
 }
 
-function mountHistory(view, parent) {
-  const { t } = view;
-  if (!view.config.calendar) return;
-  const section = node('section', 'section history', parent);
-  const heading = node('div', 'row', section);
-  text(node('h3', '', heading), t('Historique d’arrosage', 'Watering history'));
-  periodSelect(heading, t('Période d’arrosage', 'Watering history period'),
-    [[1, t('Hier', 'Yesterday')], [3, t('3 derniers jours', 'Last 3 days')], [7, t('7 derniers jours', 'Last 7 days')],
-      [historyDays, t('30 derniers jours', 'Last 30 days')]], view.days, days => {
-      view.days = days;
-      update(view);
-    });
-  const stats = node('div', 'history-body', section);
-  const count = reading(stats, t('Arrosages', 'Waterings'));
-  const duration = reading(stats, t('Durée cumulée', 'Total duration'));
-  const mean = reading(stats, t('Moyenne / jour', 'Daily average'));
-  const plot = node('div', 'history-plot', stats);
-  const bars = node('div', 'bars', plot);
-  bars.setAttribute('role', 'img');
-  const axis = node('div', 'axis', plot);
-  axis.setAttribute('aria-hidden', 'true');
-  const detail = node('details', '', section);
-  text(node('summary', '', detail), t('Détail des arrosages', 'Watering details'));
-  view.history = { stats, count, duration, mean, bars, axis, detail,
-    list: node('ul', 'history-list', detail), message: node('small', '', section) };
-}
-
 function timezone(view) { return view.hass.config?.time_zone || 'UTC'; }
 function clock(view) {
   return calendarFormat(view.language, { timeZone: timezone(view), hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-}
-
-function displayHistory(view, data, status, logging, now) {
-  const { history: ui, t } = view;
-  if (!ui || !view.dialog.open) return;
-  ui.stats.hidden = status !== 'ready' || !logging;
-  ui.message.hidden = !ui.stats.hidden;
-  if (ui.stats.hidden) {
-    ui.detail.hidden = true;
-    text(ui.message, status === 'loading' ? t('Chargement…', 'Loading…') : status === 'ready'
-      ? t('Journalisation désactivée', 'Logging disabled') : t('Calendrier indisponible', 'Calendar unavailable'));
-    return;
-  }
-  const zone = timezone(view);
-  const key = [data.history, view.days, zone, irrigationDay(now, zone)];
-  if (key.every((entry, index) => entry === view.historyKey?.[index])) {
-    ui.detail.hidden = !ui.list.children.length;
-    return;
-  }
-  view.historyKey = key;
-  const { history, bins, seconds } = summarizeIrrigation(data.history, now, zone, view.language, view.days);
-  const average = seconds / bins.length;
-  const number = new Intl.NumberFormat(view.language, { maximumFractionDigits: 2 });
-  const minutes = value => number.format(value / 60) + ' min';
-  text(ui.count, history.length);
-  text(ui.duration, minutes(seconds));
-  text(ui.mean, minutes(average));
-  const longest = Math.max(1, ...bins.map(bin => bin.seconds));
-  ui.bars.classList.toggle('has-mean', average > 0);
-  ui.bars.setAttribute('aria-label', t('Arrosage par jour · moyenne ', 'Watering per day · average ') + minutes(average));
-  ui.bars.style.setProperty('--mean', 100 * average / longest + '%');
-  ui.bars.replaceChildren(...bins.map(bin => {
-    const bar = node('span', 'bar');
-    bar.title = irrigationDate(bin.at, now, zone, view.language) + ' · ' + irrigationDuration(bin.seconds);
-    bar.classList.toggle('empty', !bin.seconds);
-    node('i', '', bar).style.setProperty('--fill', 100 * bin.seconds / longest + '%');
-    return bar;
-  }));
-  const fullMonth = bins.length > 7;
-  const ticks = fullMonth ? [0, 7, 14, 21, bins.length - 1].map(index => bins[index]) : bins;
-  const shortDate = calendarFormat(view.language, { day: '2-digit', month: '2-digit', timeZone: zone });
-  ui.axis.replaceChildren(...ticks.map(bin => {
-    const label = node('small');
-    text(label, fullMonth ? shortDate.format(bin.at) : bin.label);
-    return label;
-  }));
-  ui.detail.hidden = !history.length;
-  ui.list.replaceChildren(...history.map(event => {
-    const row = node('li');
-    text(node('span', '', row), irrigationDate(event.start, now, zone, view.language) + ' · ' + clock(view).format(event.start));
-    text(node('span', '', row), event.manual ? t('Manuel', 'Manual') : t('Programme', 'Scheduled'));
-    text(node('strong', '', row), irrigationDuration(event.seconds));
-    return row;
-  }));
 }
 
 function sensorText(view, id) {
@@ -420,7 +327,7 @@ function mount(view) {
   mountCharts(view, content);
   mountProgram(view, content);
   mountOptions(view, content);
-  mountHistory(view, content);
+  if (c.calendar) view.history = mountWateringHistory(content, view.language, historyDays);
   root.replaceChildren(style, card, dialog);
   view.card = card;
 }
@@ -491,7 +398,7 @@ function update(view) {
     view.stop.disabled = !known(station);
   }
   for (const control of view.controls) control();
-  displayHistory(view, data, status, logging, now);
+  view.history?.update({ events: data?.history, status, logging, now, zone });
   updateCharts(view);
 }
 
@@ -510,7 +417,7 @@ export function renderZone(root, config, hass) {
   if (!view || view.config !== config || view.language !== locale) {
     disposeZone(root);
     view = { root, config, hass, language: locale, t: (fr, en) => locale.startsWith('fr') ? fr : en,
-      controls: [], cleanup: [], hours: 24, days: historyDays };
+      controls: [], cleanup: [], hours: 24 };
     views.set(root, view);
     mount(view);
     if (config.calendar) {
