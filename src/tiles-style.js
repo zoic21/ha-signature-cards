@@ -103,6 +103,8 @@ progress::-webkit-progress-value {background:var(--accent);border-radius:inherit
 .room .commands {display:grid;width:100%;grid-template-columns:repeat(var(--columns,4),minmax(0,1fr));gap:4px;align-items:center}
 .room.illustrated .commands:not(:has(.caption:not([hidden]))) {column-gap:0}
 .room .commands .sub {min-width:0;height:44px;min-height:44px;background:transparent;overflow:hidden}
+.room .commands.multi-row:has(.caption:not([hidden])) {padding-inline:4px}
+.room .commands.multi-row:has(.caption:not([hidden])) .sub {justify-content:flex-start}
 .room .commands .sub .glyph {height:36px;width:36px;max-width:100%;border-radius:50%}
 .room .commands .sub:has(.caption[hidden]) .glyph {--mdc-icon-size:20px}
 .room .commands .command .glyph {height:24px;width:24px}
@@ -112,6 +114,25 @@ progress::-webkit-progress-value {background:var(--accent);border-radius:inherit
 .panel {min-height:118px;padding:10px 12px;gap:3px}
 .panel .body {min-height:0}
 .panel .metrics {align-self:center}
+.panel.classic:not(.media) .metrics {
+  display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-rows:auto auto auto;row-gap:0;
+}
+.panel.classic:not(.media) .metric {display:grid;grid-row:1/-1;grid-template-rows:subgrid}
+.panel.classic:not(.media) :is(.label,.value,.detail) {justify-self:start}
+.panel.classic:not(.media) .label {grid-row:1}
+.panel.classic:not(.media) .value {grid-row:2}
+.panel.classic:not(.media) .detail {grid-row:3}
+.panel.classic:not(.media) .metrics:has(>.metric:nth-child(3)) {
+  grid-auto-columns:minmax(0,max-content);justify-content:space-between;column-gap:6px;
+  --panel-reading-size:clamp(13px,calc(12.5cqw - 23px),min(24px,var(--signature-value-font-size,28px)));
+}
+.panel.classic:not(.media) .metrics:has(>.metric:nth-child(3)) .number {
+  font-size:var(--panel-reading-size);font-weight:var(--signature-font-weight-medium,500);
+  letter-spacing:-.7px;font-variant-numeric:tabular-nums;
+}
+.panel.classic:not(.media) .metrics:has(>.metric:nth-child(3)) .label {white-space:normal;overflow-wrap:anywhere}
+.panel.classic:not(.media) .metrics:has(>.metric:nth-child(3)) .metric-icon {display:inline-flex;flex:none;align-self:center}
+.panel.classic:not(.media) .metrics:has(>.metric:nth-child(3)) .metric-icon ha-icon {--mdc-icon-size:14px}
 .panel.classic:not(.media):has(.commands .command) {
   --art-width:calc(var(--art) * var(--art-ratio,1));
   grid-template-rows:minmax(min-content,1fr) auto;gap:0;padding:7px 11px;

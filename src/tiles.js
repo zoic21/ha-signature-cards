@@ -218,7 +218,7 @@ function paintMetric(row, v, item, changes) {
   const {hass} = v;
   let reading;
   if (item.statistics) reading = formatStatistic(hass,item.statistics,statisticResult(statisticSpec(item.statistics),changes));
-  else reading = item.state != null ? customReading(item.state,item.unit) : stateParts(hass,item.entity,item.attribute);
+  else reading = item.state != null ? customReading(item.state,item.unit) : stateParts(hass,item.entity,item.attribute,item.precision);
   const unit = item.unit ?? reading.unit;
   let suffix = unit;
   if (item.cls === 'room-temperature') {
@@ -230,7 +230,7 @@ function paintMetric(row, v, item, changes) {
     }
     row.el.classList.toggle('text-reading', !/^[+\-−]?\d+(?:[.,]\d+)?$/.test(reading.value));
   }
-  text(row.number,reading.value); text(row.unit,suffix);
+  text(row.number,reading.value); text(row.unit,suffix); row.unit.hidden = !suffix;
   const infoAction = item.tap_action ?? (validEntity(item.entity) ? more : none);
   actions(row.value,v,item.entity,{...item,tap_action:infoAction,hold_action:item.hold_action ?? (validEntity(item.entity) ? more : none)},infoAction);
   row.value.setAttribute('aria-label',[item.label,reading.value,unit].filter(Boolean).join(' '));
@@ -457,6 +457,7 @@ export function renderRoom(root, config, hass) {
   v.header.classList.toggle('with-metrics',inHeader);
   const counts = updateButtons(v,plan.buttons,item => item.type === 'badge' || cssToken(item,'room-status') ? v.badges : v.commands);
   const rows = Math.ceil((counts.get(v.commands) || 0) / columns);
+  v.commands.classList.toggle('multi-row',rows > 1);
   const extra = Math.max(0, rows - (inHeader ? 2 : 1)) * 48;
   v.card.style.minHeight = plan.illustrated
     ? 'calc(max(148px,var(--art) + 68px) + ' + extra + 'px)' : ((details.text ? 180 : 156) + extra) + 'px';

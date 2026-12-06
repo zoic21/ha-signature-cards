@@ -42,6 +42,13 @@ test('formatting retains HA localization and renders the unit exactly once',() =
   assert.equal(readSecondary(hass,'Niveau stable').text,'Niveau stable');
 });
 
+test('display precision limits decimals without adding them to integers or unavailable states',() => {
+  const hass = {locale:{language:'fr'},states:{...states,'sensor.measure':entity('11.647',{unit_of_measurement:'kWh'})}};
+  assert.deepEqual(stateParts(hass,'sensor.measure',undefined,1),{text:'11,6 kWh',value:'11,6',unit:'kWh',numeric:true});
+  assert.equal(stateParts(hass,'sensor.watts',undefined,1).text,'400 W');
+  assert.equal(stateParts({...hass,formatEntityState:() => 'Indisponible'},'sensor.missing',undefined,1).text,'Indisponible');
+});
+
 test('steppers respect domains, decimal precision, reported bounds and unset target readings',() => {
   assert.equal(controlKind({entity:'sensor.measure',controls:'number'}),'none');
   assert.equal(controlKind({entity:'input_number.target'}),'number');

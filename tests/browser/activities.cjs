@@ -210,6 +210,19 @@ test('Activities keep their text and compact widths when album artwork loads', {
   assert.deepEqual(after.clipping, [0, 0]);
   assert.equal(after.scrollWidth, after.railWidth);
   assert.ok(after.railWidth - after.widths[0] - after.widths[1] > 300);
+  const spacing = await page.locator('.activity.media').evaluate(tile => {
+    const artwork = tile.querySelector('img');
+    const command = tile.querySelector('.command');
+    const tileBox = tile.getBoundingClientRect();
+    const imageBox = artwork.getBoundingClientRect(), commandBox = command.getBoundingClientRect();
+    return {image:imageBox.width, command:commandBox.width, radius:getComputedStyle(artwork.parentElement).borderRadius,
+      artworkGutter:imageBox.left - tileBox.left, commandGutter:tileBox.right - commandBox.right};
+  });
+  assert.equal(spacing.image,34);
+  assert.equal(spacing.command,44);
+  assert.equal(spacing.radius,'8px');
+  assert.ok(spacing.artworkGutter >= 8);
+  assert.equal(spacing.artworkGutter,spacing.commandGutter);
   assert.deepEqual(await page.locator('.detail').allTextContents(), ['8 % · Fin 21:40', 'So Easy (To Fall In Love) · 1:25']);
   assert.equal(await page.locator('.step:visible').count(), 0);
 });

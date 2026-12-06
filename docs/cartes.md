@@ -33,6 +33,7 @@ sub_buttons:
 | Réglage | Effet |
 |---|---|
 | `compact_mode: default` ou `value` | Place l’état sous le nom ou la valeur à droite. `name_lines: 2` autorise deux lignes pour le titre en mode valeur. |
+| `precision: 1` | Affiche l’état numérique de l’entité avec au plus une décimale. Les unités et les états indisponibles suivent le format de Home Assistant. |
 | `value_style: button`, `value_background: false` | Rend la mesure cliquable et permet de retirer son fond. La valeur centrale d’une commande numérique ouvre déjà les détails. |
 | `fill.max` ou `fill.reference_entity` | Borne fixe positive ou capteur de référence dans la même unité. La référence a priorité. Une valeur indisponible ou des unités différentes masquent la jauge. Les extrémités visuelles sont limitées à 0 et 100 %. |
 | `controls: auto` | Sélectionne les commandes du domaine. Un interrupteur obtient une bascule, un `number` ou `input_number` un réglage −/+, un volet ses commandes de mouvement, un thermostat sa consigne simple, un lecteur ses commandes média et un sélecteur sa liste. Les commandes média et volets dépendent des capacités déclarées. |

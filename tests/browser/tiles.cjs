@@ -82,6 +82,38 @@ test('room and panel preserve geometry, linked actions, filtered controls and me
   assert.equal(result.events[2].tap_action.data.volume_level,.42);
 });
 
+test('Narrow panels align readings with missing labels and room columns align their controls', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  await page.addScriptTag({path:path.resolve(__dirname,'../../dist/ha-signature-cards.js')});
+  const layout = await page.evaluate(async () => {
+    await customElements.whenDefined('signature-card');
+    const card = document.createElement('signature-card');
+    card.style.width = '344px';
+    const states = Object.fromEntries([['sensor.flow','6.7','L/min'],['sensor.use','11','L'],['sensor.cost','0.04','€']]
+      .map(([entity_id,state,unit_of_measurement])=>[entity_id,{state,attributes:{unit_of_measurement}}]));
+    card.hass = {connection:{},states,language:'fr'};
+    document.body.append(card);
+    card.setConfig({layout:'panel',name:'Débit',entity:'sensor.flow',information:[
+      {name:'Consommation',entity:'sensor.use'}, {name:'Coût',entity:'sensor.cost'}]});
+    await Promise.resolve();
+    const rect = element => element.getBoundingClientRect();
+    const {shadowRoot:root} = card;
+    const readings = [...root.querySelectorAll('.metric')].map(row => rect(row.querySelector('.number')).top);
+    const label = root.querySelectorAll('.metric .label')[1];
+    const clipped = [label,...root.querySelectorAll('.metric .number')].some(element => element.scrollWidth > element.clientWidth + 1);
+    card.setConfig({layout:'room',room_control_columns:3,sub_buttons:['Balcon','Étendage','Portillon','Avant','Arrière','Escalier']
+      .map(name => ({name,icon:'mdi:lightbulb',show_name:true}))});
+    await Promise.resolve();
+    const controls = [...root.querySelectorAll('.commands .sub .glyph')].map(glyph=>rect(glyph).left);
+    return {readings,clipped,controls};
+  });
+  assert.equal(layout.readings.length,3);
+  assert.ok(layout.readings.every(top=>Math.abs(top-layout.readings[0])<1));
+  assert.equal(layout.clipped,false);
+  assert.equal(layout.controls.length,6);
+  assert.deepEqual(layout.controls.slice(0,3),layout.controls.slice(3));
+});
+
 test('Recorder-only panel changes day without hass updates and resumes exactly once after a hidden tab', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
   const dir = path.resolve(__dirname,'../../src');

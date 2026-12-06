@@ -187,7 +187,7 @@ function mount(root, config) {
     name.hidden = config.show_name === false;
     name.classList.toggle('two-lines',config.name_lines === 2 || !valueMode);
     setText(name,String(primary));
-    let parts = stateParts(hass,id,config.attribute);
+    let parts = stateParts(hass,id,config.attribute,config.precision);
     if (config.state != null) {
       const custom = String(config.state);
       const match = custom.match(/^([−+-]?[\d\s.,]+)\s+([^\d].*)$/);

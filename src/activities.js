@@ -44,6 +44,14 @@ button:focus-visible,input:focus-visible,.rail:focus-visible {
 .detail {font-size:11px;color:var(--secondary-text-color)}
 .command,.step {flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:11px}
 .command[aria-pressed=true],.command:is([data-mode=play_pause],[data-mode=action]),.step {background:color-mix(in srgb,var(--primary-text-color) 7%,transparent)}
+.carousel:not(.chips) .activity.media {padding-inline:8px;gap:8px}
+.carousel:not(.chips) .activity.media .main {--art-size:34px;gap:8px}
+.activity.media .art [data-artwork=image] {border-radius:8px}
+.carousel:not(.chips) .command[data-mode=play_pause] {position:relative;isolation:isolate;background:none}
+.carousel:not(.chips) .command[data-mode=play_pause]::before {
+  content:"";position:absolute;inset:4px;z-index:-1;border-radius:10px;
+  background:color-mix(in srgb,var(--primary-text-color) 7%,transparent);
+}
 .volume {display:flex;align-items:center;gap:3px;flex:0 1 92px;min-width:74px}
 .volume input {flex:1;min-width:44px;width:0;height:44px;margin:0;accent-color:var(--primary-color)}
 .volume output {min-width:26px;text-align:end;font-size:11px;font-variant-numeric:tabular-nums}
@@ -211,6 +219,7 @@ function updateRow(row, item, config, hass, labels) {
   const mode = activityControl(item, entity);
   row.current = { hass, item, entity, mode };
   const title = item.name ?? entity?.attributes?.friendly_name ?? item.entity;
+  row.el.classList.toggle('media',item.entity.startsWith('media_player.'));
   row.el.setAttribute("aria-label", title);
   row.name.textContent = title;
   refreshDetail(row);
