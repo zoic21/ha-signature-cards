@@ -1,0 +1,111 @@
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { test } = require('node:test');
+const source = process.env.SIGNATURE_BUBBLE_SOURCE;
+const fixture = source && require(path.resolve(source, 'styles/test/browser.cjs')).fixture;
+const bundle = path.resolve(__dirname, '../../dist/ha-signature-cards.js');
+
+test('illustrated irrigation zone opens its own mobile dialog and uses live station, program and history data', { skip: !source }, async t => {
+  const page = await fixture(t, { prepare: null, viewport: { width: 390, height: 844 }, hasTouch: true });
+  await page.setContent('<main style="width: 360px"></main>');
+  await page.addScriptTag({ path: bundle, type: 'module' });
+  await page.evaluate(() => {
+    const now = Date.now();
+    const day = 86_400_000;
+    const state = (state, attributes = {}) => ({ state, attributes });
+    const number = (value, unit, step) => state(value, { min: -6000, max: 6000, step, unit_of_measurement: unit });
+    const days = Array.from({ length: 7 }, (_, index) => 'switch.day_' + index);
+    const actions = [], queries = [];
+    const hass = {
+      connection: {}, language: 'fr', config: { time_zone: 'Europe/Paris' }, states: {
+        'sensor.moisture': state('23', { unit_of_measurement: '%' }),
+        'sensor.ec': state('240', { unit_of_measurement: 'µS/cm' }),
+        'calendar.garden': state('on'),
+        'binary_sensor.running': state('off'),
+        'switch.station': state('on'),
+        'switch.logs': state('on', { logging_enabled: true }),
+        'switch.program': state('on'),
+        'number.duration': number('1800', 's', 60),
+        'number.offset': number('90', 'min', 1),
+        'select.mode': state('Sunset', { options: ['Fixed', 'Sunrise', 'Sunset'] }),
+        'select.restriction': state('None', { options: ['None', 'Odd', 'Even'] }),
+        ...Object.fromEntries(days.map(id => [id, state('on')])),
+      },
+      async callApi() {
+        return [
+          { summary: 'Potager', start: new Date(now + day).toISOString(), end: new Date(now + day).toISOString() },
+          { summary: 'Potager', start: new Date(now - 2*day).toISOString(), end: new Date(now - 2*day + 1_200_000).toISOString(), description: 'Run once' },
+        ];
+      },
+      async callWS(request) {
+        queries.push(request);
+        const lu = Math.round(now / 1000) - 7200;
+        return {
+          'sensor.moisture': [{ s: '20', lu }, { s: '23', lu: lu + 3600 }],
+          'sensor.ec': [{ s: '240', lu }],
+          'binary_sensor.running': [{ s: 'off', lu }, { s: 'on', lu: lu + 1000 }],
+        };
+      },
+    };
+    const config = {
+      type: 'custom:signature-irrigation', role: 'zone', name: 'Potager', entity: 'sensor.moisture',
+      conductivity_entity: 'sensor.ec', calendar: 'calendar.garden', stations: ['Potager'], logging_entity: 'switch.logs',
+      running_entity: 'binary_sensor.running', station_entity: 'switch.station', program_entity: 'switch.program',
+      duration_entity: 'number.duration', offset_entity: 'number.offset', start_mode_entity: 'select.mode',
+      restriction_entity: 'select.restriction', day_entities: days,
+    };
+    const card = document.createElement('signature-irrigation');
+    card.addEventListener('hass-action', event => actions.push(event.detail.config.tap_action));
+    card.hass = hass;
+    card.setConfig(config);
+    document.querySelector('main').append(card);
+    window.zone = { hass, actions, queries, card, config };
+  });
+  const card = page.locator('signature-irrigation');
+  await card.locator('.access .subtitle').filter({ hasText: /Demain/ }).waitFor();
+  assert.equal(await card.locator('ha-card').evaluate(el => el.offsetHeight), 56);
+  assert.equal(await page.evaluate(() => window.zone.queries.length), 0);
+  await card.locator('.access').click();
+  const dialog = card.locator('dialog[open]');
+  await dialog.locator('canvas').first().waitFor();
+  assert.equal(await dialog.locator('canvas:visible').count(), 2);
+  assert.equal(await dialog.evaluate(el => el.offsetWidth), 390);
+  assert.match(await dialog.locator('.history-body').innerText(), /20 min/);
+  const daySizes = await dialog.locator('.day').evaluateAll(days => days.map(el => [el.offsetWidth, el.offsetHeight, el.offsetTop]));
+  assert.equal(daySizes.length, 7);
+  assert.ok(daySizes.every(([width, height, top]) => width >= 44 && height >= 44 && top === daySizes[0][2]));
+  assert.match(await dialog.locator('.step output').first().innerText(), /30 min/);
+  await dialog.getByRole('button', { name: '5 min' }).click();
+  await dialog.getByRole('button', { name: 'Augmenter · Durée' }).click();
+  await dialog.getByRole('combobox', { name: 'Départ' }).selectOption('Sunrise');
+  await dialog.getByRole('button', { name: 'Lun' }).click();
+  await page.evaluate(() => {
+    const { card, hass } = window.zone;
+    const states = { ...hass.states, 'binary_sensor.running': { state: 'on',
+      attributes: { end_time: new Date(Date.now() + 300_000).toISOString() } } };
+    card.hass = { ...hass, states };
+  });
+  await dialog.getByRole('button', { name: 'Arrêter' }).click();
+  assert.equal(await dialog.getByRole('button', { name: '5 min' }).isVisible(), false);
+  const { queries, actions } = await page.evaluate(() => ({ queries: window.zone.queries, actions: window.zone.actions }));
+  assert.equal(queries.length, 1);
+  assert.deepEqual(queries[0].entity_ids, ['sensor.moisture', 'sensor.ec', 'binary_sensor.running']);
+  assert.deepEqual(actions.map(action => [action.perform_action || action.action, action.data]), [
+    ['opensprinkler.run', { entity_id: 'switch.station', run_seconds: 300 }],
+    ['number.set_value', { value: 1860 }],
+    ['select.select_option', { option: 'Sunrise' }],
+    ['toggle', undefined],
+    ['opensprinkler.stop', { entity_id: 'switch.station' }],
+  ]);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  await page.evaluate(() => {
+    const { card, config } = window.zone;
+    const { conductivity_entity, ...singleSensor } = config;
+    card.setConfig(singleSensor);
+  });
+  await card.locator('.access').click();
+  await dialog.locator('canvas').first().waitFor();
+  assert.equal(await dialog.locator('canvas').count(), 1);
+  assert.equal(await dialog.locator('.readings .metric').count(), 2);
+});

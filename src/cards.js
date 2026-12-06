@@ -54,7 +54,7 @@ export function stubConfig(kind, hass, entities = [], fallback = []) {
     }
     case 'daily_history': return withEntity(ids.find(cumulative));
     case 'hue': return withEntity(domain('light'));
-    case 'irrigation': return withEntity(domain('calendar'), 'calendar');
+    case 'irrigation': return {role:'zone', ...withEntity(byClass('moisture') ?? byClass('humidity')), ...withEntity(domain('calendar'), 'calendar')};
   }
 }
 
@@ -75,6 +75,10 @@ export function validateConfig(config, expectedKind = cardKind(config)) {
     throw Error('Signature Cards: items must be a list of objects with an entity.');
   }
   if (kind === 'navigation' && config.items && !Array.isArray(config.items)) throw Error('Signature Cards: navigation items must be a list.');
+  if (kind === 'irrigation' && config.role === 'zone' && config.day_entities != null
+      && (!Array.isArray(config.day_entities) || config.day_entities.length > 7 || config.day_entities.some(id => id != null && !entityId(id)))) {
+    throw Error('Signature Cards: day_entities must contain up to seven entity IDs in Monday–Sunday order.');
+  }
 }
 
 export function gridOptions(kind, config = {}) {
@@ -82,7 +86,7 @@ export function gridOptions(kind, config = {}) {
   if (kind === 'room') return {columns:6, rows:'auto', min_columns:3, min_rows:1};
   const compact = kind === 'compact' && !(config.commands_only || config.range || config.multiline
     || (Array.isArray(config.sub_buttons) && config.sub_buttons.some(item => /^bottom-/.test(item?.group_name ?? ''))));
-  const fixed = compact || ['activities','energy_balance'].includes(kind)
+  const fixed = compact || (kind === 'irrigation' && config.role === 'zone') || ['activities','energy_balance'].includes(kind)
     || (kind === 'weather' && (config.presentation ?? 'strip') === 'strip');
   return {columns:12, rows:fixed ? 1 : 'auto', min_columns:kind === 'activities' ? 4 : 3, min_rows:1};
 }

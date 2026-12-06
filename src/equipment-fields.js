@@ -8,6 +8,19 @@ export const equipmentLabels = {
   mobile_margin:['Marge mobile (px)','Mobile margin (px)'], mode:['Mode éclairage','Light mode'],
   role:['Vue arrosage','Irrigation view'], calendar:['Calendrier','Calendar'], stations:['Stations','Stations'], popup:['Popup associée','Linked popup'],
   logging_entity:['Entité de journalisation','Logging entity'], logging_attribute:['Attribut du journal','Logging attribute'],
+  zone:['Sous-titre de la zone','Zone subtitle'],
+  conductivity_entity:['Conductivité du sol (EC)','Soil conductivity (EC)'],
+  station_entity:['Interrupteur de la station OpenSprinkler','OpenSprinkler station switch'],
+  running_entity:['Arrosage en cours','Watering in progress'],
+  duration_entity:['Durée du programme','Program duration'],
+  offset_entity:['Décalage du départ','Start offset'],
+  start_mode_entity:['Type de départ','Start mode'],
+  program_entity:['Activation du programme','Program enabled'],
+  restriction_entity:['Restriction','Restriction'],
+  day_entities:['Jours du programme (lun. à dim.)','Program days (Mon–Sun)'],
+  weather_entity:['Adaptation à la météo','Weather adjustment'],
+  supplement_entity:['Arrosage complémentaire','Supplemental watering'],
+  threshold_entity:['Seuil d’humidité','Moisture threshold'],
   selected:['Sélection','Selected'], palette:['Palette','Palette'], lights:['Lumières','Lights'], scenes:['Scènes','Scenes'],
   pin:['Protection par code PIN','PIN protection'], reactions:['Réactions','Reactions'], links:['Destinations','Destinations'],
   addLink:['Ajouter une destination','Add destination'], newLink:['Nouvelle destination','New destination'],
@@ -18,7 +31,11 @@ export const equipmentChoices = {
   room_mode: opt(['classic','Classique','Classic'],['illustrated','Illustrée','Illustrated']),
   media_layout: opt(['classic','Classique','Classic'],['aligned','Aligné','Aligned'],['expanded','Étendu','Expanded']),
   mode: opt(['light','Lumière','Light'],['brightness','Luminosité','Brightness'],['scene','Scène','Scene'],['animation','Animation','Animation'],['popup','Groupe de lumières','Light group']),
-  role: opt(['next','Prochain départ','Next start'],['history','Historique','History'],['empty','État du calendrier','Calendar status'],['weekdays','Jours de la semaine','Weekdays']),
+  role: opt(['zone','Zone avec popup','Zone with dialog'],['next','Prochain départ','Next start'],['history','Historique','History'],['empty','État du calendrier','Calendar status'],['weekdays','Jours de la semaine','Weekdays']),
+};
+export const zoneFields = {
+  zoneData: ['zone','conductivity_entity','calendar','stations','logging_entity','logging_attribute'],
+  zoneSchedule: ['station_entity','running_entity','weather_entity','program_entity','duration_entity','offset_entity','start_mode_entity','restriction_entity','day_entities','supplement_entity','threshold_entity'],
 };
 export function equipmentFields(kind, config) {
   switch(kind) {
@@ -28,7 +45,7 @@ export function equipmentFields(kind, config) {
       return [['variant',opt(['classic','Classique','Classic'],['heading','Titre','Heading'],['strip','Bandeau','Strip'])],'information'];
     case 'header': return [['variant',opt(['page','Page','Page'],['section','Section','Section'])]];
     case 'navigation': return ['footer_width','footer_bottom_offset','mobile_margin'];
-    case 'irrigation': return config.role === 'weekdays' ? ['role'] : ['role','calendar','stations','popup','logging_entity','logging_attribute'];
+    case 'irrigation': return ['weekdays','zone'].includes(config.role) ? ['role'] : ['role','calendar','stations','popup','logging_entity','logging_attribute'];
     case 'hue': return ['mode',...(config.mode === 'popup'? ['lights','scenes'] : config.mode === 'scene' ? ['palette','selected'] : [])];
     default:return [];
   }

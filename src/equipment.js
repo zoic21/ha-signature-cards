@@ -20,6 +20,7 @@ import {
   irrigationDay,
   irrigationDuration,
 } from "./irrigation-calendar.js";
+import { disposeZone, renderZone } from "./irrigation-zone.js";
 
 const views = new WeakMap();
 const more = { action: "more-info" };
@@ -88,6 +89,7 @@ function releaseReader(view) {
   view.reader = undefined;
 }
 export function disposeEquipment(root) {
+  disposeZone(root);
   const view = views.get(root);
   if (!view) return;
   views.delete(root);
@@ -648,6 +650,12 @@ function displayIrrigation(v, role, config, hass, reader) {
 }
 export function renderIrrigation(root, config, hass) {
   const role = config.role || "next";
+  if (role === "zone") {
+    if (views.has(root)) disposeEquipment(root);
+    renderZone(root, config, hass);
+    return;
+  }
+  disposeZone(root);
   if (role === "weekdays") {
     delegated(root, config, hass, "weekdays");
     return;

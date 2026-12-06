@@ -29,7 +29,7 @@ test('card defaults select compatible entities and work without available entiti
   };
   const hass = {states};
   assert.deepEqual(stubConfig('weather',hass,['sensor.temperature']),{entity:'weather.house'});
-  assert.deepEqual(stubConfig('irrigation',hass),{calendar:'calendar.garden'});
+  assert.deepEqual(stubConfig('irrigation',hass),{role:'zone',calendar:'calendar.garden'});
   assert.deepEqual(stubConfig('hue',hass),{entity:'light.entry'});
   assert.deepEqual(stubConfig('room',hass),{temperature_entity:'sensor.temperature'});
   assert.deepEqual(stubConfig('daily_history',hass),{entity:'sensor.meter'});

@@ -1,7 +1,7 @@
 import {roomMeasurementEntity, roomMeasurementKey, tileButtons} from './tiles.js';
 import {setFormValues, renderedFormValues} from './form-values.js';
 import {cardKind} from './cards.js';
-import {equipmentLabels, equipmentFields, equipmentChoices} from './equipment-fields.js';
+import {equipmentLabels, equipmentFields, equipmentChoices, zoneFields} from './equipment-fields.js';
 import './pin-editor.js';
 import './reactions-editor.js';
 import './data-editor.js';
@@ -189,6 +189,7 @@ function field(name, lng, options) {
   else if (name === 'styles' || name === 'text') selector = {text:{multiline:true}};
   else if (name === 'path') selector = {navigation:{}};
   else if (name === 'calendar') selector = {entity:{domain:'calendar'}};
+  else if (name === 'day_entities') selector = {entity:{domain:'switch',multiple:true}};
   else if (name === 'entity' || name.endsWith('_entity')) selector = {entity:{}};
   else if (name === 'room_control_columns') selector = {number:{mode:'box',min:1,max:6,step:1}};
   else if (['footer_width','footer_bottom_offset','mobile_margin'].includes(name)) selector={number:{mode:'box',min:0}};
@@ -528,6 +529,7 @@ class SignatureCardEditor extends HTMLElement {
     const nav = kind === 'navigation';
     const listKey = activities || nav ? 'items' : 'sub_buttons';
     const basicTile = ['compact','square'].includes(kind);
+    const irrigationZone = kind === 'irrigation' && config.role === 'zone';
     const dataView = ['weather','wind_rose','flow','energy_balance','daily_history'].includes(kind);
     if (!activities) this._draft = undefined;
     const list = config[listKey];
@@ -562,10 +564,16 @@ class SignatureCardEditor extends HTMLElement {
       const identity = ['name','icon','alert_badge'];
       if (activities) this._form(body,['name','presentation','hide_empty','alert_badge'],read,save);
       else if (nav || ['flow','energy_balance'].includes(kind)) this._form(body,['name','alert_badge'],read,save);
+      else if (irrigationZone) this._form(body,['entity',...identity],read,save,
+        { entity: this._language ? 'Soil moisture' : 'Humidité du sol' });
       else if (kind === 'irrigation' && config.role !== 'weekdays') this._form(body,identity,read,save);
       else this._form(body,['entity',...identity],read,save);
       const extras = equipmentFields(kind, config);
       if (extras.length) this._form(body, extras, read, save);
+      if (irrigationZone) {
+        this._form(this._details(body, this._language ? 'Measurements and history' : 'Mesures et historique', 'zoneData'), zoneFields.zoneData, read, save);
+        this._form(this._details(body, this._language ? 'Watering and schedule' : 'Arrosage et programmation', 'zoneSchedule'), zoneFields.zoneSchedule, read, save);
+      }
       if (kind === 'room') this._roomMeasurements(body,read,save,measurements);
       if (dataView) this._component(body,'signature-data-editor');
       if (basicTile) {
@@ -577,7 +585,7 @@ class SignatureCardEditor extends HTMLElement {
       }
       if (!basicTile && !activities && !nav && !dataView) {
         this._form(this._details(body,t('appearance'),'appearance'),['image_url','color'],read,save);
-        this._form(this._details(body,t('actions'),'actions'),actions,read,save);
+        if (!irrigationZone) this._form(this._details(body,t('actions'),'actions'),actions,read,save);
       }
       if (activities && config.presentation === 'chips') {
         this._form(this._details(body,t('actions'),'actions'),actions,read,save);

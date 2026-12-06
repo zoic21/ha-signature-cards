@@ -96,6 +96,7 @@ Choisissez **Signature Hue** ou **Signature Arrosage**, puis sélectionnez le mo
 | Hue | `mode: scene` | Tuile d’activation de scène, avec palette et indication de sélection configurables |
 | Hue | `mode: animation` | Ligne de commandes d’animation à relier aux actions de votre installation |
 | Hue | `mode: popup` | Groupe de lumières et de scènes affiché dans la carte avec les listes `lights` et `scenes`. Peut aussi être placé dans une popup existante |
+| Arrosage | `role: zone` | Tuile illustrée et popup intégrée pour les mesures, l’arrosage OpenSprinkler, le programme et l’historique |
 | Arrosage | `role: next` | Date et heure du prochain démarrage de l’une des stations suivies |
 | Arrosage | `role: history` | Historique des arrosages terminés, lorsque la journalisation est activée |
 | Arrosage | `role: empty` | État du calendrier et motif d’absence d’historique |
@@ -110,11 +111,37 @@ name: Éclairage du salon
 
 ```yaml
 type: custom:signature-irrigation
-role: next
+role: zone
+name: Potager
+zone: Jardin
+entity: sensor.qa_soil_moisture
+conductivity_entity: sensor.qa_soil_ec
+illustration: /local/plants/potager.webp
 calendar: calendar.qa_garden
 stations:
   - Potager
+logging_entity: switch.qa_opensprinkler
+station_entity: switch.qa_station_enabled
+running_entity: binary_sensor.qa_station_running
+program_entity: switch.qa_program_enabled
+duration_entity: number.qa_station_duration
+offset_entity: number.qa_start_offset
+start_mode_entity: select.qa_start_mode
+restriction_entity: select.qa_restriction
+weather_entity: switch.qa_weather
+day_entities:
+  - switch.qa_monday
+  - switch.qa_tuesday
+  - switch.qa_wednesday
+  - switch.qa_thursday
+  - switch.qa_friday
+  - switch.qa_saturday
+  - switch.qa_sunday
+supplement_entity: input_boolean.qa_supplement
+threshold_entity: input_number.qa_moisture_threshold
 ```
+
+La tuile ouvre sa propre fenêtre. Renseignez `entity` pour l’humidité et ajoutez `conductivity_entity` quand un capteur EC est disponible. Les mesures proviennent de Recorder et les traits pointillés indiquent les démarrages du capteur binaire `running_entity`. Renseignez le commutateur de station OpenSprinkler dans `station_entity` pour les commandes 5, 20 et 30 minutes. Les autres entités pilotent le programme et le complément. Déclarez `day_entities` du lundi au dimanche, avec `null` pour un jour à omettre.
 
 Pour l’arrosage, utilisez le nom d’événement du calendrier dans `stations`. Le rapprochement ignore la casse. Le rôle `next` lit les dates futures. Le rôle `history` lit les sept jours précédant le début du jour courant pour les arrosages d’au moins une minute. Il nécessite une `logging_entity` dont l’attribut `logging_enabled` indique que la journalisation est active. Vous pouvez choisir un autre attribut avec `logging_attribute`. Le rôle `empty` peut accompagner `history` pour expliquer l’absence de données. Le champ facultatif `popup: "#jardin"` limite les vues calendrier à l’ouverture de ce fragment dans l’URL. Omettez ce champ pour les garder visibles sur la page.
 
