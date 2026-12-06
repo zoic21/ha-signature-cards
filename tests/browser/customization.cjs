@@ -34,6 +34,16 @@ test('scoped styles, icon gestures, options and a terminal range value survive s
   assert.equal(await page.evaluate(()=>calls.at(-1).data.option),'B');
   assert.equal(await first.locator('output').innerText(),'17 W');
   const range = first.locator('input[type=range]');
+  const {width,height} = await range.boundingBox();
+  await range.click({position:{x:width*0.75,y:height/2},timeout:2000});
+  assert.deepEqual(await page.evaluate(()=>calls.at(-1)),{
+    action:'perform-action',perform_action:'input_text.set_value',
+    target:{entity_id:'input_text.target'},data:{value:'20'}
+  });
+  assert.equal(await first.locator('output').innerText(),'20 W');
+  await page.evaluate(()=>report('20'));
+  await first.locator('.main').click({position:{x:80,y:8}});
+  assert.equal(await page.evaluate(()=>calls.at(-1).action),'more-info');
   await range.focus(); await range.press('End');
   assert.equal(await page.evaluate(()=>calls.at(-1).data.value),'Auto');
   await page.evaluate(()=>report('Auto'));

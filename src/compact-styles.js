@@ -30,6 +30,8 @@ button { appearance:none; border:0; border-radius:var(--pill); background:transp
 button.icon { position:relative; pointer-events:auto; }
 .lane { display:flex; flex-wrap:wrap; align-items:center; gap:inherit; }
 .range { display:grid; gap:4px; width:100%; }
+/* The range input sits above the card-wide action, even with display:contents on the wrapper. */
+.range-input { position:relative; }
 .range input[type=range] { width:100%; }
 button:disabled,select:disabled,input:disabled { opacity:.4; cursor:default; }
 button:focus-visible,select:focus-visible,input:focus-visible { outline:2px solid var(--primary-color,#2196f3); outline-offset:-2px; }
