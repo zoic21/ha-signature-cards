@@ -2,12 +2,31 @@
 // Set SIGNATURE_BUBBLE_SOURCE and optionally BUBBLE_STYLE_BROWSER_PATH.
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { test } = require('node:test');
+const { before, after, test } = require('node:test');
 
 const source = process.env.SIGNATURE_BUBBLE_SOURCE;
-const fixture = source && require(path.resolve(source, 'styles/test/browser.cjs')).fixture;
+const useWebKit = source && process.env.SIGNATURE_TEST_BROWSER === 'webkit';
+const fixture = source && (useWebKit ? webkitFixture : require(path.resolve(source, 'styles/test/browser.cjs')).fixture);
 const bundle = process.env.SIGNATURE_TEST_BUNDLE || path.resolve(__dirname, '../../dist/ha-signature-cards.js');
 const skip = source ? false : 'Set SIGNATURE_BUBBLE_SOURCE to the Bubble modules checkout.';
+
+let webkitBrowser;
+if (useWebKit) {
+  const {webkit} = require(require.resolve('playwright', {paths: [source]}));
+  before(async () => { webkitBrowser = await webkit.launch(); });
+  after(async () => { await webkitBrowser?.close(); });
+}
+
+async function webkitFixture(t, {prepare, ...options}) {
+  const page = await webkitBrowser.newPage(options);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  t.after(async () => {
+    await page.close();
+    assert.deepEqual(errors, [], 'Unhandled browser errors in ' + t.name);
+  });
+  return page;
+}
 
 async function setup(t, width = 1024, touch = false) {
   const page = await fixture(t, {
@@ -129,6 +148,59 @@ test('Activities size to their labels, page by the next tile and open the correc
   await page.locator('.activity[aria-label="Lecteur multimédia du salon"] .main').click();
   const events = await page.evaluate(()=>[window.activityFixture.actions,window.activityFixture.entities]);
   assert.deepEqual(events,[[{action:'more-info'}],['media_player.streamer']]);
+});
+
+test('Activities keep their text and compact widths when album artwork loads', {skip}, async t => {
+  const page = await setup(t);
+  const atlas = 'https://artwork.test/atlas.svg', album = 'https://artwork.test/album.svg';
+  for (const [url, width, height] of [[atlas, 800, 1200], [album, 1600, 1600]]) {
+    await page.route(url, route => route.fulfill({
+      contentType: 'image/svg+xml',
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="navy"/></svg>`
+    }));
+  }
+  await page.evaluate(async atlas => {
+    const {configure, update, player} = window.activityFixture;
+    const printer = 'sensor.h2s_status', progress = 'sensor.h2s_progress', end = 'sensor.h2s_end';
+    const illustration = {image: atlas, columns: 4, rows: 6};
+    await update(printer, {state: 'running', attributes: {}});
+    await update(progress, {state: '8', attributes: {unit_of_measurement: '%'}});
+    await update(end, {state: '2026-12-05T21:40:00', attributes: {}});
+    await update(player, {attributes: {media_title: 'So Easy (To Fall In Love)', media_position: 85}});
+    await configure({layout: 'activities', items: [
+      {entity: printer, name: 'H2S', illustration, information: [{entity: progress}, {entity: end, format: 'time', prefix: 'Fin '}]},
+      {entity: player, name: 'HomePod Salon', illustration: {...illustration, index: 3, media_artwork: true}, control: 'play_pause'},
+    ]});
+  }, atlas);
+  const read = () => page.locator('.rail').evaluate(async rail => {
+    const tiles = [...rail.children];
+    const images = tiles.map(tile => tile.querySelector('img'));
+    await Promise.all(images.map(image => image.decode()));
+    await window.activityFixture.tick();
+    return {
+      images: images.map(image => image.naturalWidth),
+      widths: tiles.map(tile => tile.getBoundingClientRect().width),
+      clipping: tiles.map(tile => {
+        const detail = tile.querySelector('.detail');
+        return detail.scrollWidth - detail.clientWidth;
+      }),
+      railWidth: rail.clientWidth, scrollWidth: rail.scrollWidth,
+    };
+  });
+  const before = await read();
+  await page.evaluate(url => {
+    const {update, player} = window.activityFixture;
+    return update(player, {attributes: {entity_picture: url}});
+  }, album);
+  const after = await read();
+  assert.deepEqual(before.images, [800, 800]);
+  assert.deepEqual(after.images, [800, 1600]);
+  assert.deepEqual(after.widths, before.widths);
+  assert.deepEqual(after.clipping, [0, 0]);
+  assert.equal(after.scrollWidth, after.railWidth);
+  assert.ok(after.railWidth - after.widths[0] - after.widths[1] > 300);
+  assert.deepEqual(await page.locator('.detail').allTextContents(), ['8 % · Fin 21:40', 'So Easy (To Fall In Love) · 1:25']);
+  assert.equal(await page.locator('.step:visible').count(), 0);
 });
 
 test('Unrelated HA updates and playback ticks preserve the other activities', {skip}, async t => {

@@ -34,10 +34,11 @@ button:focus-visible,input:focus-visible,.rail:focus-visible {
 }
 .rail {border-radius:var(--signature-card-border-radius,22px)}
 .rail:focus:not(:focus-visible),button:focus:not(:focus-visible) {outline:none}
-.main {flex:0 1 auto;min-width:0;width:max-content;min-height:44px;display:flex;align-items:center;gap:6px;border-radius:12px;text-align:start}
+/* A dedicated artwork column keeps image pixels out of the intrinsic tile width. */
+.main {--art-size:clamp(28px,5.3cqi,45px);flex:0 1 auto;min-width:0;min-height:44px;display:grid;grid-template-columns:var(--art-size) minmax(0,max-content);align-items:center;gap:6px;border-radius:12px;text-align:start}
 .main:disabled {opacity:1;pointer-events:none}
-.art {flex:0 0 clamp(28px,5.3cqi,45px);height:34px;position:relative;display:grid;place-items:center}
-.copy {display:grid;align-content:center;min-width:0;max-width:100%;gap:1px}
+.art {height:34px;position:relative;display:grid;grid-template:minmax(0,1fr) / minmax(0,1fr);place-items:center}
+.copy {display:grid;align-content:center;min-width:0;gap:1px}
 .name,.detail {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2}
 .name {font-size:13px;font-weight:650}
 .detail {font-size:11px;color:var(--secondary-text-color)}
@@ -51,7 +52,7 @@ button:focus-visible,input:focus-visible,.rail:focus-visible {
 .chips {height:56px;position:relative;box-sizing:border-box;padding:0 9px;gap:8px;border-radius:var(--signature-card-border-radius,22px);background:var(--signature-card-background,var(--ha-card-background,var(--card-background-color)))}
 .chips .rail {display:flex;align-items:center;gap:8px;overflow:hidden;height:100%}
 .chips .activity {height:36px;flex:none;max-width:180px;padding:0 10px 0 4px;box-shadow:none;border:0;border-radius:12px;background:var(--signature-control-background,var(--secondary-background-color))}
-.chips .main {min-height:0}.chips .name {font-weight:500;font-size:14px}.chips .art {flex:0 0 32px;width:32px;height:32px}
+.chips .main {--art-size:32px;min-height:0}.chips .name {font-weight:500;font-size:14px}.chips .art {height:32px}
 .chips :is(.detail,.step,.command,.volume){display:none}
 .chip-link {position:absolute;inset:0;z-index:1;width:100%;border-radius:inherit}
 .chip-tail {display:flex;align-items:center;gap:8px;--mdc-icon-size:20px}
@@ -353,7 +354,10 @@ function createView(root) {
     schedulePlayback(view);
   };
   document.addEventListener("visibilitychange", view.tick);
-  view.observer = new ResizeObserver(() => updateNavigation(view));
+  view.observer = new ResizeObserver(() => {
+    // Arrow visibility changes the observed rail width.
+    view.navigationFrame = requestAnimationFrame(() => updateNavigation(view));
+  });
   view.observer.observe(rail);
   views.set(root, view);
   return view;
@@ -436,6 +440,7 @@ export function disposeActivities(root) {
   views.delete(root);
   clearSubscriptions(view);
   view.observer.disconnect();
+  cancelAnimationFrame(view.navigationFrame);
   document.removeEventListener("visibilitychange", view.tick);
   clearInterval(view.clock);
   for (const row of view.rows.values()) clearTimeout(row.reconcile);

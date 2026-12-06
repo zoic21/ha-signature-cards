@@ -52,12 +52,17 @@ jobs:
       - run: npm ci
       - run: npm ci
         working-directory: comparison/modules
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
         working-directory: comparison/modules
       - run: npm run test:browser
         env:
           SIGNATURE_BUBBLE_SOURCE: ${{ github.workspace }}/comparison/modules
           BUBBLE_VARIANTS_NATIVE_SCRIPT_PATH: ${{ github.workspace }}/comparison/bubble/dist/bubble-card.js
+      - name: Activities in WebKit
+        run: node --test tests/browser/activities.cjs
+        env:
+          SIGNATURE_BUBBLE_SOURCE: ${{ github.workspace }}/comparison/modules
+          SIGNATURE_TEST_BROWSER: webkit
 
   hacs_package:
     name: HACS custom repository
