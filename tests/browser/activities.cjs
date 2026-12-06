@@ -250,6 +250,34 @@ test('Unrelated HA updates and playback ticks preserve the other activities', {s
   assert.match(changes.title, /1:24/);
 });
 
+test('Playback ticks preserve the activity width and the position of the next tile', {skip}, async t => {
+  const page = await setup(t,402,true);
+  await page.clock.install({time:new Date('2026-12-05T20:00:00Z')});
+  await page.evaluate(async () => {
+    const {configure,player,tv} = window.activityFixture;
+    await configure({layout:'activities',items:[{entity:player},{entity:tv}]});
+  });
+  const read = () => page.evaluate(() => {
+    const [tile,next] = window.activityFixture.root.querySelectorAll('.activity');
+    return {width:tile.getBoundingClientRect().width,next:next.getBoundingClientRect().left,
+      label:tile.querySelector('.detail').textContent};
+  });
+  const title = 'Une chanson dans le salon';
+  for (const [position,duration,start,end] of [[58,270,'0:58','1:01'],[598,720,'9:58','10:01'],[3598,null,'59:58','1:00:01']]) {
+    await page.evaluate(async ({title,position,duration}) => {
+      const {player,update} = window.activityFixture;
+      await update(player,{state:'paused'});
+      await update(player,{state:'playing',attributes:{media_title:title,media_position:position,media_duration:duration,
+        media_position_updated_at:new Date().toISOString()}});
+    },{title,position,duration});
+    const before = await read();
+    await page.clock.runFor(3000);
+    const after = await read();
+    assert.equal(before.label,`${title} · ${start}`);
+    assert.deepEqual(after,{...before,label:`${title} · ${end}`});
+  }
+});
+
 test('Pending volume reconciles with an update received during a drag', {skip}, async t => {
   const page = await setup(t);
   await page.evaluate(async () => {

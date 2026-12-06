@@ -1,4 +1,4 @@
-import { node, setCardVisible } from './card-dom.js';
+import { node, setCardVisible, text } from './card-dom.js';
 import {mediaPosition, mediaClock} from './media-time.js';
 import {calendarFormat} from './irrigation-calendar.js';
 import { bindActions, collectEntityIds, createArtwork, createIcon, formatState, makeAlertBadge, runAction } from "./common.js";
@@ -42,6 +42,11 @@ button:focus-visible,input:focus-visible,.rail:focus-visible {
 .name,.detail {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2}
 .name {font-size:13px;font-weight:650}
 .detail {font-size:11px;color:var(--secondary-text-color)}
+.detail.with-clock {display:flex}
+.detail-label {min-width:0;overflow:hidden;text-overflow:ellipsis}
+.detail-clock {display:inline-grid;flex:none;white-space:pre;font-variant-numeric:tabular-nums}
+.detail-clock::before,.clock-value {grid-area:1/1}
+.detail-clock::before {content:attr(data-reserve);visibility:hidden}
 .command,.step {flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:11px}
 .command[aria-pressed=true],.command:is([data-mode=play_pause],[data-mode=action]),.step {background:color-mix(in srgb,var(--primary-text-color) 7%,transparent)}
 .carousel:not(.chips) .activity.media {
@@ -146,11 +151,22 @@ export function activityDetail(hass, item, entity, mode, playback = playbackFor(
 
 function refreshDetail(row) {
   const {hass, item, entity, mode} = row.current;
-  const position = playbackFor(item, entity, mode);
-  row.ticking = !!position?.ticking;
-  const detail = activityDetail(hass, item, entity, mode, position);
-  if (row.detail.textContent !== detail) row.detail.textContent = detail;
-  row.main.title = [row.name.textContent, detail].filter(Boolean).join(" · ");
+  const playback = playbackFor(item, entity, mode);
+  row.ticking = !!playback?.ticking;
+  const caption = activityDetail(hass, item, entity, mode, null);
+  const clock = playback ? " · " + mediaClock(playback.position) : "";
+  row.detail.classList.toggle("with-clock",!!playback);
+  row.clock.hidden = !playback;
+  if (playback) {
+    // Reserve the entire clock for this track, or an hour-format clock for streams without a duration.
+    const largest = Math.max(playback.position,playback.duration ?? (10 * 3600 - 1));
+    const reserve = " · " + mediaClock(largest);
+    if (row.clock.dataset.reserve !== reserve) row.clock.dataset.reserve = reserve;
+  }
+  text(row.detailLabel,caption);
+  text(row.clockValue,clock);
+  const title = [row.name.textContent, caption + clock].filter(Boolean).join(" · ");
+  if (row.main.title !== title) row.main.title = title;
 }
 
 function schedulePlayback(view) {
@@ -179,6 +195,8 @@ function makeRow(host) {
   const el = node("article", "activity");
   const main = node("button", "main"), art = node("span", "art"), copy = node("span", "copy");
   const name = node("span", "name"), detail = node("span", "detail");
+  const detailLabel = node("span", "detail-label",detail), clock = node("span", "detail-clock",detail);
+  const clockValue = node("span", "clock-value",clock);
   copy.append(name, detail);
   main.append(art, copy);
   const command = node("button", "command"), glyph = createIcon("mdi:power");
@@ -188,7 +206,7 @@ function makeRow(host) {
   output.setAttribute("aria-hidden", "true");
   volume.append(input, output);
   el.append(main, command, volume);
-  const row = { el, host, main, art, name, detail, command, glyph, volume, input, output };
+  const row = { el, host, main, art, name, detail, detailLabel, clock, clockValue, command, glyph, volume, input, output };
   command.addEventListener("click", () => send(row));
   input.addEventListener("pointerdown", () => { clearTimeout(row.reconcile); row.dragging = true; });
   for (const event of ["pointerup", "pointercancel", "lostpointercapture", "blur"]) {
