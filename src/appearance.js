@@ -77,3 +77,23 @@ export function applyIndicatorStyle(element, config, hass, entityId) {
   const border = resolveAccent(config.icon_border_color, '');
   element.style.boxShadow = border ? `inset 0 0 0 2px ${border}` : '';
 }
+
+export function lightRgb(entity, requireColorMode = true) {
+  const {rgb_color:rgb,supported_color_modes:modes} = entity?.attributes ?? {};
+  return entity?.state === 'on' && Array.isArray(rgb) && rgb.length === 3
+    && rgb.every(value => Number.isFinite(value) && value >= 0 && value <= 255)
+    && (!requireColorMode || modes?.some(mode => ['rgb','rgbw','rgbww','xy','hs'].includes(mode))) ? rgb : undefined;
+}
+
+export function needsRgbOutline(rgb) {
+  const luminance = channels => channels.reduce((total,channel,index) => {
+    const value = channel / 255;
+    const linear = value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
+    return total + linear * [.2126,.7152,.0722][index];
+  },0);
+  const foreground = luminance(rgb);
+  return [255,28].some(surface => {
+    const background = luminance(rgb.map(value => value * .16 + surface * .84));
+    return (Math.max(foreground,background) + .05) / (Math.min(foreground,background) + .05) < 3.05;
+  });
+}

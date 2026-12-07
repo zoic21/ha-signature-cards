@@ -6,7 +6,7 @@ import {applyIndicatorStyle, numericValue, resolveAccent} from './appearance.js'
 import {collectEntityIds, makeAlertBadge, applyAlertTint} from './alerts.js';
 import {mountControls} from './compact-controls.js';
 import {matchesVisibility} from './visibility.js';
-import {stateParts, readSecondary} from './value.js';
+import {stateParts, readSecondary, subButtonReading} from './value.js';
 import {dayStart, getDailyChanges, statisticResult, statisticSpec} from './panel-statistics.js';
 import {tileStyles} from './tiles-style.js';
 
@@ -133,12 +133,13 @@ function createView(root) {
   const style = elt('style'); style.textContent = tileStyles;
   const card = elt('ha-card'), surface = elt('button','surface',card), body = elt('div','body',card);
   const header = elt('div','header',body), glyph = elt('div','glyph',header), name = elt('div','name',header);
+  const titleDetail = elt('span','title-detail',header);
   const metrics = elt('div','metrics',body), detail = elt('button','detail',body);
   const artwork = elt('div','art',body), artInner = elt('div','art-inner',artwork), artButton = elt('button','art-trigger',artwork);
   const badges = elt('div','badges',header), alert = elt('div','alert',body);
   const footer = elt('div','footer',card), commands = elt('div','commands',footer), native = elt('div','native',footer);
   const progress = elt('div','progress',card), elapsed = elt('span','elapsed',progress), bar = elt('progress','',progress), total = elt('span','total',progress);
-  const v = {root,card,surface,body,header,glyph,name,metrics,detail,artwork,artInner,artButton,badges,alert,
+  const v = {root,card,surface,body,header,glyph,name,titleDetail,metrics,detail,artwork,artInner,artButton,badges,alert,
     footer,commands,native,progress,elapsed,bar,total,rows:new Map(),subs:new Map()};
   root.replaceChildren(style,card); views.set(root,v); return v;
 }
@@ -170,6 +171,8 @@ function view(root, config, hass, layout) {
 function header(v, title, glyph) {
   const {config:c,hass} = v;
   text(v.name,title);
+  text(v.titleDetail,c.title_detail ?? '');
+  v.titleDetail.hidden = !c.title_detail;
   v.glyph.hidden = !glyph;
   if (glyph) {
     art(v.glyph,hass,c.entity,{icon:c.icon});
@@ -361,7 +364,7 @@ function updateSub(entry, v, item) {
   if (role === 'switch') e.setAttribute('aria-checked',String(checked)); else e.removeAttribute('aria-checked');
   const label = [];
   if (!badge && (item.show_name || item.name && item.show_name !== false || item.type === 'command')) label.push(name);
-  if (!badge && (item.show_state || item.show_attribute || item.attribute)) label.push(formatState(hass,item.entity,item.attribute));
+  if (!badge && (item.show_state || item.show_attribute || item.attribute)) label.push(subButtonReading(hass,item.entity,item));
   text(entry.caption,label.join(' ')); entry.caption.hidden = !label.length;
   entry.glyph.hidden = item.show_icon === false;
   art(entry.glyph,hass,item.entity,{icon:item.icon});
@@ -471,6 +474,7 @@ export function renderPanel(root, config, hass) {
   const v = view(root,config,hass,'panel'), media = config.entity?.startsWith('media_player.');
   const variant = !media && ['heading','strip'].includes(config.variant) ? config.variant : 'classic';
   v.card.classList.add(variant);
+  v.card.classList.toggle('muted',config.muted === true);
   v.card.style.minHeight = '';
   v.card.classList.toggle('media',!!media);
   v.detail.hidden = true;

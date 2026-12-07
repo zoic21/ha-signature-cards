@@ -83,3 +83,11 @@ styles: |
 | `header.sub_buttons[].feedback_entity` | Lorsque l’état de cette entité contient un horodatage récent, le bouton porte l’attribut CSS `data-feedback` pendant `feedback_seconds` secondes (3 par défaut). |
 | `activities.presentation: chips` | Résumé sur une ligne avec illustrations, compteur de débordement et action de surface. Les conditions des éléments restent actives. |
 | `custom:signature-daily-history` | Tableau des variations Recorder d’une statistique cumulative. Paramètres principaux : `entity`, `days`, `visible_rows`, `positive_only`, `value_label`, `unit` et `units` pour la conversion Recorder. Le champ facultatif `popup` limite les requêtes à l’ouverture du fragment indiqué. |
+
+### Configuration visuelle améliorée en 3.1
+
+Les sous-boutons gardent un titre court dans l’éditeur, même si leur libellé est un modèle Jinja. Pour une mesure, sélectionnez l’entité puis **Afficher l’état**. Les options de décimales, zéros finaux et remplacement des valeurs indisponibles se trouvent dans **Apparence** du sous-bouton.
+
+Les formulaires de Signature Compact donnent accès aux bornes du curseur, au remplissage proportionnel et aux actions de l’icône. Compact, Carré, Panneau et En-tête disposent aussi de réglages de disposition et d’apparence qui peuvent remplacer des styles locaux. Les scènes Signature Hue peuvent lire la sélection courante depuis une entité et vérifier l’état de la lumière associée.
+
+Les popups Bubble existantes restent prises en charge. Des cartes Signature autonomes installées à l’intérieur de ces popups n’ont besoin d’aucun module Bubble de présentation.

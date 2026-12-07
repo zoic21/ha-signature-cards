@@ -178,6 +178,7 @@ function createWeather(root) {
     }
     const showCurrent = r.layout !== 'strip' && (r.options.show_current ?? (r.layout === 'summary' || Object.keys(r.options.local || {}).length > 0));
     r.current.hidden = !showCurrent;
+    canvas.style.height = r.layout === 'strip' && Number.isFinite(r.options.strip_height) ? r.options.strip_height+'px' : '';
     attr(canvas,'data-layout',r.layout); attr(canvas,'aria-label',r.options.name || r.configName || r.labels.weather);
     if (showCurrent) {
       const temp = r.readCurrent('temperature'), currentCondition = r.readCurrent('condition');

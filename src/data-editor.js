@@ -60,7 +60,10 @@ export function dataSections(layout) {
       section('main','','',root,[field('days','Nombre de jours','Days',num(1,366)),
         field('visible_rows','Lignes visibles','Visible rows',num(1,366)),
         field('positive_only','Valeurs positives uniquement','Positive values only',toggle),
-        field('value_label','Titre de la colonne','Value column title'),field('unit','Unité','Unit')]),
+        field('date_label','Titre de la colonne de date','Date column title'),
+        field('value_label','Titre de la colonne de valeur','Value column title'),field('unit','Unité','Unit'),
+        field('units','Conversion des unités Recorder','Recorder unit conversion',{object:{}}),
+        field('popup','Fragment de la popup','Popup hash')]),
     ];
     case 'energy_balance': return [
       section('main','','',root,[...groupFields.map(([key,fr,en]) => field(key,fr,en,entities)),
@@ -77,6 +80,7 @@ export function dataSections(layout) {
           ['auto','Automatique','Automatic'],['daily','Jours','Daily'],['hourly','Heures','Hourly'],['twice_daily','Jour et nuit','Day and night']]),{auto:'auto'}),
         field('count','Nombre de prévisions','Number of forecasts',num(1,12)),
         field('precision','Décimales des prévisions','Forecast decimals',num(0,1)),
+        field('strip_height','Hauteur du bandeau (px)','Strip height (px)',num(40,140),{when:cfg=>(cfg.presentation ?? 'strip') === 'strip'}),
         field('message_entity','Entité du message (facultatif)','Message entity (optional)',{entity:{domain:['input_text','text','sensor']}},{when:cfg=>(cfg.presentation ?? 'strip') === 'strip'}),
         field('show_clock','Afficher l’heure et la date','Show clock and date',toggle,{fallback:true,when:cfg=>(cfg.presentation ?? 'strip') === 'strip'}),
         field('show_current','Conditions actuelles','Current conditions',choice([
@@ -104,6 +108,7 @@ export function dataSections(layout) {
         field('calm_threshold','Seuil de calme','Calm threshold',num(0,null,'any'),{when:cfg=>Boolean(cfg.speed_entity)}),
         field('refresh_interval','Actualisation de l’historique (secondes)','History refresh (seconds)',num(60,null)),
         field('color','Couleur des secteurs','Sector color'),
+        field('max_size','Diamètre maximal (px)','Maximum diameter (px)',num(120,720)),
       ]),
     ];
     default: return [];

@@ -1,4 +1,5 @@
 import {node, text} from './card-dom.js';
+import {resolveAccent} from './appearance.js';
 import {runAction} from './common.js';
 
 // Writes go through the same HA action and PIN handling as other controls.
@@ -6,6 +7,8 @@ import {runAction} from './common.js';
 export function mountRange(card, config, host) {
   const {entity, min, max, step = 1, end_value, unit = ''} = config;
   const wrap = node('div','range',card);
+  const color = resolveAccent(config.color,'');
+  if (color) wrap.style.setProperty('--range-accent',color);
   const output = node('output','range-value',wrap);
   const input = node('input','range-input',wrap);
   const error = node('span','range-error',wrap);

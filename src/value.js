@@ -3,14 +3,14 @@ import { numericValue } from './appearance.js';
 
 const entityId = /^[a-z][a-z0-9_]*\.[a-z0-9_]+$/;
 
-export function stateParts(hass, id, attribute, precision) {
+export function stateParts(hass, id, attribute, precision, fixed = false) {
   const state = hass.states?.[id];
   const raw = attribute ? state?.attributes?.[attribute] : state?.state;
   const number = numericValue(raw);
   const numeric = number !== null;
   const unit = numeric && !attribute ? String(state?.attributes?.unit_of_measurement ?? '') : '';
-  if (numeric && !attribute && Number.isInteger(precision) && precision >= 0 && precision <= 6) {
-    const value = new Intl.NumberFormat(hass.locale?.language || hass.language, {maximumFractionDigits:precision}).format(number);
+  if (numeric && Number.isInteger(precision) && precision >= 0 && precision <= 6) {
+    const value = new Intl.NumberFormat(hass.locale?.language || hass.language, {maximumFractionDigits:precision,minimumFractionDigits:fixed ? precision : 0}).format(number);
     return { value, unit, text: unit ? `${value} ${unit}` : value, numeric };
   }
   const text = String(formatState(hass, id, attribute) ?? '—');
@@ -18,6 +18,11 @@ export function stateParts(hass, id, attribute, precision) {
   const value = unit && text.endsWith(unit) ? text.slice(0, -unit.length).trimEnd() : text;
   const combined = unit && !text.endsWith(unit) ? `${text} ${unit}` : text;
   return { value, unit, text: combined, numeric };
+}
+
+export function subButtonReading(hass,id,options) {
+  const reading = stateParts(hass,id,options.attribute,options.precision,options.fixed_precision);
+  return options.numeric_only && !reading.numeric ? '—' : reading.text;
 }
 
 export function readSecondary(hass, secondary, defaultEntity) {

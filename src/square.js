@@ -1,7 +1,7 @@
 import { bindActions, collectEntityIds, createArtwork, makeAlertBadge } from './common.js';
 import { applyAlertTint } from './alerts.js';
-import { applyIndicatorStyle, resolveAccent } from './appearance.js';
-import { readSecondary, stateParts } from './value.js';
+import { applyIndicatorStyle, numericValue, resolveAccent } from './appearance.js';
+import { readSecondary, stateParts, subButtonReading } from './value.js';
 import { matchesVisibility } from './visibility.js';
 
 // A fixed tile keeps the same value baseline when the detail or the artwork disappears.
@@ -48,6 +48,10 @@ button:focus-visible { outline:2px solid var(--primary-color,#03a9f4); outline-o
 .illustrated:not(.no-icon) .title { padding-inline-start:46px }
 .illustrated .value { grid-area:2/1 }
 .art { grid-area:1/2/3/3; justify-self:end; align-self:start; width:min(var(--signature-illustration-size,80px),100%); max-height:100%; aspect-ratio:1; position:relative; display:grid; place-items:center }
+.art-centered .art { grid-row:1/-1;align-self:center }
+.square.card-action-only .body :is(.value,.secondary) { pointer-events:none }
+.square[data-progress] { overflow:hidden }
+.square[data-progress]::after { content:'';position:absolute;inset:auto auto 0 0;width:var(--progress);height:4px;background:var(--dp-accent);pointer-events:none }
 .art > :first-child { display:block; height:100%; width:100%; max-height:100%; max-width:100%; object-fit:contain }
 .alert { position:absolute; inset-block-start:5px; inset-inline-end:5px; z-index:2; pointer-events:none }
 .alert.on-icon { inset-inline-start:45px; inset-inline-end:auto; inset-block-start:10px }
@@ -205,7 +209,7 @@ function updateSubButtons(view, root, config, hass) {
     const display = [];
     if (button.show_name === true || (button.name && button.show_name !== false)) display.push(name);
     if (button.show_state || button.attribute || button.show_attribute) {
-      display.push(stateParts(hass,button.entity,button.attribute).text);
+      display.push(subButtonReading(hass,button.entity,button));
     }
     const labelText = display.join(' · ');
     text(label,labelText);
@@ -247,7 +251,7 @@ export function renderSquare(root, config, hass) {
   const name = config.name ?? entity?.attributes?.friendly_name ?? id ?? '';
   const secondaryValue = readSecondary(hass,config.secondary,id);
   const hasSecondary = secondaryValue.text.trim() !== '';
-  const mainValue = config.state == null ? stateParts(hass,id,config.attribute) : {value:String(config.state),unit:'',text:String(config.state)};
+  const mainValue = config.state == null ? stateParts(hass,id,config.attribute,config.precision) : {value:String(config.state),unit:'',text:String(config.state)};
   const units = config.unit ?? mainValue.unit;
   const illustration = config.illustration || config.image;
   let illustrated = false;
@@ -264,6 +268,12 @@ export function renderSquare(root, config, hass) {
   }
   card.classList.toggle('no-icon',icon.hidden);
   card.classList.toggle('illustrated',illustrated);
+  card.classList.toggle('art-centered',illustrated && config.art_align === 'center');
+  card.classList.toggle('card-action-only',config.card_only_action === true);
+  const max = numericValue(config.progress_max);
+  card.toggleAttribute('data-progress',max > 0);
+  if (max > 0) card.style.setProperty('--progress',Math.max(0,Math.min(100,(numericValue(entity?.state) ?? 0)*100/max))+'%');
+  else card.style.removeProperty('--progress');
   card.classList.toggle('auto',config.auto_height === true);
   card.classList.toggle('no-hover',config.hover === false);
   card.classList.toggle('multiline',config.multiline === true);
@@ -282,12 +292,13 @@ export function renderSquare(root, config, hass) {
   if (value.title !== valueTitle) value.title = valueTitle;
   const valueLabel = [name,valueTitle].filter(Boolean).join(' · ');
   if (value.ariaLabel !== valueLabel) value.ariaLabel = valueLabel;
+  value.disabled = config.card_only_action === true;
   bindActions(value,hass,root.host,id,details);
   secondary.toggleAttribute('hidden', !hasSecondary);
   secondaryText(secondary,secondaryValue.text,config.secondary_bold === true);
   if (secondary.title !== secondaryValue.text) secondary.title = secondaryValue.text;
   // A plain detail lets taps fall through to the tile. A linked detail opens its own entity.
-  secondary.toggleAttribute('disabled', !secondaryValue.entity);
+  secondary.toggleAttribute('disabled', !secondaryValue.entity || config.card_only_action === true);
   secondary.style.pointerEvents = secondaryValue.entity ? '' : 'none';
   if (secondaryValue.entity) bindActions(secondary,hass,root.host,secondaryValue.entity,details);
   if (surface.ariaLabel !== name) surface.ariaLabel = name;

@@ -25,7 +25,7 @@ export function equipmentFields(kind, config) {
       return [['variant',opt(['classic','Classique','Classic'],['heading','Titre','Heading'],['strip','Bandeau','Strip'])],'information'];
     case 'header': return [['variant',opt(['page','Page','Page'],['section','Section','Section'])]];
     case 'navigation': return ['footer_width','footer_bottom_offset','mobile_margin'];
-    case 'hue': return ['mode',...(config.mode === 'popup'? ['lights','scenes'] : config.mode === 'scene' ? ['palette','selected'] : [])];
+    case 'hue': return ['mode',...(config.mode === 'popup'? ['lights','scenes'] : config.mode === 'scene' ? ['palette','selected','selection_entity','selection_value','selection_light'] : config.mode === 'light' ? ['light_reading'] : [])];
     default:return [];
   }
 }

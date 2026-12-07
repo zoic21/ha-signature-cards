@@ -1,10 +1,11 @@
 import {cardKind} from './cards.js';
 import {entitySelect} from './entity-select.js';
 import { node, text } from './card-dom.js';
-import { bindActions, createIcon, createArtwork, formatState } from "./common.js";
+import { bindActions, createIcon, createArtwork } from "./common.js";
 import { applyIndicatorStyle, resolveAccent } from "./appearance.js";
 import { activityAlertPolicy, makeAlertBadge } from "./alerts.js";
 import { matchesVisibility, isServerCondition, serverCondition } from "./visibility.js";
+import { subButtonReading } from "./value.js";
 import { structureStyles } from "./structure-styles.js";
 
 const views = new WeakMap();
@@ -238,6 +239,14 @@ function updateRow(view,row,item,nav,index) {
   row.control.dataset.pinIndex = String(index + 1);
   const surface = row.selector?.el || row.control;
   surface.dataset.classes = item.css_class || '';
+  if (item.feedback_color) surface.style.setProperty('--feedback-color',resolveAccent(item.feedback_color));
+  else surface.style.removeProperty('--feedback-color');
+  for (const edge of ['start','end']) {
+    const value = item['badge_'+edge];
+    if (value !== undefined && String(value).trim()) surface.setAttribute('data-badge-'+edge,String(value).trim());
+    else surface.removeAttribute('data-badge-'+edge);
+    surface.style.setProperty('--badge-'+edge,resolveAccent(item['badge_'+edge+'_color'],'var(--secondary-text-color)'));
+  }
   if (item.feedback_entity) {
     const stamp = Date.parse(hass.states?.[item.feedback_entity]?.state);
     const remaining = stamp + (Number(item.feedback_seconds) || 3) * 1000 - Date.now();
@@ -249,7 +258,7 @@ function updateRow(view,row,item,nav,index) {
   if (row.selector) row.selector.el.dataset.pinIndex = row.control.dataset.pinIndex;
   const name = item.name ?? entity?.attributes?.friendly_name ?? "";
   const reading = item.show_state || item.show_attribute || item.attribute || selects
-    ? formatState(hass,id,item.attribute) : "";
+    ? subButtonReading(hass,id,item) : "";
   const caption = [item.show_name === true || (!nav && item.show_name !== false && item.name) ? name : "",reading].filter(Boolean).join(" · ");
   text(row.caption,caption);
   row.caption.hidden = !caption;
@@ -353,6 +362,7 @@ function paint(view) {
     const id = config.entity;
     const name = config.name ?? hass.states?.[id]?.attributes?.friendly_name ?? id ?? "";
     text(view.headingText,String(name));
+    view.frame.classList.toggle('tile-buttons',config.header_buttons === 'tiles');
     view.heading.setAttribute("aria-label",String(name));
     updateGlyph(view.headingArt,hass,id,config);
     if (!config.icon && config.show_icon !== true && view.variant === "page") view.headingArt.hidden = true;

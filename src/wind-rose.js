@@ -321,6 +321,8 @@ export function renderWindRose(root, config, hass) {
     const color = resolveAccent(colorInput, null);
     if (color) r.canvas.style.setProperty('--swr-accent',color); else r.canvas.style.removeProperty('--swr-accent');
   }
+  if (Number.isFinite(options.max_size) && options.max_size > 0) r.canvas.style.setProperty('--signature-wind-rose-max-size',options.max_size+'px');
+  else r.canvas.style.removeProperty('--signature-wind-rose-max-size');
   const loadKey = key+'|'+defaultPeriod+'|'+refresh;
   if (!r.active()) r.clearTimer();
   else if (r.loadKey !== loadKey || (!r.timer && !r.inFlight)) { r.loadKey = loadKey; r.load(); }

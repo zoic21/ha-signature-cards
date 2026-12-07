@@ -6,9 +6,9 @@ const recent = new WeakMap();
 const css = `
 :host{display:block;color:var(--primary-text-color)}
 table{width:100%;border-spacing:0;font:inherit;font-size:13px;font-variant-numeric:tabular-nums}
-caption{text-align:start;font-weight:600;font-size:14px}
+caption{padding:0 6px 8px;text-align:start;font-weight:var(--signature-font-weight-semibold,600);font-size:var(--signature-name-font-size,14px)}
 .heading{display:flex;align-items:center;justify-content:space-between;min-height:34px}
-th,td{padding:5px 6px;text-align:start}th:last-child,td:last-child{text-align:end}
+th,td{padding:8px 6px;text-align:start}th{color:var(--secondary-text-color);font-weight:400}td{border-top:1px solid var(--divider-color)}th:last-child,td:last-child{text-align:end}
 button{color:inherit;background:var(--secondary-background-color);border:0;border-radius:50%;min-width:34px;min-height:34px;cursor:pointer}
 [hidden]{display:none!important}.message{text-align:center!important}
 `;

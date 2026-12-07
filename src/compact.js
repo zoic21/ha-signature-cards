@@ -2,8 +2,8 @@ import {entitySelect} from './entity-select.js';
 import { node, setCardVisible, text as setText } from './card-dom.js';
 import { bindActions, collectEntityIds, createArtwork, makeAlertBadge } from './common.js';
 import { applyAlertTint } from './alerts.js';
-import { applyIndicatorStyle, numericValue, resolveAccent } from './appearance.js';
-import { stateParts, readSecondary } from './value.js';
+import { applyIndicatorStyle, lightRgb, needsRgbOutline, numericValue, resolveAccent } from './appearance.js';
+import { stateParts, readSecondary, subButtonReading } from './value.js';
 import { controlKind, mountControls } from './compact-controls.js';
 import { mountRange } from './range.js';
 import { compactStyles } from './compact-styles.js';
@@ -75,7 +75,9 @@ function mountSub(parent, iconBox, opts, host, config, index) {
     parent.append(select.el);
     select.el.dataset.pinIndex = String(index + 1);
     select.el.dataset.classes = opts.css_class || '';
+    if (Number.isFinite(opts.width)) select.el.style.maxWidth = opts.width + 'px';
     select.el.classList.toggle('flat',opts.show_background === false);
+    if (opts.subtitle) setText(node('span','sub-detail',select.face),opts.subtitle);
     return hass => {
       select.el.hidden = !matchesVisibility(hass,opts.visibility ?? opts.conditions,id);
       select.update(hass,id,opts.name,false,opts);
@@ -86,8 +88,11 @@ function mountSub(parent, iconBox, opts, host, config, index) {
   const sub = node('button',mode ? 'mode-badge' : toggle ? 'switch' : 'sub',mode ? iconBox : parent);
   sub.dataset.classes = opts.css_class || '';
   sub.dataset.pinIndex = String(index + 1);
-  const graphic = !toggle && !mode && opts.show_icon !== false && (opts.icon || opts.show_icon === true || (!opts.show_state && !opts.name)) ? node('span','sub-icon',sub) : null;
+  if (Number.isFinite(opts.width)) sub.style.width = opts.width+'px';
+  const graphic = !toggle && !mode && opts.show_icon !== false && (opts.icon || opts.image || opts.illustration || opts.show_icon === true || (!opts.show_state && !opts.name)) ? node('span','sub-icon',sub) : null;
   const caption = !toggle ? node('span','caption',sub) : null;
+  const detail = !toggle && !mode && opts.subtitle ? node('span','sub-detail',sub) : null;
+  if (detail) setText(detail,opts.subtitle);
   let lastArt;
   sub.classList.toggle('flat',!!opts && (opts.show_background === false || opts.color_thresholds?.background === false));
   if (toggle) sub.setAttribute('role','switch');
@@ -95,24 +100,25 @@ function mountSub(parent, iconBox, opts, host, config, index) {
     sub.hidden = !matchesVisibility(hass,opts.visibility ?? opts.conditions,id);
     if (sub.hidden) return;
     const entity = hass.states?.[id];
-    const parts = stateParts(hass,id,opts.attribute);
+
     let name = opts.name ?? ((opts.show_name || mode) ? entity?.attributes?.friendly_name : '');
     if (mode && !opts.name) name = entity?.state === 'on' ? 'Auto' : entity?.state === 'off' ? ((hass.language || '').startsWith('fr') ? 'Manuel' : 'Manual') : '—';
     const showState = opts.show_state ?? (!graphic && !name && !toggle);
-    const text = [opts.show_name === false ? '' : name, showState ? parts.text : ''].filter(Boolean).join(' ');
+    const text = [opts.show_name === false ? '' : name, showState ? subButtonReading(hass,id,opts) : ''].filter(Boolean).join(' ');
     const label = String(text || name || entity?.attributes?.friendly_name || id || '—');
     const opacity = numericValue(opts.opacity);
     sub.style.opacity = opacity === null ? '' : String(Math.max(0,Math.min(1,opacity)));
     if (toggle && opts.color) sub.style.setProperty('--switch-accent',resolveAccent(opts.color,'var(--accent)'));
-    if (!toggle && !mode && opts.color && !graphic) sub.style.color = resolveAccent(opts.color,'');
+    if (!toggle && !mode && opts.color) sub.style.color = resolveAccent(opts.color,'');
     if (!mode && !toggle && opts.show_background !== false && opts.background) sub.style.backgroundColor = resolveAccent(opts.background,'');
-    sub.setAttribute('aria-label',label); sub.title = label;
+    sub.style.setProperty('--sub-border',resolveAccent(opts.border_color,'transparent'));
+    sub.setAttribute('aria-label',[label,opts.subtitle].filter(Boolean).join(' · ')); sub.title = label;
     if (caption) setText(caption,mode ? label.charAt(0) : text);
     if (toggle) sub.setAttribute('aria-checked',String(entity?.state === 'on' || entity?.state === 'locked'));
     if (graphic) {
-      const key = [opts.icon || entity?.attributes?.icon,entity?.attributes?.entity_picture,!!entity];
+      const key = [opts.image,opts.illustration,hass.themes?.darkMode,opts.icon || entity?.attributes?.icon,entity?.attributes?.entity_picture,!!entity];
       if (!lastArt || key.some((part,i) => part !== lastArt[i])) {
-        graphic.replaceChildren(createArtwork(hass,id,{icon:opts.icon}));
+        graphic.replaceChildren(createArtwork(hass,id,opts));
         lastArt = key;
       }
       if (graphic.firstChild?.localName === 'ha-state-icon') { graphic.firstChild.hass = hass; graphic.firstChild.stateObj = entity; }
@@ -134,6 +140,15 @@ function mount(root, config) {
   const style = node('style'); style.textContent = compactStyles;
   const card = node('ha-card');
   card.classList.toggle('commands-only',config.commands_only === true);
+  card.classList.toggle('presence-indicators',config.presence_indicators === true);
+  card.classList.toggle('controls-stacked',config.control_layout === 'stacked');
+  card.classList.toggle('subs-below',config.sub_button_layout === 'below');
+  card.classList.toggle('subs-responsive',config.sub_button_layout === 'responsive');
+  if (Number.isInteger(config.sub_button_columns) && config.sub_button_columns > 0) {
+    card.classList.add('subs-columns');
+    card.style.setProperty('--sub-columns',Math.min(12,config.sub_button_columns));
+  }
+  if (Number.isFinite(config.text_value_size)) card.style.setProperty('--text-value-size',config.text_value_size+'px');
   root.replaceChildren(style,card);
   const gauge = node('div','gauge',card);
   const main = node('button','main',card);
@@ -149,6 +164,7 @@ function mount(root, config) {
   const subs = node('div','subs',card); const controls = node('div','controls',card);
   if (config.sub_buttons_position === 'end') card.append(subs);
   const range = config.range && mountRange(card,config.range,root.host);
+  card.classList.toggle('has-range',!!range);
   const native = mountControls(controls,config,root.host);
   const entries = subOptions(config);
   const groups = new Map();
@@ -172,7 +188,7 @@ function mount(root, config) {
     const primary = config.name ?? entity?.attributes?.friendly_name ?? id ?? '—';
     const hasAction = !!id || [config.tap_action,config.hold_action,config.double_tap_action].some(Boolean);
     const action = config.tap_action ?? (id ? moreInfo : noAction);
-    main.hidden = !hasAction; main.setAttribute('aria-label',String(primary));
+    main.hidden = !hasAction || config.presence_indicators === true; main.setAttribute('aria-label',String(primary));
     bindActions(main,hass,root.host,id,{ ...config,tap_action:action });
     card.style.setProperty('--accent',resolveAccent(config.color));
     card.dataset.controlKind = kind;
@@ -208,7 +224,16 @@ function mount(root, config) {
     secondary.tabIndex = detail.entity ? 0 : -1;
     if (detail.entity) bindActions(secondary,hass,root.host,detail.entity,{tap_action:moreInfo});
     secondaryText(secondary,detail.text,config.secondary_bold);
-    identity.hidden = !!config.commands_only;
+    const swatch = entity?.attributes?.[config.secondary_swatch_attribute];
+    if (config.secondary_swatch_attribute && detail.text && !['unknown','unavailable'].includes(entity?.state)
+      && entity?.attributes?.[config.secondary_swatch_empty_attribute] !== true && /^#[a-f\d]{6}([a-f\d]{2})?$/i.test(swatch)
+      && !(swatch.length === 9 && swatch.endsWith('00'))) {
+      const sample = node('span','secondary-swatch');
+      sample.style.backgroundColor = swatch.slice(0,7);
+      secondary.querySelector('.secondary-swatch')?.remove();
+      secondary.prepend(sample);
+    } else secondary.querySelector('.secondary-swatch')?.remove();
+    identity.hidden = !!config.commands_only || config.presence_indicators === true;
     if (config.icon_actions) {
       artwork.setAttribute('aria-label',config.icon_actions.label || primary);
       bindActions(artwork,hass,root.host,id,config.icon_actions);
@@ -218,7 +243,11 @@ function mount(root, config) {
       artwork.replaceChildren(createArtwork(hass,id,config)); lastArt = artworkKey;
     }
     if (artwork.firstChild?.localName === 'ha-state-icon') { artwork.firstChild.hass = hass; artwork.firstChild.stateObj = entity; }
-    applyIndicatorStyle(artwork,compactIconOptions(config,entity,kind),hass,id);
+    const rgb = config.icon_rgb && lightRgb(entity);
+    const color = rgb ? 'rgb(' + rgb.join(', ') + ')' : undefined;
+    applyIndicatorStyle(artwork,color ? {...config,color,icon_color:color} : compactIconOptions(config,entity,kind),hass,id);
+    artwork.style.stroke = config.icon_rgb_outline && rgb && needsRgbOutline(rgb) ? 'var(--primary-text-color)' : '';
+    artwork.style.strokeWidth = artwork.style.stroke ? '1.5px' : '';
     artwork.hidden = config.show_icon === false;
     badge?.remove(); badge = makeAlertBadge(hass,config,ids);
     // When the icon is hidden the alert is still visible, with its own reserved area.

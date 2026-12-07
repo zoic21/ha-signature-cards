@@ -47,7 +47,7 @@ test('editor keeps action-only buttons and migrated destinations in the dedicate
   });
   assert.deepEqual(result,{
     button:{name:'Actions',tap_action:{action:'navigate',navigation_path:'#lights'}},previousPath:'#old',usesViewPicker:true,
-    destinations:[{name:'Home',tap_action:{action:'navigate',navigation_path:'#lights',navigation_replace:true}},{path:'#second'}],
+    destinations:[{name:'Home',tap_action:{action:'navigate',navigation_path:'#lights',navigation_replace:true}},{tap_action:{action:'navigate',navigation_path:'#second'}}],
   });
 });
 
@@ -154,4 +154,46 @@ test('activity settings edit conditions, multiple readings and a distinct button
     ],information:[{entity:'sensor.progress'},{entity:'sensor.finish',format:'time',prefix:'Fin '}],
     tap_action:{action:'navigate',navigation_path:'/lovelace/printer'},control:'action',command:{tap_action:{action:'more-info'}}},
   });
+});
+
+test('sub-button titles stay short and numeric options replace formatting templates', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  const {outputFiles} = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
+  await page.addScriptTag({content:outputFiles[0].text});
+  const result = await page.evaluate(async () => {
+    customElements.define('ha-form',class extends HTMLElement {});
+    const entity = 'sensor.processor';
+    const hass = {language:'fr',locale:{language:'fr'},connection:{},states:{
+      [entity]:{state:'2',attributes:{friendly_name:'Processeur',unit_of_measurement:'%'}},
+    }};
+    const editor = customElements.get('signature-header').getConfigElement();
+    const card = document.createElement('signature-header');
+    document.body.append(editor,card);
+    editor.hass = card.hass = hass;
+    const migrated = {type:'custom:signature-header',variant:'section',name:'Serveur',sub_buttons:[
+      {entity,name:'CPU',type:'metric',show_state:true,show_name:false,precision:1,fixed_precision:true,numeric_only:true},
+    ]};
+    editor.setConfig({...migrated,sub_buttons:[{entity,name:'{% set value = states(entity) %}{{ value }}'}]});
+    const legacy = editor.shadowRoot.querySelector('summary[data-row]').textContent;
+    editor.setConfig(migrated);
+    const summary = editor.shadowRoot.querySelector('summary[data-row]').textContent;
+    const precision = [...editor.shadowRoot.querySelectorAll('details[data-key="sub_buttons0"] ha-form')]
+      .find(form=>form.schema.some(field=>field.name==='precision'));
+    let config;
+    editor.addEventListener('config-changed',event=>{config=event.detail.config;});
+    precision.dispatchEvent(new CustomEvent('value-changed',{detail:{value:{...precision.data,precision:2}}}));
+    card.setConfig(config);
+    await Promise.resolve();
+    const reading = () => card.shadowRoot.querySelector('.caption').textContent;
+    const value = reading();
+    card.hass = {...hass,states:{[entity]:{...hass.states[entity],state:'unavailable'}}};
+    await Promise.resolve();
+    return {legacy,summary,value,unavailable:reading(),button:config.sub_buttons[0]};
+  });
+  assert.equal(result.legacy,'Processeur');
+  assert.equal(result.summary,'CPU');
+  assert.match(result.value,/2,00\s%/);
+  assert.equal(result.unavailable,'—');
+  assert.equal(result.button.show_name,false);
+  assert.equal(result.button.precision,2);
 });

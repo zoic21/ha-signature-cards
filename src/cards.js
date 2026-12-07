@@ -80,7 +80,7 @@ export function gridOptions(kind, config = {}) {
     return {columns:6, rows:2, min_columns:3, min_rows:2};
   }
   if (kind === 'room') return {columns:6, rows:'auto', min_columns:3, min_rows:1};
-  const compact = kind === 'compact' && !(config.commands_only || config.range || config.multiline
+  const compact = kind === 'compact' && !(config.commands_only || config.range || config.multiline || config.control_layout === 'stacked' || config.sub_button_layout === 'below'
     || (Array.isArray(config.sub_buttons) && config.sub_buttons.some(item => /^bottom-/.test(item?.group_name ?? ''))));
   const fixed = compact || ['activities','energy_balance'].includes(kind)
     || (kind === 'weather' && (config.presentation ?? 'strip') === 'strip');

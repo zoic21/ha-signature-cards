@@ -10,7 +10,7 @@ import {
 import { applyAlertTint } from "./alerts.js";
 import { renderCompact, disposeCompact } from "./compact.js";
 import { compactStyles } from "./compact-styles.js";
-import { resolveAccent } from "./appearance.js";
+import { lightRgb, resolveAccent } from "./appearance.js";
 import { matchesVisibility } from "./visibility.js";
 const views = new WeakMap();
 const flag = (value) => ["true", "yes", "on", "1"].includes(String(value).trim().toLowerCase());
@@ -162,9 +162,12 @@ function animation(root, config, hass) {
     });
 }
 
-export function hueFlags(config, entity) {
+export function hueFlags(config, entity, hass) {
   let available = config.available == null ? true : flag(config.available),
-    selected = flag(config.selected);
+    selected = config.selection_entity
+      ? hass?.states?.[config.selection_entity]?.state === String(config.selection_value ?? config.name ?? '')
+        && (!config.selection_light || hass?.states?.[config.selection_light]?.state === 'on')
+      : flag(config.selected);
   if (config.status != null) {
     try {
       const data =
@@ -209,6 +212,13 @@ export function hueLightState(hass, config) {
   if (attribute) return formatState(hass, id, attribute);
   const light = hass.states?.[id];
   const brightness = light?.attributes?.brightness;
+  if (config.light_reading === 'brightness') {
+    if (!light || ['unknown','unavailable'].includes(light.state)) return '—';
+    const french = (hass.language || hass.locale?.language || '').startsWith('fr');
+    if (light.state === 'off') return french ? 'Éteinte' : 'Off';
+    if (Number.isFinite(brightness)) return hueBrightness(light) + ' %';
+    return french ? 'Allumée' : 'On';
+  }
   // Bubble's default light state line uses HA's localized brightness. An
   // explicit show_state requests the binary state instead. A raw zero is
   // suppressed, while a positive raw value may legitimately round to 0%.
@@ -252,7 +262,7 @@ function tile(parent, mode, idx) {
 }
 function updateTile(v, host, config, hass) {
   const entity = hass.states?.[config.entity],
-    { available, selected } = hueFlags(config, entity);
+    { available, selected } = hueFlags(config, entity, hass);
   const name =
     config.name ?? entity?.attributes?.friendly_name ?? config.entity ?? "";
   text(v.name, name);
@@ -272,15 +282,12 @@ function updateTile(v, host, config, hass) {
   } else {
     v.state.hidden = config.show_state === false;
     text(v.state, hueLightState(hass, config));
-    const color = entity?.attributes?.rgb_color;
+    const rgb = lightRgb(entity,false);
     v.icon.icon = config.icon || entity?.attributes?.icon || "mdi:lightbulb";
-    v.icon.style.color =
-      entity?.state === "on" &&
-      Array.isArray(color) &&
-      color.length === 3 &&
-      color.every((n) => Number.isFinite(n) && n >= 0 && n <= 255)
-        ? "rgb(" + color.join(",") + ")"
-        : "";
+    const fallback = config.light_reading === 'brightness'
+      ? entity?.state === 'on' ? resolveAccent(config.color,'') : 'var(--secondary-text-color)'
+      : '';
+    v.icon.style.color = resolveAccent(config.icon_color,rgb ? 'rgb(' + rgb.join(',') + ')' : fallback);
     v.button.setAttribute("aria-pressed", String(entity?.state === "on"));
     tap = config.entity?.startsWith("light.") ? { action: "toggle" } : more;
   }
@@ -334,7 +341,7 @@ function updateBrightness(v, host, config, hass) {
   v.config = config;
   const entity = hass.states?.[config.entity],
     value = hueBrightness(entity),
-    { available } = hueFlags(config, entity);
+    { available } = hueFlags(config, entity, hass);
   const modes = entity?.attributes?.supported_color_modes;
   v.input.disabled =
     !available ||
