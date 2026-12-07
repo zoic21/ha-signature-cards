@@ -139,15 +139,15 @@ async function live() {
         await service('input_boolean','turn_on',{entity_id:'input_boolean.qa_light'});await waitState('light.qa_hue','on');
         await cards.nth(0).locator(kind==='signature'?'[data-pin-index="1"]':'.room-control-1').first().click();await waitState('light.qa_hue','off');
         await cards.nth(0).locator(kind==='signature'?'[data-pin-index="1"]':'.room-control-1').first().click();await waitState('light.qa_hue','on');
-        const weather=cards.nth(5);await weather.locator('.sw-tab').filter({hasText:'Heures'}).click();
+        const weather=cards.nth(4);await weather.locator('.sw-tab').filter({hasText:'Heures'}).click();
         await poll(()=>weather.locator('ha-card').innerText(),s=>s.includes('13°')&&!s.includes('14°'),'Prévisions horaires');
       });
       await check(kind+' · PIN annulé, erroné puis correct et unique',async()=>{
         await goto(kind);
         const endpoint='input_boolean.qa_pin'; await service('input_boolean','turn_off',{entity_id:endpoint}); await waitState(endpoint,'off');
-        const cmd=getCards(kind).nth(8).locator(kind==='signature'?'.main':'.bubble-main-icon-container').first();
+        const cmd=getCards(kind).nth(7).locator(kind==='signature'?'.main':'.bubble-main-icon-container').first();
         const dialog=page.locator('dialog.signature-pin-dialog:visible');
-        if(kind==='bubble') await poll(()=>getCards(kind).nth(8).evaluate(el=>Boolean(el._signaturePinRuntime && !el.initialLoad)),Boolean,'Bubble PIN runtime');
+        if(kind==='bubble') await poll(()=>getCards(kind).nth(7).evaluate(el=>Boolean(el._signaturePinRuntime && !el.initialLoad)),Boolean,'Bubble PIN runtime');
         await cmd.scrollIntoViewIfNeeded();await page.waitForTimeout(500);
         await cmd.click();await dialog.waitFor();assert.equal(await state(endpoint),'off');
         await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});assert.equal(await state(endpoint),'off');
@@ -233,7 +233,7 @@ async function live() {
     });
     await check('Luminosité native, écriture de service et retour d’état',async()=>{
       await goto('signature');
-      const slider=getCards('signature').nth(7).locator('input[type="range"]');
+      const slider=getCards('signature').nth(6).locator('input[type="range"]');
       await slider.focus();await slider.press('Home');await waitState('light.qa_hue','off');
       await slider.press('End');
       await waitState('light.qa_hue','on');
