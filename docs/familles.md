@@ -2,7 +2,7 @@
 
 Dans **Ajouter une carte**, choisissez la carte Signature voulue. En YAML, son champ `type` ouvre aussi l’éditeur correspondant.
 
-Pour convertir une carte Signature 1.x, repérez son ancien `layout`. Si elle contient `preset: hue` ou `preset: irrigation`, utilisez la ligne du préréglage. Remplacez le champ `type` et retirez `layout` et `preset` de la carte. Gardez ses entités, actions, styles et variantes.
+Pour convertir une carte Signature 1.x, repérez son ancien `layout`. Si elle contient `preset: hue`, utilisez la ligne du préréglage. Remplacez le champ `type` et retirez `layout` et `preset` de la carte. Gardez ses entités, actions, styles et variantes.
 
 | Carte dans le sélecteur | Type YAML | Configuration 1.x |
 | --- | --- | --- |
@@ -19,7 +19,6 @@ Pour convertir une carte Signature 1.x, repérez son ancien `layout`. Si elle co
 | Signature Bilan énergétique | `custom:signature-energy-balance` | `energy_balance` |
 | Signature Historique journalier | `custom:signature-daily-history` | `daily_history` |
 | Signature Hue | `custom:signature-hue` | `preset: hue` |
-| Signature Arrosage | `custom:signature-irrigation` | `preset: irrigation` |
 
 L’éditeur permet d’ajouter et d’ordonner les activités, les destinations de navigation et les sous-boutons. Pour ouvrir une vue ou une popup depuis un sous-bouton, donnez-lui un nom ou une icône et configurez son appui. L’entité est facultative. Pour modifier un ensemble avancé, comme une planche d’illustrations, ouvrez **Afficher l’éditeur de code** sur la même carte.
 
@@ -85,9 +84,9 @@ illustration:
   media_artwork: true
 ```
 
-## Hue et Arrosage
+## Hue
 
-Choisissez **Signature Hue** ou **Signature Arrosage**, puis sélectionnez le mode ou la vue dans l’éditeur.
+Choisissez **Signature Hue**, puis sélectionnez le mode dans l’éditeur.
 
 | Carte | Mode ou rôle | Contenu |
 | --- | --- | --- |
@@ -96,11 +95,6 @@ Choisissez **Signature Hue** ou **Signature Arrosage**, puis sélectionnez le mo
 | Hue | `mode: scene` | Tuile d’activation de scène, avec palette et indication de sélection configurables |
 | Hue | `mode: animation` | Ligne de commandes d’animation à relier aux actions de votre installation |
 | Hue | `mode: popup` | Groupe de lumières et de scènes affiché dans la carte avec les listes `lights` et `scenes`. Peut aussi être placé dans une popup existante |
-| Arrosage | `role: zone` | Tuile illustrée et popup intégrée pour les mesures, l’arrosage OpenSprinkler, le programme et l’historique |
-| Arrosage | `role: next` | Date et heure du prochain démarrage de l’une des stations suivies |
-| Arrosage | `role: history` | Historique des arrosages terminés, lorsque la journalisation est activée |
-| Arrosage | `role: empty` | État du calendrier et motif d’absence d’historique |
-| Arrosage | `role: weekdays` | Ligne de commandes pour les jours choisis, alimentée par vos sous-boutons |
 
 ```yaml
 type: custom:signature-hue
@@ -108,46 +102,6 @@ mode: brightness
 entity: light.qa_hue
 name: Éclairage du salon
 ```
-
-```yaml
-type: custom:signature-irrigation
-role: zone
-name: Potager
-tile_layout: square
-entity: sensor.qa_soil_moisture
-conductivity_entity: sensor.qa_soil_ec
-illustration: /local/plants/potager.webp
-calendar: calendar.qa_garden
-stations:
-  - Potager
-logging_entity: switch.qa_opensprinkler
-station_entity: switch.qa_station_enabled
-running_entity: binary_sensor.qa_station_running
-program_entity: switch.qa_program_enabled
-duration_entity: number.qa_station_duration
-offset_entity: number.qa_start_offset
-start_mode_entity: select.qa_start_mode
-restriction_entity: select.qa_restriction
-weather_entity: switch.qa_weather
-day_entities:
-  - switch.qa_monday
-  - switch.qa_tuesday
-  - switch.qa_wednesday
-  - switch.qa_thursday
-  - switch.qa_friday
-  - switch.qa_saturday
-  - switch.qa_sunday
-supplement_entity: input_boolean.qa_supplement
-threshold_entity: input_number.qa_moisture_threshold
-```
-
-La tuile ouvre sa propre fenêtre. Renseignez `entity` pour l’humidité et ajoutez `conductivity_entity` quand un capteur EC est disponible. Les mesures proviennent de Recorder et les traits pointillés indiquent les démarrages du capteur binaire `running_entity`. Renseignez le commutateur de station OpenSprinkler dans `station_entity` pour les commandes 5, 20 et 30 minutes. Les autres entités pilotent le programme et le complément. Déclarez `day_entities` du lundi au dimanche, avec `null` pour un jour à omettre.
-
-Le format `tile_layout: square` présente l’humidité en grand et le prochain arrosage en bas. Le popup affiche par défaut une barre par jour sur les 30 derniers jours terminés et la moyenne quotidienne, calculée sur la période entière, jours sans arrosage compris.
-
-Pour l’arrosage, utilisez le nom d’événement du calendrier dans `stations`. Le rapprochement ignore la casse. Le rôle `next` lit les dates futures. Le rôle `history` lit les sept jours précédant le début du jour courant pour les arrosages d’au moins une minute. Il nécessite une `logging_entity` dont l’attribut `logging_enabled` indique que la journalisation est active. Vous pouvez choisir un autre attribut avec `logging_attribute`. Le rôle `empty` peut accompagner `history` pour expliquer l’absence de données. Le champ facultatif `popup: "#jardin"` limite les vues calendrier à l’ouverture de ce fragment dans l’URL. Omettez ce champ pour les garder visibles sur la page.
-
-Dans un popup composé de plusieurs cartes, utilisez `role: history` avec `history_presentation: bars` pour retrouver le bilan quotidien, les durées et le détail des arrosages. La période initiale est de 30 jours terminés et le bloc affiche aussi les états vides et indisponibles. Avec `show_period_selector: false`, la période reste fixée à la valeur de `history_days`. Donnez la même valeur `history_days: 30` à la carte `role: next` du popup pour partager la lecture du calendrier. Renseignez `name` pour choisir le libellé et `station_entity` pour afficher l’état suspendu de la zone.
 
 ## Activités
 

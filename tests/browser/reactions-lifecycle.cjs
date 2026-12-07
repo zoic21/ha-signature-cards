@@ -125,7 +125,7 @@ test('header and navigation watch independent child badge policies when the pare
   assert.deepEqual(badges,{before:[0,0],active:[1,1],resolved:[0,0]});
 });
 
-test('the card picker opens and saves fourteen dedicated editors', {skip:!source}, async t => {
+test('the card picker opens and saves the dedicated editors', {skip:!source}, async t => {
   const page = await signaturePage(t);
   const observed = await page.evaluate(async () => {
     customElements.define('ha-form',class extends HTMLElement {});
@@ -174,15 +174,13 @@ test('the card picker opens and saves fourteen dedicated editors', {skip:!source
   assert.equal(observed.legacy,false);
   assert.deepEqual(observed.cards.map(card=>card.type),[
     'compact','square','room','panel','activities','header','navigation','weather','wind-rose','flow',
-    'energy-balance','daily-history','hue','irrigation',
+    'energy-balance','daily-history','hue',
   ].map(kind=>'signature-'+kind));
   for (const card of observed.cards) {
     assert.ok(card.rendered && card.retained, card.type);
     assert.ok(!card.fields.some(field=>['family','layout','preset'].includes(field)), card.type);
   }
   const lookup = kind => observed.cards.find(card=>card.type==='signature-'+kind);
-  assert.equal(lookup('irrigation').name,'Signature Arrosage');
-  assert.ok(lookup('irrigation').fields.includes('role'));
   assert.ok(lookup('hue').fields.includes('mode'));
   assert.ok(lookup('activities').fields.includes('presentation'));
 });

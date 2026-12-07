@@ -194,7 +194,7 @@ Les identifiants d’entité, les blocs d’actions, les paramètres d’Alert M
 | `signature_group` avec résumé et popup | Reprendre les équipements, leur ordre et leurs conditions dans `items`, puis choisir une commande directe par activité. Pour retrouver les panneaux détaillés, conserver la popup existante et son action de navigation. |
 | Module d’accompagnement `alert_manager` | Retirer le module de présentation Bubble de la nouvelle carte. Transférer les réglages de badge utiles dans `alert_manager` ou conserver les valeurs par défaut. L’intégration Alert Manager fournit toujours les données. |
 | Header, Room, Panel, Flow, Energy Balance, Weather, Wind Rose et Navigation | Sélectionner la présentation correspondante dans les familles Tuiles, Structure, Météo ou Flux et bilans. |
-| Hue et Irrigation | Sur une tuile Compact ou Panel, sélectionner le préréglage `hue` ou `irrigation`. |
+| Hue | Choisir `custom:signature-hue` et sélectionner le mode d’éclairage. |
 | PIN et Reactions | Ajouter `pin` ou `reactions` à la carte qui porte la commande ou la règle. Les portées et exemples figurent dans le [guide de migration 1.1](migration-1.1.md). |
 
 Pour une migration progressive, ajoutez d’abord la carte Signature à côté de son équivalent Bubble. Comparez le même état, les actions secondaires, les conditions de visibilité et les badges, puis remplacez la carte sur votre vue habituelle. Les deux ressources peuvent coexister.

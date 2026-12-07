@@ -9,7 +9,6 @@ test('card types determine validation and grid behaviour', () => {
   assert.equal(cardKind({type:'custom:signature-hue'}),'hue');
   assert.equal(cardKind({type:'custom:signature-daily-history'}),'daily_history');
   const range = {entity:'input_number.limit',min:0,max:10};
-  assert.doesNotThrow(() => validateConfig({type:'custom:signature-irrigation',role:'weekdays',range}));
   assert.doesNotThrow(() => validateConfig({type:'custom:signature-hue',mode:'animation',range}));
   assert.throws(() => validateConfig({type:'custom:signature-card',layout:'compact'}), /invalid card type/);
   assert.throws(() => validateConfig({type:'custom:signature-square'},'compact'), /invalid card type/);
@@ -17,21 +16,17 @@ test('card types determine validation and grid behaviour', () => {
   assert.equal(gridOptions('weather',{presentation:'strip'}).rows,1);
   assert.equal(gridOptions('weather').rows,1);
   assert.equal(gridOptions('flow').rows,'auto');
-  assert.deepEqual(gridOptions('irrigation',{role:'zone',tile_layout:'square'}),gridOptions('square'));
-  assert.equal(gridOptions('irrigation',{role:'zone'}).rows,1);
 });
 
 test('card defaults select compatible entities and work without available entities', () => {
   const states = {
     'sensor.temperature':{attributes:{device_class:'temperature'}},
     'weather.house':{attributes:{}},
-    'calendar.garden':{attributes:{}},
     'light.entry':{attributes:{}},
     'sensor.meter':{attributes:{state_class:'total_increasing',device_class:'energy'}},
   };
   const hass = {states};
   assert.deepEqual(stubConfig('weather',hass,['sensor.temperature']),{entity:'weather.house'});
-  assert.deepEqual(stubConfig('irrigation',hass),{role:'zone',calendar:'calendar.garden'});
   assert.deepEqual(stubConfig('hue',hass),{entity:'light.entry'});
   assert.deepEqual(stubConfig('room',hass),{temperature_entity:'sensor.temperature'});
   assert.deepEqual(stubConfig('daily_history',hass),{entity:'sensor.meter'});

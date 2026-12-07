@@ -77,6 +77,4 @@ test('equipment forms show controls used by the selected presentation', async ()
   assert.deepEqual(keys('panel',{entity:'sensor.temperature'}),['variant','information']);
   assert.deepEqual(keys('panel',{entity:'media_player.tv'}),['media_layout']);
   assert.deepEqual(keys('panel',{entity:'media_player.tv',media_layout:'aligned'}),['media_layout','media_progress']);
-  assert.deepEqual(keys('irrigation',{role:'weekdays'}),['role']);
-  assert.ok(keys('irrigation',{role:'history'}).includes('calendar'));
 });

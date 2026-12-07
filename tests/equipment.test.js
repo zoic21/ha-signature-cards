@@ -8,25 +8,6 @@ import {
   hueFlags,
   brightnessAction,
 } from "../src/equipment.js";
-import {
-  localMidnight,
-  calendarDays,
-  calendarReader,
-  normalizeEvents,
-  irrigationDuration,
-  irrigationDate,
-} from "../src/irrigation-calendar.js";
-
-const zone = "Europe/Paris";
-const flush = () => new Promise((resolve) => setImmediate(resolve));
-const instant = (text) => Date.parse(text);
-const event = (date, end, name = "Plantation", description = "Run Once") => ({
-  start: { dateTime: date },
-  end: { dateTime: end },
-  summary: name,
-  description,
-});
-
 test("Hue light state uses localized percentages, including grouped lights and the 0–1 boundary", () => {
   const id = "light.groups";
   const config = {entity: id};
@@ -110,131 +91,11 @@ test("scene status preserves explicit availability, server booleans and decorati
   assert.equal(huePalette("#111111, url(test),#333333"), "none");
 });
 
-test("calendar bounds follow civil days, with both DST changes", () => {
-  for (const [noon, duration] of [
-    ["2026-03-29T12:00:00Z", 23],
-    ["2026-10-25T12:00:00Z", 25],
-  ]) {
-    const now = instant(noon);
-    assert.equal(
-      (localMidnight(now, 1, zone) - localMidnight(now, 0, zone)) / 3600000,
-      duration,
-    );
-    assert.equal(calendarDays(now, zone).first, localMidnight(now, -7, zone));
-    assert.equal(calendarDays(now, zone).last, localMidnight(now, 366, zone));
-  }
-  assert.equal(irrigationDuration(49), "00:49");
-  assert.equal(irrigationDuration(7222), "02:00:22");
-  assert.match(
-    irrigationDate(
-      instant("2025-11-02T18:00Z"),
-      instant("2026-11-02T18:00Z"),
-      zone,
-      "fr",
-    ),
-    /2025/,
-  );
-});
-function fixture(callback) {
-  const calls = [];
-  const cfg = {
-    calendar: "calendar.demo",
-    logging_entity: "switch.logs",
-    stations: ["Plantation"],
-  };
-  const hass = {
-    config: { time_zone: zone },
-    connection: {},
-    states: {
-      "calendar.demo": { state: "on", last_updated: "a" },
-      "switch.logs": { state: "on", attributes: { logging_enabled: true } },
-    },
-    callApi: (verb, url) => {
-      calls.push({ verb, url });
-      return callback();
-    },
-  };
-  return { cfg, hass, calls };
-}
-test("roles share bounded API calls, preserve zero duration forecasts and filter completed logs by exact station", async () => {
-  const now = instant("2026-10-09T14:00:00Z");
-  const f = fixture(() => [
-    event("2026-10-08T17:00:00Z", "2026-10-08T17:20:00Z", " plantation "),
-    event("2026-10-09T07:00:00Z", "2026-10-09T07:10:00Z"),
-    event("2026-10-08T16:00:00Z", "2026-10-08T16:00:59.9Z"),
-    event("2026-10-08T15:00:00Z", "2026-10-08T15:10:00Z", "Plantation B"),
-    event("2026-10-09T17:00:00Z", "2026-10-09T17:00:00Z"),
-    event("2026-10-10T07:00:00Z", "2026-10-10T07:10:00Z"),
-  ]);
-  const reader = calendarReader(f.hass, f.cfg);
-  assert.equal(calendarReader(f.hass, { ...f.cfg, role: "history" }), reader);
-  reader.read(f.hass, now);
-  reader.read(f.hass, now);
-  await flush();
-  assert.equal(f.calls.length, 1);
-  assert.match(f.calls[0].url, /^calendars\/calendar.demo\?start=/);
-  const a = reader.view(["PLANTATION"], now, zone, true);
-  assert.equal(a.history.length, 1);
-  assert.equal(a.history[0].seconds, 1200);
-  assert.equal(a.history[0].manual, true);
-  assert.equal(a.next.seconds, 0);
-  assert.equal(reader.view(f.cfg.stations, now, zone, false).history.length, 0);
-  assert.equal(
-    reader.view(f.cfg.stations, instant("2026-10-09T18:00Z"), zone, true).next
-      .start,
-    instant("2026-10-10T07:00:00Z"),
-  );
-  f.hass.states["switch.opensprinkler_program"] = {
-    state: "off",
-    last_updated: "b",
-  };
-  reader.read(f.hass, now + 1000);
-  await flush();
-  assert.equal(f.calls.length, 1);
-  reader.read(f.hass, now + 31_000);
-  await flush();
-  assert.equal(f.calls.length, 2);
-  assert.equal(normalizeEvents([event("bad", "bad")]).length, 0);
-});
-test("read failure backs off; stale response cannot override a missing calendar or a disposed subscription", async () => {
-  const now = instant("2026-10-09T14:00:00Z");
-  let done;
-  const f = fixture(
-    () =>
-      new Promise((resolve, reject) => {
-        done = { resolve, reject };
-      }),
-  );
-  const r = calendarReader(f.hass, f.cfg),
-    cb = () => {};
-  r.add(cb);
-  r.read(f.hass, now);
-  await flush();
-  done.reject(Error("offline"));
-  await flush();
-  assert.equal(r.status, "error");
-  r.read(f.hass, now + 31_000);
-  await flush();
-  assert.equal(f.calls.length, 1);
-  r.read(f.hass, now + 61_000);
-  await flush();
-  assert.equal(f.calls.length, 2);
-  delete f.hass.states["calendar.demo"];
-  r.read(f.hass, now + 62_000);
-  done.resolve([]);
-  await flush();
-  assert.equal(r.status, "missing");
-  r.remove(cb);
-  assert.notEqual(r, calendarReader(f.hass, f.cfg));
-});
-
-test("Irrigation and Recorder use first valid civil instant for skipped and repeated midnights", () => {
+test("Recorder use first valid civil instant for skipped and repeated midnights", () => {
   for (const [zone, timestamp, expected] of [
     ["Africa/Cairo", "2025-04-25T18:00Z", "2025-04-24T22:00Z"],
     ["America/Havana", "2025-11-02T18:00Z", "2025-11-02T04:00Z"],
   ]) {
-    assert.equal(dayStart(instant(timestamp), zone), instant(expected));
-    assert.equal(localMidnight(instant(timestamp), 0, zone), instant(expected));
-    assert.equal(localMidnight(instant(timestamp) + 86400000, -1, zone), instant(expected));
+    assert.equal(dayStart(Date.parse(timestamp), zone), Date.parse(expected));
   }
 });

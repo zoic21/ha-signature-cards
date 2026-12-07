@@ -4,7 +4,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const signatureCards = ':is(' + [
   'compact','square','room','panel','activities','header','navigation','weather','wind-rose','flow',
-  'energy-balance','daily-history','hue','irrigation',
+  'energy-balance','daily-history','hue',
 ].map(kind => 'signature-' + kind).join(',') + ')';
 const crypto = require('node:crypto');
 const { chromium } = require('playwright');
@@ -124,19 +124,17 @@ async function live() {
       const history=await snapshot('bubble');assert.ok(history.some(item=>item.text.includes('Maison')));report.views.bubbleTablet=history;
     });
     for(const kind of ['signature','bubble']){
-      await check(kind+' · données, calendrier et valeurs Recorder',async()=>{
+      await check(kind+' · données et valeurs Recorder',async()=>{
         await goto(kind);
         const cards=getCards(kind);
         await poll(()=>cards.nth(4).locator('ha-card').innerText(),s=>s.includes('60'),'Répartition du jour');
-        await poll(()=>cards.nth(8).locator('ha-card').innerText(),s=>s.includes('07:00'),'Départ Potager');
-        await poll(()=>cards.nth(9).locator('ha-card').innerText(),s=>s.includes('12:00'),'Durée historique');
         const snap=await snapshot(kind);results[kind]=snap; report.views[kind]=snap;
         assert.match(snap[0].text,/21[,.]3/);assert.match(snap[1].text,/320/);assert.match(snap[2].text,/Dominant/);
         assert.equal(await cards.nth(3).locator('.sf-value:visible').count(),6);
         assert.equal(await cards.nth(4).locator('.seb-segment:visible').count(),2);
         assert.match(snap[5].text,/13°/);await photo('familles-'+kind);return snap.slice(0,6);
       });
-      await check(kind+' · actions de pièce, météo et arrosage',async()=>{
+      await check(kind+' · actions de pièce et météo',async()=>{
         await goto(kind);
         const cards=getCards(kind);
         await service('input_boolean','turn_on',{entity_id:'input_boolean.qa_light'});await waitState('light.qa_hue','on');
@@ -144,17 +142,13 @@ async function live() {
         await cards.nth(0).locator(kind==='signature'?'[data-pin-index="1"]':'.room-control-1').first().click();await waitState('light.qa_hue','on');
         const weather=cards.nth(5);await weather.locator('.sw-tab').filter({hasText:'Heures'}).click();
         await poll(()=>weather.locator('ha-card').innerText(),s=>s.includes('13°')&&!s.includes('14°'),'Prévisions horaires');
-        await service('input_boolean','turn_off',{entity_id:'input_boolean.qa_water_monday'});await waitState('input_boolean.qa_water_monday','off');
-        const day=cards.nth(10).locator(kind==='signature'?'[data-pin-index="1"]':'.irrigation-weekday').first();
-        await day.scrollIntoViewIfNeeded();await page.waitForTimeout(500);await day.click(); await waitState('input_boolean.qa_water_monday','on');
-        await day.scrollIntoViewIfNeeded();await page.waitForTimeout(500);await day.click(); await waitState('input_boolean.qa_water_monday','off');
       });
       await check(kind+' · PIN annulé, erroné puis correct et unique',async()=>{
         await goto(kind);
         const endpoint='input_boolean.qa_pin'; await service('input_boolean','turn_off',{entity_id:endpoint}); await waitState(endpoint,'off');
-        const cmd=getCards(kind).nth(11).locator(kind==='signature'?'.main':'.bubble-main-icon-container').first();
+        const cmd=getCards(kind).nth(8).locator(kind==='signature'?'.main':'.bubble-main-icon-container').first();
         const dialog=page.locator('dialog.signature-pin-dialog:visible');
-        if(kind==='bubble') await poll(()=>getCards(kind).nth(11).evaluate(el=>Boolean(el._signaturePinRuntime && !el.initialLoad)),Boolean,'Bubble PIN runtime');
+        if(kind==='bubble') await poll(()=>getCards(kind).nth(8).evaluate(el=>Boolean(el._signaturePinRuntime && !el.initialLoad)),Boolean,'Bubble PIN runtime');
         await cmd.scrollIntoViewIfNeeded();await page.waitForTimeout(500);
         await cmd.click();await dialog.waitFor();assert.equal(await state(endpoint),'off');
         await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});assert.equal(await state(endpoint),'off');
@@ -199,12 +193,12 @@ async function live() {
       });
       await check(kind+' · présentations météo, Hue, panneaux et pièce illustrée',async()=>{
         await goto(kind+'-modes'); const cards=getCards(kind);
-        const snap=await poll(()=>snapshot(kind),rows=>rows.length===9&&rows[1]?.text.includes('13°'),'Galerie de modes');
+        const snap=await poll(()=>snapshot(kind),rows=>rows.length===8&&rows[1]?.text.includes('13°'),'Galerie de modes');
         assert.equal(await cards.nth(0).locator('.sw-canvas[data-layout="ranges"]').count(),1);
         assert.equal(await cards.nth(1).locator('.sw-canvas[data-layout="ribbon"]').count(),1);
         assert.ok(snap[2].text.includes('Hue scene'));assert.ok(snap[4].text.includes('Hue popup'));
         const reading = kind === 'signature' ? '.heading .value' : '.bubble-state';
-        snap[6].readingTop = await cards.nth(6).locator(reading).evaluate(element => {
+        snap[5].readingTop = await cards.nth(5).locator(reading).evaluate(element => {
           const card = element.getRootNode().querySelector('ha-card');
           return Math.round(element.getBoundingClientRect().top - card.getBoundingClientRect().top);
         });
@@ -213,15 +207,13 @@ async function live() {
     }
     await check('Parité des mesures affichées par les deux implémentations',()=>{
       assert.ok(results.signature && results.bubble);
-      for(const index of [0,1,3,4,5,8,9]){
-        const normalize=text=>norm(text).replace(/(\d)\s+(?=[°%])/g,'$1').replace(/^Potager /,'').replace(/^(QA Forecast|Météo) /,'');
+      for(const index of [0,1,3,4,5]){
+        const normalize=text=>norm(text).replace(/(\d)\s+(?=[°%])/g,'$1').replace(/^(QA Forecast|Météo) /,'');
         assert.equal(normalize(results.signature[index].text),normalize(results.bubble[index].text),'fixture index '+index);
       }
-      for (const [index,role] of [[7,'Luminosité Hue'],[8,'Prochain arrosage'],[10,'Jours d’arrosage']]) {
-        assert.equal(results.signature[index].height,results.bubble[index].height,role);
-      }
-      assert.equal(report.views.signatureModes[6].height,report.views.bubbleModes[6].height,'Panneau avec titre');
-      assert.equal(report.views.signatureModes[6].readingTop,report.views.bubbleModes[6].readingTop,'Position de la valeur du panneau');
+      assert.equal(results.signature[7].height,results.bubble[7].height,'Luminosité Hue');
+      assert.equal(report.views.signatureModes[5].height,report.views.bubbleModes[5].height,'Panneau avec titre');
+      assert.equal(report.views.signatureModes[5].readingTop,report.views.bubbleModes[5].readingTop,'Position de la valeur du panneau');
     });
     await check('Alert Manager sur une mesure de pièce et une source du schéma de flux', async()=>{
       await goto('signature');const cards=getCards('signature');

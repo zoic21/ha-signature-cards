@@ -52,11 +52,6 @@ async function start(t,width=390) {
     entity('sensor.living_room_temperature','22.8',{unit_of_measurement:'°C'});
     entity('sensor.living_room_humidity','64',{unit_of_measurement:'%'});
     entity('scene.test','unknown');
-    entity('calendar.test','off');
-    entity('switch.logging','off',{logging_enabled:true});
-    const day=86400000,now=Date.now();
-    hass.callApi=async()=>[{summary:'Potager',description:'Run Once',start:new Date(now-2*day).toISOString(),end:new Date(now-2*day+342000).toISOString()},
-      {summary:'Autre station',start:new Date(now-day).toISOString(),end:new Date(now-day+120000).toISOString()}];
   });
   return page;
 }
@@ -200,32 +195,18 @@ test('native Room and Panel preserve localized readings and reactive controls ac
   }
 });
 
-test('published Hue scene and irrigation history agree on palette, selection, filtered rows, durations and empty visibility', {skip}, async t=>{
+test('published Hue scene agrees on palette and selection', {skip}, async t=>{
   const page=await start(t);
   const basic={type:'custom:bubble-card',card_type:'button',button_type:'name',card_layout:'large'};
   const options={mode:'scene',palette:'#234567, #789abc, #123abc',status:'{"available":true,"selected":true}'};
   const scene={...basic,name:'Scène du salon',entity:'scene.test',signature_hue:options};
-  let [b,s]=await pair(page,scene,{type:'custom:signature-hue',entity:scene.entity,name:scene.name,...options},['compact','hue']);
+  const [b,s]=await pair(page,scene,{type:'custom:signature-hue',entity:scene.entity,name:scene.name,...options},['compact','hue']);
   assert.equal(await height(s.locator('.scene')),await height(b.locator('.bubble-container')));
   assert.equal(await s.locator('.scene').getAttribute('aria-pressed'),'true');
   assert.equal(await b.locator('.bubble-wrapper').evaluate(e=>getComputedStyle(e,'::after').opacity),'1');
   for(const [loc,pseudo] of [[s.locator('.scene'),null],[b.locator('.bubble-container'),'::before']]){
     const gradient=await loc.evaluate((e,p)=>getComputedStyle(e,p).backgroundImage,pseudo);
     assert.match(gradient,/rgb\(35, 69, 103\)/);assert.match(gradient,/rgb\(120, 154, 188\)/);
-  }
-  const config={calendar:'calendar.test',logging_entity:'switch.logging',stations:['Potager'],popup:'#watering'};
-  await page.evaluate(()=>location.hash='#watering');
-  for(const role of ['history','empty']){
-    [b,s]=await pair(page,{...basic,entity:config.calendar,signature_compact:{multiline:true},signature_irrigation:{...config,role}},
-      {type:'custom:signature-irrigation',role,...config},['compact','irrigation']);
-    if(role==='history'){
-      await s.locator('td').first().waitFor();await b.locator('td').first().waitFor();
-      assert.deepEqual(await s.locator('td').allTextContents(),await b.locator('td').allTextContents());
-      assert.equal(await s.locator('tr').count(),1);
-      assert.equal(await s.locator('td').last().innerText(),'05:42');
-    }else{
-      await page.waitForFunction(()=>!bubble.getBoundingClientRect().height && signature.hidden);
-    }
   }
 });
 

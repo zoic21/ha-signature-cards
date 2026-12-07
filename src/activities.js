@@ -1,10 +1,19 @@
 import { node, setCardVisible, text } from './card-dom.js';
 import {mediaPosition, mediaClock} from './media-time.js';
-import {calendarFormat} from './irrigation-calendar.js';
 import { bindActions, collectEntityIds, createArtwork, createIcon, formatState, makeAlertBadge, runAction } from "./common.js";
 import { activityAlertPolicy, alertSourceIds, applyAlertTint } from "./alerts.js";
 import { readSecondary } from "./value.js";
 import { isServerCondition, matchesVisibility, serverCondition } from "./visibility.js";
+
+const formats = new Map();
+function dateFormat(locale, options) {
+  const key = JSON.stringify([locale, options]);
+  if (!formats.has(key)) {
+    if (formats.size >= 32) formats.clear();
+    formats.set(key, new Intl.DateTimeFormat(locale, options));
+  }
+  return formats.get(key);
+}
 
 const views = new WeakMap();
 const features = { pause: 1, volume: 4, turn_on: 128, turn_off: 256, play: 16384 };
@@ -134,7 +143,7 @@ function activityInformation(hass, source, entityId) {
   if (source.format !== 'time' || source.text != null) return readSecondary(hass,source,entityId).text;
   const time = Date.parse(value);
   if (!Number.isFinite(time)) return '';
-  const label = calendarFormat(hass.locale?.language || hass.language || 'en', {
+  const label = dateFormat(hass.locale?.language || hass.language || 'en', {
     hour:'2-digit', minute:'2-digit', timeZone:hass.config?.time_zone,
   }).format(time);
   return readSecondary(hass,{...source,text:label},entityId).text;

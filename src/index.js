@@ -12,7 +12,7 @@ import { renderRoom, renderPanel, disposeTiles } from "./tiles.js";
 import { renderWeather, disposeWeather } from "./weather.js";
 import { renderWindRose, disposeWindRose } from "./wind-rose.js";
 import { renderFlow, renderEnergyBalance, disposeFlow } from "./flow.js";
-import { renderHue, renderIrrigation, disposeEquipment } from "./equipment.js";
+import { renderHue, disposeEquipment } from "./equipment.js";
 import { installPin, disposePin } from "./pin.js";
 import { updateReactions, disposeReactions } from "./reactions.js";
 import { cards, cardTag, stubConfig, validateConfig, gridOptions } from "./cards.js";
@@ -20,10 +20,10 @@ import { cards, cardTag, stubConfig, validateConfig, gridOptions } from "./cards
 const renderers = {daily_history:renderHistory, compact:renderCompact, square:renderSquare, activities:renderActivities,
   room:renderRoom, panel:renderPanel, header:renderHeader, navigation:renderNavigation,
   weather:renderWeather, wind_rose:renderWindRose, flow:renderFlow, energy_balance:renderEnergyBalance,
-  hue:renderHue, irrigation:renderIrrigation};
+  hue:renderHue};
 const disposers = {daily_history:disposeHistory, compact:disposeCompact, activities:disposeActivities, room:disposeTiles, panel:disposeTiles,
   header:disposeStructure, navigation:disposeStructure, weather:disposeWeather, wind_rose:disposeWindRose,
-  flow:disposeFlow, energy_balance:disposeFlow, hue:disposeEquipment, irrigation:disposeEquipment};
+  flow:disposeFlow, energy_balance:disposeFlow, hue:disposeEquipment};
 const validEntity = id => typeof id === "string" && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(id);
 
 // Conditional thresholds can refer to an entity even when the key is named "above" or "below".
@@ -91,7 +91,6 @@ class SignatureCard extends HTMLElement {
   }
   getCardSize() {
     const kind = this.constructor.kind;
-    if (kind === 'irrigation' && this.getGridOptions().rows === 2) return 2;
     return ({square:2,room:2,panel:3,wind_rose:4,flow:5})[kind] ?? 1;
   }
   getGridOptions() { return gridOptions(this.constructor.kind, this._config); }

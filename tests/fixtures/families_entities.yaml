@@ -28,9 +28,6 @@ input_boolean:
   qa_light:
     name: QA Light source
     initial: true
-  qa_water_monday:
-    name: QA Water Monday
-    initial: false
   qa_reaction:
     name: QA Reaction target
     initial: false
@@ -122,11 +119,6 @@ template:
         unit_of_measurement: kWh
         device_class: energy
         state_class: total_increasing
-      - name: QA Log
-        unique_id: signature_families_log
-        state: "{{ 'on' }}"
-        attributes:
-          logging_enabled: "{{ true }}"
       - name: QA Wind speed
         unique_id: signature_families_wind
         state: "{{ 10 }}"

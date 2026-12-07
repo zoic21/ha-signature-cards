@@ -12,7 +12,6 @@ export const cards = {
   energy_balance: ['Bilan énergétique', 'Energy Balance', 'Répartition de la consommation du jour.', 'Breakdown of today’s energy consumption.'],
   daily_history: ['Historique journalier', 'Daily History', 'Variations quotidiennes d’un compteur.', 'Daily changes of a cumulative sensor.'],
   hue: ['Hue', 'Hue', 'Commandes de lumières, scènes et animations.', 'Light, scene and animation controls.'],
-  irrigation: ['Arrosage', 'Irrigation', 'Programme et historique des arrosages.', 'Irrigation schedule and history.'],
 };
 
 export const cardTag = kind => 'signature-' + kind.replaceAll('_', '-');
@@ -54,7 +53,6 @@ export function stubConfig(kind, hass, entities = [], fallback = []) {
     }
     case 'daily_history': return withEntity(ids.find(cumulative));
     case 'hue': return withEntity(domain('light'));
-    case 'irrigation': return {role:'zone', ...withEntity(byClass('moisture') ?? byClass('humidity')), ...withEntity(domain('calendar'), 'calendar')};
   }
 }
 
@@ -65,7 +63,7 @@ export function validateConfig(config, expectedKind = cardKind(config)) {
   if (config.styles != null && typeof config.styles !== 'string') throw Error('Signature Cards: styles must be CSS text.');
   if (config.range) {
     const {entity, min, max, step = 1, end_value} = config.range;
-    if (!['compact','hue','irrigation'].includes(kind) || !/^(?:input_text|input_number|number)\.[a-z0-9_]+$/.test(entity)
+    if (!['compact','hue'].includes(kind) || !/^(?:input_text|input_number|number)\.[a-z0-9_]+$/.test(entity)
         || ![min,max,step].every(Number.isFinite) || step <= 0 || min >= max
         || (end_value != null && (!entity.startsWith('input_text.') || typeof end_value !== 'string'
           || !end_value.length || !Number.isInteger((max - min) / step))))
@@ -75,20 +73,16 @@ export function validateConfig(config, expectedKind = cardKind(config)) {
     throw Error('Signature Cards: items must be a list of objects with an entity.');
   }
   if (kind === 'navigation' && config.items && !Array.isArray(config.items)) throw Error('Signature Cards: navigation items must be a list.');
-  if (kind === 'irrigation' && config.role === 'zone' && config.day_entities != null
-      && (!Array.isArray(config.day_entities) || config.day_entities.length > 7 || config.day_entities.some(id => id != null && !entityId(id)))) {
-    throw Error('Signature Cards: day_entities must contain up to seven entity IDs in Monday–Sunday order.');
-  }
 }
 
 export function gridOptions(kind, config = {}) {
-  if (kind === 'square' || (kind === 'irrigation' && config.role === 'zone' && config.tile_layout === 'square')) {
+  if (kind === 'square') {
     return {columns:6, rows:2, min_columns:3, min_rows:2};
   }
   if (kind === 'room') return {columns:6, rows:'auto', min_columns:3, min_rows:1};
   const compact = kind === 'compact' && !(config.commands_only || config.range || config.multiline
     || (Array.isArray(config.sub_buttons) && config.sub_buttons.some(item => /^bottom-/.test(item?.group_name ?? ''))));
-  const fixed = compact || (kind === 'irrigation' && config.role === 'zone') || ['activities','energy_balance'].includes(kind)
+  const fixed = compact || ['activities','energy_balance'].includes(kind)
     || (kind === 'weather' && (config.presentation ?? 'strip') === 'strip');
   return {columns:12, rows:fixed ? 1 : 'auto', min_columns:kind === 'activities' ? 4 : 3, min_rows:1};
 }

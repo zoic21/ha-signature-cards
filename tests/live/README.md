@@ -1,6 +1,6 @@
 # Rejouer les comparaisons dans Home Assistant
 
-La suite pilote le vrai frontend et modifie les helpers du tableau de bord de test. Utilisez une instance dédiée avec Home Assistant Core 2026.12, un compte administrateur de test, le frontend français, le système métrique et le fuseau Europe/Paris. Activez `history:` et `recorder:`. Le calendrier local et les statistiques ont besoin de conserver leurs données entre les visites.
+La suite pilote le vrai frontend et modifie les helpers du tableau de bord de test. Utilisez une instance dédiée avec Home Assistant Core 2026.12, un compte administrateur de test, le frontend français, le système métrique et le fuseau Europe/Paris. Activez `history:` et `recorder:`. Les statistiques ont besoin de conserver leurs données entre les visites.
 
 ## Tableau de bord
 
@@ -26,8 +26,8 @@ lovelace:
       show_in_sidebar: true
 ```
 
-5. Dans **Paramètres → Appareils et services**, ajoutez **Calendrier local** et créez **QA Garden**. Vérifiez que son identifiant est `calendar.qa_garden`. Exportez `HA_URL`, `HA_TOKEN` et `QA_PIN` dans l’environnement du terminal. `HA_TOKEN` est un jeton de l’instance de test.
-6. Depuis la racine du dépôt, lancez `python3 tests/live/seed-families.py`. Le script ajoute deux événements « Potager » de douze minutes, fait varier la direction du vent, puis augmente deux fois la source des compteurs. Il attend les deux clôtures d’intervalle de Recorder nécessaires aux statistiques.
+5. Exportez `HA_URL`, `HA_TOKEN` et `QA_PIN` dans l’environnement du terminal. `HA_TOKEN` est un jeton de l’instance de test.
+6. Depuis la racine du dépôt, lancez `python3 tests/live/seed-families.py`. Le script fait varier la direction du vent, puis augmente deux fois la source des compteurs. Il attend les deux clôtures d’intervalle de Recorder nécessaires aux statistiques.
 
 ## Navigateur
 

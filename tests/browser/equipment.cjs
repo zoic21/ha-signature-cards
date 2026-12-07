@@ -18,23 +18,17 @@ async function start(t) {
     const values={
       'light.test':state('light.test','on',{friendly_name:'Lampe',brightness:127}),
       'scene.test':state('scene.test','unknown',{friendly_name:'Soirée'}),
-      'calendar.test':state('calendar.test','on'),
-      'switch.logs':state('switch.logs','on',{logging_enabled:true}),
-      'switch.pump':state('switch.pump','on',{friendly_name:'Lundi'}),
+      'switch.pump':state('switch.pump','on'),
     };
-    const calls=[],actions=[];
-    const day=86400000,clock=Date.now();
-    const hass={states:values,connection:{},user:{id:'tester'},language:'fr',themes:{},config:{time_zone:'Europe/Paris'},callApi:async(method,url)=>{
-      calls.push([method,url]); return [{summary:'Zone',start:new Date(clock-day*2).toISOString(),end:new Date(clock-day*2+120000).toISOString(),description:'Run Once'},
-        {summary:'Zone',start:new Date(clock+day).toISOString(),end:new Date(clock+day).toISOString()}];
-    }};
+    const actions=[];
+    const hass={states:values,connection:{},user:{id:'tester'},language:'fr',themes:{},config:{time_zone:'Europe/Paris'}};
     function add(config){
       const host=document.createElement(config.type.slice(7));
       host.setConfig(config);host.hass=hass;
       document.querySelector('main').append(host);return host;
     }
     document.addEventListener('hass-action',e=>actions.push(e.detail.config.tap_action));
-    window.qa={add,hass,actions,calls};
+    window.qa={add,hass,actions};
   });
   return page;
 }
@@ -95,45 +89,4 @@ test('Hue brightness state updates in a light tile, animation and a nested group
     for(const reading of states) await reading.filter({hasText:expected}).waitFor();
   }
   assert.ok(await cards.nth(0).locator('.hue-tile').isDisabled());
-});
-
-test('visible irrigation roles share the calendar reader, hide correct companions and preserve 44px weekday targets',{skip},async t=>{
-  const page=await start(t);
-  await page.evaluate(()=>{
-    for(const role of ['next','history','empty'])window.qa.add({type:'custom:signature-irrigation',role,calendar:'calendar.test',logging_entity:'switch.logs',stations:['zone']});
-    window.qa.add({type:'custom:signature-irrigation',role:'weekdays',name:'Jours',sub_buttons:['L','M','M','J','V','S','D'].map((name,i)=>({name,entity:'switch.pump',...(i===6?{show_icon:false}:{}),tap_action:{action:'toggle'}}))});
-    window.qa.add({type:'custom:signature-irrigation',role:'history',calendar:'calendar.test',stations:['Zone'],popup:'#unused'});
-  });
-  const cards=page.locator('signature-irrigation');
-  await cards.nth(1).locator('td').first().waitFor();
-  assert.equal(await page.evaluate(()=>window.qa.calls.length),1);
-  assert.equal(await cards.nth(1).locator('tr').count(),1);
-  assert.match(await cards.nth(1).locator('tr').innerText(),/Manuel/);
-  assert.equal(await cards.nth(0).locator('.name').innerText(),'Prochain arrosage prévu');
-  assert.equal(await cards.nth(0).locator('ha-card').evaluate(el=>el.offsetHeight),56);
-  assert.match(await cards.nth(0).locator('.reading').innerText(),/Demain/);
-  assert.equal(await cards.nth(0).locator('.reading strong').evaluate(el=>getComputedStyle(el).fontWeight),'400');
-  assert.ok(await cards.nth(0).locator('.icon').isVisible());
-  assert.ok(await cards.nth(2).evaluate(e=>e.hidden));assert.ok(await cards.nth(4).evaluate(e=>e.hidden));
-  const days=cards.nth(3).locator('.sub'),day=days.first();
-  const targets=await days.evaluateAll(buttons=>buttons.map(b=>[b.offsetTop,b.offsetWidth,b.offsetHeight]));
-  assert.equal(targets.length,7);
-  assert.ok(targets.every(([y,w,h])=>y===targets[0][0]&&w>=44&&h>=44));
-  assert.equal(await day.getAttribute('aria-pressed'),'true');
-  assert.equal(await day.locator('.sub-icon').count(),1);
-  assert.equal(await days.last().locator('.sub-icon').count(),0);
-  await day.click();
-  assert.equal(await page.evaluate(()=>window.qa.actions.at(-1).action),'toggle');
-  await page.evaluate(()=>{
-    const {hass}=window.qa;
-    const states={...hass.states,'switch.pump':{...hass.states['switch.pump'],state:'off'}};delete states['calendar.test'];
-    document.querySelectorAll('signature-irrigation').forEach(el=>{el.hass={...hass,states};});
-  });
-  await cards.nth(2).getByText('Calendrier introuvable').waitFor();
-  assert.equal(await day.getAttribute('aria-pressed'),'false');
-  const [daySurface,cardSurface]=await day.evaluate(el=>[el,el.closest('ha-card')].map(node=>getComputedStyle(node).backgroundColor));
-  assert.equal(daySurface,cardSurface);
-  assert.ok(await cards.nth(1).evaluate(e=>e.hidden));
-  assert.equal(await cards.nth(0).locator('.reading').innerText(),'Indisponible');
-  await page.evaluate(()=>document.querySelector('main').replaceChildren());
 });

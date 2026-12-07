@@ -1,5 +1,5 @@
 # Tableau de bord de laboratoire. Installer les helpers de entities.yaml et families_entities.yaml.
-# La procédure de tests/live explique le calendrier, les statistiques et le condensat du PIN local.
+# La procédure de tests/live explique les statistiques et le condensat du PIN local.
 title: Signature Families
 views:
 - title: Maison Signature
@@ -633,51 +633,6 @@ views:
         rows: auto
   - type: grid
     cards:
-    - type: custom:signature-irrigation
-      entity: calendar.qa_garden
-      sub_buttons: []
-      role: next
-      popup: ''
-      calendar: calendar.qa_garden
-      stations:
-      - Potager
-      logging_entity: sensor.qa_log
-      grid_options:
-        columns: 12
-        rows: auto
-  - type: grid
-    cards:
-    - type: custom:signature-irrigation
-      entity: calendar.qa_garden
-      sub_buttons: []
-      role: history
-      popup: ''
-      calendar: calendar.qa_garden
-      stations:
-      - Potager
-      logging_entity: sensor.qa_log
-      grid_options:
-        columns: 12
-        rows: auto
-  - type: grid
-    cards:
-    - type: custom:signature-irrigation
-      name: Jours
-      role: weekdays
-      show_icon: false
-      show_state: false
-      sub_buttons:
-      - entity: input_boolean.qa_water_monday
-        name: L
-        show_name: true
-        css_class: irrigation-weekday
-        tap_action:
-          action: toggle
-      grid_options:
-        columns: 12
-        rows: auto
-  - type: grid
-    cards:
     - type: custom:signature-compact
       entity: input_boolean.qa_pin
       name: PIN QA
@@ -778,20 +733,6 @@ views:
       mode: popup
       lights:
       - light.qa_hue
-      grid_options:
-        columns: 12
-        rows: auto
-  - type: grid
-    cards:
-    - type: custom:signature-irrigation
-      entity: calendar.qa_garden
-      sub_buttons: []
-      role: empty
-      popup: ''
-      calendar: calendar.qa_garden
-      stations:
-      - Potager
-      logging_entity: sensor.qa_log
       grid_options:
         columns: 12
         rows: auto
@@ -978,87 +919,6 @@ views:
     cards:
     - type: custom:bubble-card
       card_type: button
-      button_type: state
-      name: Potager
-      card_layout: large
-      modules:
-      - signature_compact
-      - signature_irrigation
-      show_state: true
-      sub_button:
-        main: []
-      signature_compact:
-        compact_mode: value
-        state: Lecture du calendrier
-      entity: calendar.qa_garden
-      signature_irrigation:
-        role: next
-        popup: ''
-        calendar: calendar.qa_garden
-        stations:
-        - Potager
-        logging_entity: sensor.qa_log
-      grid_options:
-        columns: 12
-        rows: auto
-  - type: grid
-    cards:
-    - type: custom:bubble-card
-      card_type: button
-      button_type: state
-      name: Potager
-      card_layout: large
-      modules:
-      - signature_compact
-      - signature_irrigation
-      show_state: true
-      sub_button:
-        main: []
-      signature_compact:
-        compact_mode: value
-        state: Lecture du calendrier
-      entity: calendar.qa_garden
-      signature_irrigation:
-        role: history
-        popup: ''
-        calendar: calendar.qa_garden
-        stations:
-        - Potager
-        logging_entity: sensor.qa_log
-      grid_options:
-        columns: 12
-        rows: auto
-  - type: grid
-    cards:
-    - type: custom:bubble-card
-      card_type: button
-      button_type: name
-      name: Jours
-      card_layout: large
-      modules:
-      - signature_compact
-      - signature_irrigation
-      show_icon: false
-      show_state: false
-      sub_button:
-        main:
-        - entity: input_boolean.qa_water_monday
-          name: L
-          show_name: true
-          css_class: irrigation-weekday
-          tap_action:
-            action: toggle
-      signature_compact:
-        compact_mode: name
-      signature_irrigation:
-        role: weekdays
-      grid_options:
-        columns: 12
-        rows: auto
-  - type: grid
-    cards:
-    - type: custom:bubble-card
-      card_type: button
       button_type: switch
       name: PIN QA
       card_layout: large
@@ -1212,33 +1072,6 @@ views:
         mode: popup
         lights:
         - light.qa_hue
-      grid_options:
-        columns: 12
-        rows: auto
-  - type: grid
-    cards:
-    - type: custom:bubble-card
-      card_type: button
-      button_type: state
-      name: Potager
-      card_layout: large
-      modules:
-      - signature_compact
-      - signature_irrigation
-      show_state: true
-      sub_button:
-        main: []
-      signature_compact:
-        compact_mode: value
-        state: Lecture du calendrier
-      entity: calendar.qa_garden
-      signature_irrigation:
-        role: empty
-        popup: ''
-        calendar: calendar.qa_garden
-        stations:
-        - Potager
-        logging_entity: sensor.qa_log
       grid_options:
         columns: 12
         rows: auto
