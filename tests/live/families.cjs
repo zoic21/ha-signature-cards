@@ -4,7 +4,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const signatureCards = ':is(' + [
   'compact','square','room','panel','activities','header','navigation','weather','wind-rose','flow',
-  'energy-balance','daily-history','hue',
+  'daily-history','hue',
 ].map(kind => 'signature-' + kind).join(',') + ')';
 const crypto = require('node:crypto');
 const { chromium } = require('playwright');
@@ -124,15 +124,14 @@ async function live() {
       const history=await snapshot('bubble');assert.ok(history.some(item=>item.text.includes('Maison')));report.views.bubbleTablet=history;
     });
     for(const kind of ['signature','bubble']){
-      await check(kind+' · données et valeurs Recorder',async()=>{
+      await check(kind+' · mesures et prévisions',async()=>{
         await goto(kind);
         const cards=getCards(kind);
-        await poll(()=>cards.nth(4).locator('ha-card').innerText(),s=>s.includes('60'),'Répartition du jour');
+        await poll(()=>cards.nth(4).locator('ha-card').innerText(),s=>s.includes('13°'),'Prévisions météo');
         const snap=await snapshot(kind);results[kind]=snap; report.views[kind]=snap;
         assert.match(snap[0].text,/21[,.]3/);assert.match(snap[1].text,/320/);assert.match(snap[2].text,/Dominant/);
         assert.equal(await cards.nth(3).locator('.sf-value:visible').count(),6);
-        assert.equal(await cards.nth(4).locator('.seb-segment:visible').count(),2);
-        assert.match(snap[5].text,/13°/);await photo('familles-'+kind);return snap.slice(0,6);
+        assert.match(snap[4].text,/13°/);await photo('familles-'+kind);return snap.slice(0,5);
       });
       await check(kind+' · actions de pièce et météo',async()=>{
         await goto(kind);
@@ -207,11 +206,11 @@ async function live() {
     }
     await check('Parité des mesures affichées par les deux implémentations',()=>{
       assert.ok(results.signature && results.bubble);
-      for(const index of [0,1,3,4,5]){
+      for(const index of [0,1,3,4]){
         const normalize=text=>norm(text).replace(/(\d)\s+(?=[°%])/g,'$1').replace(/^(QA Forecast|Météo) /,'');
         assert.equal(normalize(results.signature[index].text),normalize(results.bubble[index].text),'fixture index '+index);
       }
-      assert.equal(results.signature[7].height,results.bubble[7].height,'Luminosité Hue');
+      assert.equal(results.signature[6].height,results.bubble[6].height,'Luminosité Hue');
       assert.equal(report.views.signatureModes[5].height,report.views.bubbleModes[5].height,'Panneau avec titre');
       assert.equal(report.views.signatureModes[5].readingTop,report.views.bubbleModes[5].readingTop,'Position de la valeur du panneau');
     });

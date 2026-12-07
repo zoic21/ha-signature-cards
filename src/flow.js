@@ -3,8 +3,6 @@ import { bindActions } from './common.js';
 import { applyAlertTint, collectEntityIds, makeAlertBadge, selectAlert } from './alerts.js';
 import { numericValue, resolveAccent } from './appearance.js';
 import { attr, text, createFlowView, slotIds } from './flow-view.js';
-import { disposeBalance } from './energy-balance.js';
-export { renderEnergyBalance } from './energy-balance.js';
 
 const views = new WeakMap();
 const entityId = /^[a-z_][a-z0-9_]*\.[a-z0-9_]+$/;
@@ -183,5 +181,4 @@ export function renderFlow(root, config, hass, original = config) {
 export function disposeFlow(root) {
   views.get(root)?.dispose();
   views.delete(root);
-  disposeBalance(root);
 }

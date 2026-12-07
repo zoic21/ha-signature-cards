@@ -30,7 +30,6 @@ test('card defaults select compatible entities and work without available entiti
   assert.deepEqual(stubConfig('hue',hass),{entity:'light.entry'});
   assert.deepEqual(stubConfig('room',hass),{temperature_entity:'sensor.temperature'});
   assert.deepEqual(stubConfig('daily_history',hass),{entity:'sensor.meter'});
-  assert.deepEqual(stubConfig('energy_balance',hass),{imports:['sensor.meter']});
   assert.deepEqual(stubConfig('weather',{}),{});
   assert.deepEqual(stubConfig('activities',{}),{items:[]});
 });

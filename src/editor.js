@@ -560,7 +560,7 @@ class SignatureCardEditor extends HTMLElement {
     const nav = kind === 'navigation';
     const listKey = activities || nav ? 'items' : 'sub_buttons';
     const basicTile = ['compact','square'].includes(kind);
-    const dataView = ['weather','wind_rose','flow','energy_balance','daily_history'].includes(kind);
+    const dataView = ['weather','wind_rose','flow','daily_history'].includes(kind);
     if (!activities) this._draft = undefined;
     const list = config[listKey];
     const measurements = new Map();
@@ -594,7 +594,7 @@ class SignatureCardEditor extends HTMLElement {
       this.shadowRoot.replaceChildren(style,body);
       const t = key => labels[key][this._language];
       if (activities) this._form(body,['name','hide_empty'],read,save);
-      else if (nav || ['flow','energy_balance'].includes(kind)) this._form(body,['name'],read,save);
+      else if (nav || kind === 'flow') this._form(body,['name'],read,save);
       else if (['daily_history','weather','wind_rose'].includes(kind)) this._form(body,['entity','name'],read,save);
       else if (kind === 'header' && !config.entity) this._form(body,['name','icon'],read,save);
       else if (kind === 'hue' && config.mode === 'scene') this._form(body,['entity','name'],read,save);

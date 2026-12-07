@@ -192,7 +192,7 @@ Les identifiants d’entité, les blocs d’actions, les paramètres d’Alert M
 | `sub_button.main` et `sub_button.bottom` | Utiliser une liste `sub_buttons` avec une entrée par commande. Compact lit aussi la structure historique, mais l’affichage regroupe les commandes sur la ligne. Pour Square et l’éditeur, employer `sub_buttons`. |
 | `signature_group` avec résumé et popup | Reprendre les équipements, leur ordre et leurs conditions dans `items`, puis choisir une commande directe par activité. Pour retrouver les panneaux détaillés, conserver la popup existante et son action de navigation. |
 | Module d’accompagnement `alert_manager` | Retirer le module de présentation Bubble de la nouvelle carte. Transférer les réglages de badge utiles dans `alert_manager` ou conserver les valeurs par défaut. L’intégration Alert Manager fournit toujours les données. |
-| Header, Room, Panel, Flow, Energy Balance, Weather, Wind Rose et Navigation | Sélectionner la présentation correspondante dans les familles Tuiles, Structure, Météo ou Flux et bilans. |
+| Header, Room, Panel, Flow, Weather, Wind Rose et Navigation | Sélectionner la présentation correspondante dans les familles Tuiles, Structure, Météo ou Flux et historique. |
 | Hue | Choisir `custom:signature-hue` et sélectionner le mode d’éclairage. |
 | PIN et Reactions | Ajouter `pin` ou `reactions` à la carte qui porte la commande ou la règle. Les portées et exemples figurent dans le [guide de migration 1.1](migration-1.1.md). |
 

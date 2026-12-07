@@ -174,7 +174,7 @@ test('the card picker opens and saves the dedicated editors', {skip:!source}, as
   assert.equal(observed.legacy,false);
   assert.deepEqual(observed.cards.map(card=>card.type),[
     'compact','square','room','panel','activities','header','navigation','weather','wind-rose','flow',
-    'energy-balance','daily-history','hue',
+    'daily-history','hue',
   ].map(kind=>'signature-'+kind));
   for (const card of observed.cards) {
     assert.ok(card.rendered && card.retained, card.type);

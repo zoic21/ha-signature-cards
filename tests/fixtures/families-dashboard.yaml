@@ -593,18 +593,6 @@ views:
     - *id007
   - type: grid
     cards:
-    - type: custom:signature-energy-balance
-      imports: &id020
-      - sensor.qa_grid_energy
-      solar: &id021
-      - sensor.qa_solar_energy
-      unit: kWh
-      time_zone: Europe/Paris
-      grid_options:
-        columns: 12
-        rows: auto
-  - type: grid
-    cards:
     - type: custom:signature-weather
       presentation: summary
       entity: weather.qa_forecast
@@ -829,23 +817,6 @@ views:
   - type: grid
     cards:
     - *id016
-  - type: grid
-    cards:
-    - type: custom:bubble-card
-      card_type: button
-      button_type: name
-      name: Répartition maison
-      card_layout: large
-      modules:
-      - signature_energy_balance
-      signature_energy_balance:
-        imports: *id020
-        solar: *id021
-        unit: kWh
-        time_zone: Europe/Paris
-      grid_options:
-        columns: 12
-        rows: auto
   - type: grid
     cards:
     - type: custom:bubble-card

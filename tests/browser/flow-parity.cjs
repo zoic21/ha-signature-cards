@@ -6,7 +6,6 @@ const { test } = require('node:test');
 const source = process.env.SIGNATURE_BUBBLE_SOURCE;
 const fixture = source && require(path.resolve(source, 'styles/test/browser.cjs')).fixture;
 const render = source && require(path.resolve(source, 'styles/test/fixtures.cjs')).render;
-const moduleCode = source && require(path.resolve(source, 'shared/test/module.cjs')).loadModule;
 const bundle = process.env.SIGNATURE_TEST_BUNDLE || path.resolve(__dirname, '../../dist/ha-signature-cards.js');
 const skip = source ? false : 'Set SIGNATURE_BUBBLE_SOURCE to a Bubble modules checkout.';
 
@@ -88,55 +87,6 @@ test('Flow geometry, wires, texts, responsive rails and arrow directions match t
       }, {width});
       assert.deepEqual(result[1],result[0], mode + ' at width ' + width);
     }
-  }
-});
-
-test('Energy balance compares Recorder query, segments and accessible tooltip against Bubble', {skip}, async t => {
-  const page = await fixture(t);
-  await page.addScriptTag({path:bundle, type:'module'});
-  for (const mode of ['light','dark']) {
-    await render(page, {width:328, mode});
-    const result = await page.evaluate(async code => {
-      const options = {imports:['sensor.grid'], solar:['sensor.pv'], discharges:['sensor.out'],
-        charges:['sensor.in'], exports:['sensor.export']};
-      const changes = {'sensor.grid':5, 'sensor.pv':10, 'sensor.out':3, 'sensor.in':2, 'sensor.export':1};
-      const ctx = window.contexts.find(entry => entry._signatureFlow);
-      const shell = document.createElement('div');
-      shell.style.width='328px'; document.body.append(shell);
-      const shadow=shell.attachShadow({mode:'open'});
-      const host=document.createElement('div'); host.className='bubble-container';
-      const root=document.createElement('ha-card'); root.append(host); shadow.append(root);
-      const logs=[];
-      const hass={...ctx._hass, callWS:async message=>{
-        logs.push(message);return Object.fromEntries(message.statistic_ids.map(id => [id, [{start:message.start_time,change:changes[id]}]]));
-      }};
-      const bubble={card:root,elements:{mainContainer:host},config:{signature_energy_balance:options}};
-      const css = new Function('hass','onTeardown','return `' + code + '`;').call(bubble, hass, fn => bubble.teardown=fn);
-      const style=document.createElement('style'); style.textContent=css; shadow.append(style);
-      const card=document.createElement('signature-energy-balance');card.style.cssText='display:block;width:328px';
-      card.setConfig({type:'custom:signature-energy-balance',...options});card.hass=hass;document.body.append(card);
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      function read(container, element){
-        const segments=[...container.querySelectorAll('.seb-segment')];
-        segments[0].click();
-        const tooltip=container.querySelector('.seb-tooltip');
-        const result={height:element.getBoundingClientRect().height, bar:container.querySelector('.seb-bar').getBoundingClientRect().height,
-          labels:segments.map(segment=>segment.textContent), tooltip:tooltip.textContent, hidden:tooltip.hidden};
-        segments[0].dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
-        result.closed=tooltip.hidden;
-        return result;
-      }
-      const result=[read(shadow,host),read(card.shadowRoot,card.shadowRoot.querySelector('ha-card')),logs.map(log=>[log.type,log.period,log.statistic_ids.slice().sort(),log.types])];
-      bubble.teardown();shell.remove();card.remove();return result;
-    }, moduleCode('signature-energy-balance').code);
-    const [before,after,queries]=result;
-    assert.equal(after.height,before.height);
-    assert.equal(after.bar,before.bar);
-    assert.deepEqual(after.labels,before.labels);
-    assert.ok(after.tooltip.includes('Réseau') && after.tooltip.includes('5,0 kWh') && after.tooltip.includes('33,3 %'));
-    assert.equal(after.hidden,false);
-    assert.equal(after.closed,true);
-    assert.deepEqual(queries[0],queries[1]);
   }
 });
 

@@ -8,7 +8,7 @@ const own = (value, key) => Object.hasOwn(value ?? {}, key);
 const empty = value => value === undefined || value === null || value === '';
 
 const textField = {text:{}};
-const entity = {entity:{}}, entities = {entity:{multiple:true}}, toggle = {boolean:{}};
+const entity = {entity:{}}, toggle = {boolean:{}};
 const action = {ui_action:{}};
 const num = (min, max, step = 1) => ({number:{mode:'box',...(min == null ? {} : {min}),...(max == null ? {} : {max}),step}});
 const choice = (values, multiple = false) => ({choices:values, multiple});
@@ -34,12 +34,6 @@ const slotFields = [
   field('primary_tap_action','Appui sur la valeur principale','Primary tap action',action),
   field('secondary_tap_action','Appui sur la valeur secondaire','Secondary tap action',action),
 ];
-const groupFields = [
-  ['imports','Import depuis le réseau','Grid imports'], ['solar','Production solaire','Solar generation'],
-  ['discharges','Décharge des batteries','Battery discharge'], ['charges','Charge des batteries','Battery charging'],
-  ['exports','Injection vers le réseau','Grid exports'],
-];
-
 export function dataSections(layout) {
   switch (layout) {
     case 'flow': return [
@@ -53,12 +47,6 @@ export function dataSections(layout) {
         field('value_label','Titre de la colonne de valeur','Value column title'),field('unit','Unité','Unit'),
         field('units','Conversion des unités Recorder','Recorder unit conversion',{object:{}}),
         field('popup','Fragment de la popup','Popup hash')]),
-    ];
-    case 'energy_balance': return [
-      section('main','','',root,[...groupFields.map(([key,fr,en]) => field(key,fr,en,entities)),
-        field('unit','Unité des compteurs','Counter unit'),field('time_zone','Fuseau horaire','Time zone')]),
-      ...[['Réseau','Grid'],['Solaire','Solar'],['Batterie','Battery']].map(([fr,en],i) =>
-        section('segment'+i,fr,en,['segments',i],[field('name','Libellé','Label'),field('color','Couleur','Color')])),
     ];
     case 'weather': return [
       section('main','','',root,[

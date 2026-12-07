@@ -26,14 +26,6 @@ test('changing one flow slot preserves other slots, templates, inherited setting
   assert.deepEqual(change(base,'slot1',{enabled:true}).slots[1],{enabled:true});
 });
 
-test('energy groups retain external statistics, raw segment options and siblings',()=>{
-  const base={type:'custom:signature-energy-balance',imports:['external:utility'],segments:[{name:'Réseau',color:'#123456',extra:'keep'},{name:'PV'}]};
-  const edits=change(base,'main',{solar:['sensor.pv','sensor.aux']});
-  assert.deepEqual(edits.imports,['external:utility']);assert.deepEqual(edits.solar,['sensor.pv','sensor.aux']);
-  const segment=change(edits,'segment0',{name:'Raccordement'});
-  assert.deepEqual(segment.segments,[{name:'Raccordement',color:'#123456',extra:'keep'},{name:'PV'}]);
-});
-
 test('wind editor keeps hours numeric and retains hidden dependent options and entity targets',()=>{
   const base={type:'custom:signature-wind-rose',entity:'sensor.dir',hours:24,calm_threshold:2,alert_manager:{ignore_pending:true}};
   const next=change(base,'main',{hours:'168',color:'#112233'});

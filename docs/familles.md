@@ -16,7 +16,6 @@ Pour convertir une carte Signature 1.x, repérez son ancien `layout`. Si elle co
 | Signature Météo | `custom:signature-weather` | `weather` |
 | Signature Rose des vents | `custom:signature-wind-rose` | `wind_rose` |
 | Signature Flux | `custom:signature-flow` | `flow` |
-| Signature Bilan énergétique | `custom:signature-energy-balance` | `energy_balance` |
 | Signature Historique journalier | `custom:signature-daily-history` | `daily_history` |
 | Signature Hue | `custom:signature-hue` | `preset: hue` |
 
@@ -195,7 +194,7 @@ show_period_buttons: true
 
 Les périodes proposées sont 1 h, 24 h et 7 jours (`hours: 168`). Les données viennent de l’historique Home Assistant. Un capteur exclu de l’historique ou récemment créé peut laisser la période vide ou partielle.
 
-## Flux et bilans
+## Flux et historique
 
 ### Schéma de flux
 
@@ -217,20 +216,6 @@ slots:
 ```
 
 Cet exemple utilise la même puissance synthétique aux deux extrémités. Affectez les capteurs correspondant à vos points de mesure. Chaque position accepte une mesure `primary`, une valeur `secondary` et des actions. `flow_entity` peut fournir le sens de circulation indépendamment du texte affiché. `invert_flow` inverse le sens et `deadband` arrête les flèches autour de zéro. `height` règle la hauteur du schéma à trois rangées entre 280 et 600 px.
-
-### Bilan journalier
-
-Indiquez les **compteurs d’énergie cumulée** que Home Assistant suit dans Recorder. Renseignez seulement les groupes dont vous disposez. Tous les compteurs d’un bilan doivent utiliser la même unité. `unit` personnalise le libellé affiché.
-
-```yaml
-type: custom:signature-energy-balance
-name: Consommation du jour
-unit: kWh
-imports: [sensor.qa_grid_energy]
-solar: [sensor.qa_solar_energy]
-```
-
-L’exemple utilise les deux sources du tableau de bord de test. Pour une installation avec revente ou batterie, ajoutez les groupes correspondants, `exports`, `charges` et `discharges`. La carte lit les variations de cinq minutes depuis minuit dans le fuseau de l’installation. La consommation totale correspond aux imports, à la production et aux décharges, diminués des exports et des charges. La barre répartit le résultat entre réseau, solaire et batterie. Une statistique manquante, un total nul ou une configuration invalide donnent « — ». Le bilan accepte jusqu’à seize sources distinctes et une source ne peut compter dans deux groupes.
 
 ### Historique journalier
 

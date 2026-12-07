@@ -9,7 +9,6 @@ export const cards = {
   weather: ['Météo', 'Weather', 'Conditions et prévisions météo.', 'Current weather and forecasts.'],
   wind_rose: ['Rose des vents', 'Wind Rose', 'Historique des directions et vitesses du vent.', 'History of wind directions and speeds.'],
   flow: ['Flux', 'Flow', 'Schéma des flux instantanés.', 'Diagram of instantaneous flows.'],
-  energy_balance: ['Bilan énergétique', 'Energy Balance', 'Répartition de la consommation du jour.', 'Breakdown of today’s energy consumption.'],
   daily_history: ['Historique journalier', 'Daily History', 'Variations quotidiennes d’un compteur.', 'Daily changes of a cumulative sensor.'],
   hue: ['Hue', 'Hue', 'Commandes de lumières, scènes et animations.', 'Light, scene and animation controls.'],
 };
@@ -47,10 +46,6 @@ export function stubConfig(kind, hass, entities = [], fallback = []) {
       const power = byClass('power');
       return power ? {slots:{2:{primary:power}}} : {};
     }
-    case 'energy_balance': {
-      const energy = ids.find(id => cumulative(id) && states[id].attributes.device_class === 'energy');
-      return energy ? {imports:[energy]} : {};
-    }
     case 'daily_history': return withEntity(ids.find(cumulative));
     case 'hue': return withEntity(domain('light'));
   }
@@ -81,7 +76,7 @@ export function gridOptions(kind, config = {}) {
   if (kind === 'room') return {columns:6, rows:'auto', min_columns:3, min_rows:1};
   const compact = kind === 'compact' && !(config.commands_only || config.range || config.multiline || config.control_layout === 'stacked' || config.sub_button_layout === 'below'
     || (Array.isArray(config.sub_buttons) && config.sub_buttons.some(item => /^bottom-/.test(item?.group_name ?? ''))));
-  const fixed = compact || ['activities','energy_balance'].includes(kind)
+  const fixed = compact || kind === 'activities'
     || (kind === 'weather' && (config.presentation ?? 'strip') === 'strip');
   return {columns:12, rows:fixed ? 1 : 'auto', min_columns:kind === 'activities' ? 4 : 3, min_rows:1};
 }
