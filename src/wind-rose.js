@@ -1,6 +1,6 @@
 // Port of the Signature Wind Rose renderer. Forecasts and history use native HA APIs.
 import { attr, create, text, formatterFor, localeFor, updateWeatherAlert, weatherFrame } from "./weather-shared.js";
-import { numericValue as numeric, resolveAccent } from "./appearance.js";
+import { numericValue as numeric } from "./appearance.js";
 import { styles } from "./wind-rose-styles.js";
 
 const views = new WeakMap();
@@ -263,16 +263,13 @@ export function renderWindRose(root, config, hass) {
   }
   r.hass = hass;
   const options = config;
-  const directionEntity = options.direction_entity || config.entity;
+  const directionEntity = config.entity;
   const speedEntity = options.speed_entity || null;
   const speedUnit = String(hass.states[speedEntity]?.attributes?.unit_of_measurement || '').trim();
   const speedFactor = ({'km/h':1,'kmh':1,'kph':1,'m/s':3.6,'mph':1.609344,'mi/h':1.609344,'kn':1.852,'kt':1.852,'knots':1.852})[speedUnit.toLowerCase()] ?? null;
-  const offset = numeric(options.direction_offset) ?? 0;
-  const calmThreshold = Math.max(0,numeric(options.calm_threshold) ?? 0);
-  const refresh = Math.max(60,numeric(options.refresh_interval) ?? 300);
   const defaultPeriod = [1,24,168].includes(Number(options.hours)) ? Number(options.hours) : 24;
   const showPeriodButtons = options.show_period_buttons !== false;
-  const key = [directionEntity,speedEntity,speedUnit,offset,calmThreshold].join('|');
+  const key = [directionEntity,speedEntity,speedUnit].join('|');
   const connectionChanged = r.connection !== hass.connection;
   if (connectionChanged) {
     r.connection?.removeEventListener?.('ready',r.retryHistory);
@@ -283,7 +280,7 @@ export function renderWindRose(root, config, hass) {
     r.dataKey = key; r.connection = hass.connection; r.loadKey = null;
   }
   r.directionEntity = directionEntity; r.speedEntity = speedEntity; r.speedUnit = speedUnit; r.speedFactor = speedFactor;
-  r.offset = offset; r.calmThreshold = calmThreshold; r.refresh = refresh;
+  r.refresh = 300;
   if (!r.period || r.defaultPeriod !== defaultPeriod || (!showPeriodButtons && r.period !== defaultPeriod)) {
     r.period = defaultPeriod; r.selected = null; r.hovered = null; r.generation++; r.inFlight = false; r.retryAt = 0; r.loadKey = null;
   }
@@ -314,16 +311,9 @@ export function renderWindRose(root, config, hass) {
     error:'History unavailable',configuration:'Configure a wind direction entity'
   };
   }
-  // Template reads stay live; validate and write only when their result changes.
-  const colorInput = options.color;
-  if (r.colorInput !== colorInput) {
-    r.colorInput = colorInput;
-    const color = resolveAccent(colorInput, null);
-    if (color) r.canvas.style.setProperty('--swr-accent',color); else r.canvas.style.removeProperty('--swr-accent');
-  }
   if (Number.isFinite(options.max_size) && options.max_size > 0) r.canvas.style.setProperty('--signature-wind-rose-max-size',options.max_size+'px');
   else r.canvas.style.removeProperty('--signature-wind-rose-max-size');
-  const loadKey = key+'|'+defaultPeriod+'|'+refresh;
+  const loadKey = key+'|'+defaultPeriod;
   if (!r.active()) r.clearTimer();
   else if (r.loadKey !== loadKey || (!r.timer && !r.inFlight)) { r.loadKey = loadKey; r.load(); }
   else r.render();

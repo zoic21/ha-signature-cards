@@ -39,7 +39,7 @@ export function stubConfig(kind, hass, entities = [], fallback = []) {
     case 'header': return {name: 'Section', variant:'section'};
     case 'navigation': {
       const path = globalThis.location?.pathname;
-      return {items:[{name:hass?.language?.startsWith('fr') ? 'Accueil' : 'Home', icon:'mdi:home', path:path && path !== '/' ? path : '/lovelace/0'}]};
+      return {items:[{name:hass?.language?.startsWith('fr') ? 'Accueil' : 'Home', icon:'mdi:home', tap_action:{action:'navigate',navigation_path: path && path !== '/' ? path : '/lovelace/0'}}]};
     }
     case 'weather': return withEntity(domain('weather'));
     case 'wind_rose': return withEntity(ids.find(id => id.startsWith('sensor.') && /wind.*(direction|bearing)|direction.*vent/.test(id)));
@@ -60,7 +60,6 @@ export function validateConfig(config, expectedKind = cardKind(config)) {
   const kind = cardKind(config);
   if (!kind || kind !== expectedKind) throw Error('Signature Cards: invalid card type.');
   if (config.entity && !entityId(config.entity)) throw Error('Signature Cards: invalid entity.');
-  if (config.styles != null && typeof config.styles !== 'string') throw Error('Signature Cards: styles must be CSS text.');
   if (config.range) {
     const {entity, min, max, step = 1, end_value} = config.range;
     if (!['compact','hue'].includes(kind) || !/^(?:input_text|input_number|number)\.[a-z0-9_]+$/.test(entity)

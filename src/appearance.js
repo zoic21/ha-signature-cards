@@ -62,7 +62,7 @@ export function applyIndicatorStyle(element, config, hass, entityId) {
   const entity = hass.states?.[entityId];
   const scale = config.color_thresholds;
   const source = hass.states?.[scale?.entity || entityId];
-  const measured = scale?.attribute ? source?.attributes?.[scale.attribute] : source?.state;
+  const measured = source?.state;
   const scaled = thresholdColor(scale, measured);
   const accent = resolveAccent(config.color);
   const background = scaled || resolveAccent(config.background || config.color);
@@ -74,8 +74,6 @@ export function applyIndicatorStyle(element, config, hass, entityId) {
   let opacity = numericValue(config.icon_opacity);
   if (entityId && unavailable) opacity = numericValue(config.icon_opacity_unavailable) ?? opacity;
   element.style.opacity = opacity === null ? '' : String(Math.max(0, Math.min(1, opacity)));
-  const border = resolveAccent(config.icon_border_color, '');
-  element.style.boxShadow = border ? `inset 0 0 0 2px ${border}` : '';
 }
 
 export function lightRgb(entity, requireColorMode = true) {

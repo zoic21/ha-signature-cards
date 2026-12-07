@@ -92,7 +92,6 @@ progress::-webkit-progress-value {background:var(--accent);border-radius:inherit
 .room .metrics {justify-content:flex-start;gap:8px}
 .room .metric {flex:0 1 auto}
 .room .room-humidity .number,.room .state .number {font-size:17px}
-.room.state-value .state .number {font-size:var(--signature-value-font-size,28px)}
 .room .footer {align-self:end;width:100%;padding-top:5px}
 .room .footer.divider {border-top:1px solid transparent}
 .room .footer.divider::before {

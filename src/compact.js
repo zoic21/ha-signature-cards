@@ -57,20 +57,9 @@ function secondaryText(element, text, bold) {
   }));
 }
 
-function subOptions(config) {
-  const source = config.sub_buttons ?? config.sub_button;
-  const list = Array.isArray(source) ? source : [...(source?.main || []), ...(source?.bottom || [])];
-  const flattened = list.flatMap((item) => Array.isArray(item?.buttons) ? item.buttons : [item]);
-  return flattened.filter(Boolean).map((item, index) => {
-    const options = typeof item === 'string' ? { entity:item } : item;
-    const style = config.sub_button_styles?.[options.css_class] ?? config.sub_button_styles?.[index + 1];
-    return { ...options, ...style };
-  });
-}
-
 function mountSub(parent, iconBox, opts, host, config, index) {
   const id = opts.entity || config.entity;
-  if (opts.type === 'select' || opts.sub_button_type === 'select') {
+  if (opts.type === 'select') {
     const select = entitySelect(host);
     parent.append(select.el);
     select.el.dataset.pinIndex = String(index + 1);
@@ -79,12 +68,12 @@ function mountSub(parent, iconBox, opts, host, config, index) {
     select.el.classList.toggle('flat',opts.show_background === false);
     if (opts.subtitle) setText(node('span','sub-detail',select.face),opts.subtitle);
     return hass => {
-      select.el.hidden = !matchesVisibility(hass,opts.visibility ?? opts.conditions,id);
+      select.el.hidden = !matchesVisibility(hass,opts.visibility,id);
       select.update(hass,id,opts.name,false,opts);
     };
   }
   const mode = opts.type === 'mode_badge' && config.show_icon !== false;
-  const toggle = opts.type === 'switch' || opts.type === 'toggle';
+  const toggle = opts.type === 'switch';
   const sub = node('button',mode ? 'mode-badge' : toggle ? 'switch' : 'sub',mode ? iconBox : parent);
   sub.dataset.classes = opts.css_class || '';
   sub.dataset.pinIndex = String(index + 1);
@@ -97,7 +86,7 @@ function mountSub(parent, iconBox, opts, host, config, index) {
   sub.classList.toggle('flat',!!opts && (opts.show_background === false || opts.color_thresholds?.background === false));
   if (toggle) sub.setAttribute('role','switch');
   return (hass) => {
-    sub.hidden = !matchesVisibility(hass,opts.visibility ?? opts.conditions,id);
+    sub.hidden = !matchesVisibility(hass,opts.visibility,id);
     if (sub.hidden) return;
     const entity = hass.states?.[id];
 
@@ -166,7 +155,7 @@ function mount(root, config) {
   const range = config.range && mountRange(card,config.range,root.host);
   card.classList.toggle('has-range',!!range);
   const native = mountControls(controls,config,root.host);
-  const entries = subOptions(config);
+  const entries = (config.sub_buttons ?? []).filter(Boolean);
   const groups = new Map();
   function group(position) {
     if (!position) return subs;

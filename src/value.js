@@ -32,7 +32,6 @@ export function readSecondary(hass, secondary, defaultEntity) {
     return entityId.test(value) ? { text: stateParts(hass, value).text, entity: value } : { text: value };
   }
   const entity = secondary.entity || defaultEntity;
-  let text = secondary.text == null ? stateParts(hass, entity, secondary.attribute).text : String(secondary.text);
-  if (secondary.name) text = `${secondary.name} · ${text}`;
-  return { text: `${secondary.prefix ?? ''}${text}${secondary.suffix ?? ''}`, entity };
+  const text = secondary.text == null ? stateParts(hass,entity).text : String(secondary.text);
+  return {text,entity};
 }

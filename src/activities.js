@@ -5,15 +5,7 @@ import { activityAlertPolicy, alertSourceIds, applyAlertTint } from "./alerts.js
 import { readSecondary } from "./value.js";
 import { isServerCondition, matchesVisibility, serverCondition } from "./visibility.js";
 
-const formats = new Map();
-function dateFormat(locale, options) {
-  const key = JSON.stringify([locale, options]);
-  if (!formats.has(key)) {
-    if (formats.size >= 32) formats.clear();
-    formats.set(key, new Intl.DateTimeFormat(locale, options));
-  }
-  return formats.get(key);
-}
+
 
 const views = new WeakMap();
 const features = { pause: 1, volume: 4, turn_on: 128, turn_off: 256, play: 16384 };
@@ -62,17 +54,17 @@ button:disabled,input:disabled {opacity:.42;cursor:default}
 .detail-clock::before,.clock-value {grid-area:1/1}
 .detail-clock::before {content:attr(data-reserve);visibility:hidden}
 .command,.step {flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:11px}
-.command[aria-pressed=true],.command:is([data-mode=play_pause],[data-mode=action]),.step {background:color-mix(in srgb,var(--primary-text-color) 7%,transparent)}
-.carousel:not(.chips) .activity.media {
+.command[aria-pressed=true],.command[data-mode=play_pause],.step {background:color-mix(in srgb,var(--primary-text-color) 7%,transparent)}
+.carousel .activity.media {
   --media-gutter:8px;--play-pause-inset:4px;padding-inline:var(--media-gutter);gap:8px;
 }
-.carousel:not(.chips) .activity.media:has(>.command[data-mode=play_pause]:not([hidden])) {
+.carousel .activity.media:has(>.command[data-mode=play_pause]:not([hidden])) {
   padding-inline-end:calc(var(--media-gutter) - var(--play-pause-inset));
 }
-.carousel:not(.chips) .activity.media .main {--art-size:34px;gap:8px}
+.carousel .activity.media .main {--art-size:34px;gap:8px}
 .activity.media .art [data-artwork=image] {border-radius:8px}
-.carousel:not(.chips) .command[data-mode=play_pause] {position:relative;isolation:isolate;background:none}
-.carousel:not(.chips) .command[data-mode=play_pause]::before {
+.carousel .command[data-mode=play_pause] {position:relative;isolation:isolate;background:none}
+.carousel .command[data-mode=play_pause]::before {
   content:"";position:absolute;inset:var(--play-pause-inset,4px);z-index:-1;border-radius:10px;
   background:color-mix(in srgb,var(--primary-text-color) 7%,transparent);
 }
@@ -81,14 +73,6 @@ button:disabled,input:disabled {opacity:.42;cursor:default}
 .volume output {min-width:26px;text-align:end;font-size:11px;font-variant-numeric:tabular-nums}
 .step {--mdc-icon-size:20px}
 :host(:dir(rtl)) .step ha-icon {transform:scaleX(-1)}
-.chips {height:56px;position:relative;box-sizing:border-box;padding:0 9px;gap:8px;border-radius:var(--signature-card-border-radius,22px);background:var(--signature-card-background,var(--ha-card-background,var(--card-background-color)))}
-.chips .rail {display:flex;align-items:center;gap:8px;overflow:hidden;height:100%}
-.chips .activity {height:36px;flex:none;max-width:180px;padding:0 10px 0 4px;box-shadow:none;border:0;border-radius:12px;background:var(--signature-control-background,var(--secondary-background-color))}
-.chips .main {--art-size:32px;min-height:0}.chips .name {font-weight:500;font-size:14px}.chips .art {height:32px}
-.chips :is(.detail,.step,.command,.volume){display:none}
-.chip-link {position:absolute;inset:0;z-index:1;width:100%;border-radius:inherit}
-.chip-tail {display:flex;align-items:center;gap:8px;--mdc-icon-size:20px}
-.chip-count {display:grid;place-items:center;min-width:36px;height:36px;border-radius:12px;background:var(--signature-control-background,var(--secondary-background-color))}
 @media(pointer:coarse){.step {display:none}}
 `;
 
@@ -130,28 +114,12 @@ export function activityCommand(item, entity, mode) {
 }
 
 function playbackFor(item, entity, mode) {
-  if (Array.isArray(item.information) || item.secondary != null || !item.entity.startsWith('media_player.') || !available(entity)
+  if (item.secondary != null || !item.entity.startsWith('media_player.') || !available(entity)
       || offStates.has(entity.state) || !entity.attributes.media_title || (mode === 'volume' && entity.attributes.source)) return null;
   return mediaPosition(entity);
 }
 
-function activityInformation(hass, source, entityId) {
-  if (!source || typeof source !== 'object') return '';
-  const entity = hass.states?.[source.entity || entityId];
-  const value = source.attribute ? entity?.attributes?.[source.attribute] : entity?.state;
-  if (source.text == null && (!available(entity) || value == null || value === '')) return '';
-  if (source.format !== 'time' || source.text != null) return readSecondary(hass,source,entityId).text;
-  const time = Date.parse(value);
-  if (!Number.isFinite(time)) return '';
-  const label = dateFormat(hass.locale?.language || hass.language || 'en', {
-    hour:'2-digit', minute:'2-digit', timeZone:hass.config?.time_zone,
-  }).format(time);
-  return readSecondary(hass,{...source,text:label},entityId).text;
-}
-
 export function activityDetail(hass, item, entity, mode, playback = playbackFor(item, entity, mode)) {
-  if (Array.isArray(item.information)) return item.information
-    .map(source => activityInformation(hass,source,item.entity)).filter(Boolean).join(" · ");
   if (item.secondary === false) return "";
   if (item.secondary != null) return readSecondary(hass, item.secondary, item.entity).text;
   if (!available(entity)) return formatState(hass, item.entity);
@@ -193,11 +161,6 @@ const noAction = action => action == null || action === 'none' || action.action 
 
 function send(row, level) {
   const { current, host } = row;
-  if (current.mode === "action") {
-    const action = current.item.command?.tap_action;
-    if (!noAction(action)) runAction(current.hass,host,current.item.entity,action,row.command);
-    return;
-  }
   const service = activityCommand(current.item, current.entity, current.mode);
   if (!service) return;
   const action = { action: "perform-action", perform_action: service, target: { entity_id: current.item.entity } };
@@ -293,18 +256,9 @@ function updateRow(row, item, config, hass, labels) {
     applyAlertTint(row.el, hass, row.policy, row.ids);
   }
   const service = activityCommand(item, entity, mode);
-  row.command.hidden = !["power", "play_pause", "action"].includes(mode);
+  row.command.hidden = !["power", "play_pause"].includes(mode);
   row.volume.hidden = mode !== "volume";
-  if (mode === "action") {
-    const command = item.command;
-    const label = command?.name || title;
-    row.glyph.icon = command?.icon || "mdi:gesture-tap-button";
-    row.command.dataset.mode = mode;
-    row.command.disabled = noAction(command?.tap_action);
-    row.command.title = label;
-    row.command.setAttribute("aria-label",label);
-    row.command.removeAttribute("aria-pressed");
-  } else if (!row.command.hidden) {
+  if (!row.command.hidden) {
     const playing = ["playing", "buffering"].includes(entity?.state);
     const on = available(entity) && !offStates.has(entity.state);
     row.glyph.icon = mode === "power" ? "mdi:power" : playing ? "mdi:pause" : "mdi:play";
@@ -331,32 +285,8 @@ function updateRow(row, item, config, hass, labels) {
   }
 }
 
-function textCount(node,count) {
-  node.hidden = !count;
-  node.textContent = count ? '+' + count : '';
-}
-
 function updateNavigation(view) {
-  const { rail, prev, next } = view;
-  if (view.chips) {
-    // Keep chips measurable while clipping those that do not fit. Reserve the
-    // counter only when the complete list would exceed the available width.
-    const chips = [...rail.children];
-    const widths = chips.map(el => el.getBoundingClientRect().width);
-    const total = widths.reduce((a,b) => a+b,0) + Math.max(0,widths.length-1)*8;
-    const capacity = view.frame.clientWidth - 18 - 28;
-    const reserve = total > capacity ? Math.max(36,view.count.offsetWidth) + 8 : 0;
-    let used = 0, hidden = 0;
-    widths.forEach((width,i) => {
-      used += width + (i ? 8 : 0);
-      const overflow = used > capacity-reserve;
-      chips[i].style.visibility = overflow ? 'hidden' : '';
-      if (overflow) hidden++;
-    });
-    textCount(view.count,hidden);
-    prev.hidden = next.hidden = true;
-    return;
-  }
+  const {rail,prev,next} = view;
   const overflow = rail.scrollWidth > view.frame.clientWidth + 1;
   const pos = Math.abs(rail.scrollLeft);
   prev.hidden = !overflow || pos <= 1;
@@ -386,12 +316,8 @@ function createView(root) {
   prev.append(createIcon("mdi:chevron-left")); next.append(createIcon("mdi:chevron-right"));
   prev.hidden = next.hidden = true;
   frame.append(prev, rail, next, empty);
-  const tail = node('span','chip-tail',frame);
-  const count = node('span','chip-count',tail);
-  tail.append(createIcon('mdi:chevron-right'));
-  const link = node('button','chip-link',frame);
   root.replaceChildren(style, frame);
-  const view = { root, frame, rail, prev, next, empty, tail, count, link, rows: new Map(), subscriptions: new Map() };
+  const view = { root, frame, rail, prev, next, empty, rows: new Map(), subscriptions: new Map() };
   // Browsers can keep :focus-visible when the already focused rail is clicked.
   frame.addEventListener("pointerdown", () => frame.setAttribute("data-pointer",""));
   view.onTab = event => {
@@ -509,14 +435,6 @@ export function renderActivities(root, config, hass) {
   view.prev.setAttribute("aria-label", labels[2]);
   view.next.setAttribute("aria-label", labels[3]);
   view.rail.setAttribute("aria-label", config.name ?? labels[0]);
-  view.chips = config.presentation === 'chips';
-  view.frame.classList.toggle('chips',view.chips);
-  view.link.hidden = view.tail.hidden = !view.chips;
-  view.rail.inert = view.chips;
-  if (view.chips) {
-    view.link.setAttribute('aria-label',config.name || labels[0]);
-    bindActions(view.link,hass,root.host,config.entity,config);
-  }
   const visible = new Map();
   for (const [index, item] of (config.items ?? []).entries()) {
     if (typeof item?.entity === "string" && matchesVisibility(hass, item.visibility, item.entity,
@@ -540,7 +458,6 @@ export function renderActivities(root, config, hass) {
       view.observer.observe(row.el);
       view.rail.insertBefore(row.el, previous ? previous.nextElementSibling : view.rail.firstElementChild);
     }
-    if (!view.chips) row.el.style.visibility = "";
     updateRow(row, item, config, hass, labels);
     previous = row.el;
   }

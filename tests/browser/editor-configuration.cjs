@@ -51,7 +51,7 @@ test('editor keeps action-only buttons and migrated destinations in the dedicate
   });
 });
 
-test('room editor changes the displayed legacy measurement and can hide or clear it', {skip:!source}, async t => {
+test('room editor changes the displayed measurement and can hide or clear it', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
   const {outputFiles} = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
   await page.addScriptTag({content:outputFiles[0].text});
@@ -97,15 +97,15 @@ test('room editor changes the displayed legacy measurement and can hide or clear
     const restored = await displayed();
     set('temperature_entity','');
     return {commands,sameGroup,initialPicker,initialValue,selected,hidden,restored,cleared:await displayed(),
-      clearedSource:config.temperature_entity,action:config.sub_buttons[0].tap_action};
+      clearedSource:config.sub_buttons[0].entity,action:config.sub_buttons[0].tap_action};
   });
   assert.deepEqual(result,{
     commands:['Lumière'],sameGroup:true,initialPicker:'sensor.legacy',initialValue:'20',selected:'24',hidden:null,restored:'24',cleared:null,
-    clearedSource:null,action:{action:'more-info'},
+    clearedSource:undefined,action:{action:'more-info'},
   });
 });
 
-test('activity settings edit conditions, multiple readings and a distinct button action', {skip:!source}, async t => {
+test('activity settings edit conditions and secondary text', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
   const {outputFiles} = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
   await page.addScriptTag({content:outputFiles[0].text});
@@ -135,15 +135,7 @@ test('activity settings edit conditions, multiple readings and a distinct button
     conditions.dispatchEvent(new CustomEvent('value-changed',{detail:{value:[
       original,{condition:'numeric_state',entity:'sensor.progress',above:0},
     ]},bubbles:true}));
-    set(details('items0information'),'activity_information_mode','custom');
-    for (const [index,entity] of ['sensor.progress','sensor.finish'].entries()) {
-      details('items0information').querySelector(':scope > button').click();
-      set(details('items0information'+index),'entity',entity);
-    }
-    set(details('items0information1'),'format','time');
-    set(details('items0information1'),'prefix','Fin ');
-    set(details('items0'),'control','action');
-    set(details('items0command'),'tap_action',{action:'more-info'});
+    set(details('items0'),'secondary_text','8 % · Fin 21:40');
     return {initial,item:config.items[0]};
   });
   assert.deepEqual(result,{
@@ -151,8 +143,8 @@ test('activity settings edit conditions, multiple readings and a distinct button
     item:{entity:'sensor.printer',visibility:[
       {condition:'state',entity:'sensor.printer',state_not:'offline'},
       {condition:'numeric_state',entity:'sensor.progress',above:0},
-    ],information:[{entity:'sensor.progress'},{entity:'sensor.finish',format:'time',prefix:'Fin '}],
-    tap_action:{action:'navigate',navigation_path:'/lovelace/printer'},control:'action',command:{tap_action:{action:'more-info'}}},
+    ],secondary:'8 % · Fin 21:40',
+    tap_action:{action:'navigate',navigation_path:'/lovelace/printer'}},
   });
 });
 
@@ -196,4 +188,36 @@ test('sub-button titles stay short and numeric options replace formatting templa
   assert.equal(result.unavailable,'—');
   assert.equal(result.button.show_name,false);
   assert.equal(result.button.precision,2);
+});
+
+test('simplified editors show active settings for each presentation', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  const {outputFiles} = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
+  await page.addScriptTag({content:outputFiles[0].text});
+  const fields = await page.evaluate(() => {
+    customElements.define('ha-form',class extends HTMLElement {});
+    const editor = customElements.get('signature-compact').getConfigElement();
+    editor.hass = {language:'fr',states:{},connection:{}};
+    document.body.append(editor);
+    const open = config => {
+      editor.setConfig(config);
+      const root = editor.shadowRoot;
+      return {
+        fields:[...root.querySelectorAll('ha-form')].flatMap(form=>form.schema.map(field=>field.name)),
+        sections:[...root.querySelectorAll('details')].map(section=>section.dataset.key),
+      };
+    };
+    return {
+      compact:open({type:'custom:signature-compact',entity:'sensor.temperature'}),
+      history:open({type:'custom:signature-daily-history',entity:'sensor.energy'}),
+      hue:open({type:'custom:signature-hue',mode:'scene',entity:'scene.evening'}),
+      header:open({type:'custom:signature-header',name:'Maison',variant:'page'}),
+    };
+  });
+  assert.ok(fields.compact.fields.includes('precision'));
+  assert.ok(!fields.compact.fields.includes('styles'));
+  assert.ok(!fields.history.fields.some(k=>['icon','tap_action','alert_badge'].includes(k)));
+  assert.ok(fields.hue.fields.includes('selection_entity'));
+  assert.ok(!fields.hue.fields.some(k=>['icon','show_icon','show_state','selected'].includes(k)));
+  assert.ok(fields.header.sections.includes('reactions'));
 });

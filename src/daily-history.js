@@ -71,7 +71,7 @@ function mount(root) {
     const lang = hass.locale?.language || hass.language || 'en';
     const fr = lang.startsWith('fr');
     text(title,config.name || hass.states?.[config.entity]?.attributes.friendly_name || config.entity);
-    text(date,config.date_label || 'Date');
+    text(date,'Date');
     text(value,config.value_label || (fr ? 'Variation' : 'Change'));
     const limit = Math.max(1,Math.trunc(+config.visible_rows || 5));
     toggle.hidden = !rows || rows.length <= limit;

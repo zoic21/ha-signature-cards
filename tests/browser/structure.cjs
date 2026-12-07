@@ -36,7 +36,7 @@ test("Header matches page and section dimensions, preserves selection and keyboa
   const page = await mount(t);
   const config = {type:"custom:signature-header",name:"Maison",sub_buttons:[
     {entity:"input_select.mode",type:"select",icon:"mdi:home"},
-    {name:"Settings",icon:"mdi:cog",path:"#settings"}
+    {name:"Settings",icon:"mdi:cog",tap_action:{action:"navigate",navigation_path:"#settings"}}
   ]};
   await page.evaluate(c=>draw(c),config);
   assert.equal(await page.locator("h1").evaluate(e=>getComputedStyle(e).fontSize),"32px");
@@ -56,9 +56,9 @@ test("Header matches page and section dimensions, preserves selection and keyboa
 for (const [width,sidebar] of [[390,0],[1024,180]]) test("Floating footer, route and popup at "+width+"px",{skip},async t => {
   const page = await mount(t,width,sidebar);
   await page.evaluate(()=>draw({type:"custom:signature-navigation",items:[
-    {name:"Maison",icon:"mdi:home",path:"/lovelace/home"},
-    {name:"Étage",icon:"mdi:home-floor-1",path:"/lovelace/floor"},
-    {name:"Popup",icon:"mdi:cog",path:"#settings"}
+    {name:"Maison",icon:"mdi:home",tap_action:{action:"navigate",navigation_path:"/lovelace/home"}},
+    {name:"Étage",icon:"mdi:home-floor-1",tap_action:{action:"navigate",navigation_path:"/lovelace/floor"}},
+    {name:"Popup",icon:"mdi:cog",tap_action:{action:"navigate",navigation_path:"#settings"}}
   ]}));
   const bar=page.locator("ha-card");
   const box=await bar.boundingBox();
@@ -90,7 +90,7 @@ test("conditional shortcuts publish once, retain their original PIN index and un
   await page.evaluate(()=>{
     draw({type:"custom:signature-navigation",items:[
       {entity:"switch.other",visibility:[{condition:"state",entity:"switch.other",state:"on"}]},
-      {name:"Condition",path:"#condition",icon:"mdi:clock",visibility:[{condition:"time",after:"11:00"}]}
+      {name:"Condition",tap_action:{action:"navigate",navigation_path:"#condition"},icon:"mdi:clock",visibility:[{condition:"time",after:"11:00"}]}
     ]});
   });
   assert.equal(await page.getByRole("button",{name:"Condition"}).count(),0);
@@ -123,7 +123,7 @@ test("Floating navigation leaves the end of the dashboard reachable and releases
     view.append(layout);
     container.append(view);
     panel.append(container);
-    const options = {type:"custom:signature-navigation",footer_bottom_offset:34,items:[{name:"Maison",path:"/lovelace/home"}]};
+    const options = {type:"custom:signature-navigation",items:[{name:"Maison",tap_action:{action:"navigate",navigation_path:"/lovelace/home"}}]};
     const space = () => view.lastElementChild === layout ? 0 : view.lastElementChild.offsetHeight;
     const end = options => {
       draw(options);
@@ -133,8 +133,6 @@ test("Floating navigation leaves the end of the dashboard reachable and releases
     };
     const clearance = end(options);
     const reserved = space();
-    const newClearance = end({...options,footer_bottom_offset:54});
-    const resized = space();
     host.editMode = true;
     draw(options);
     const editing = space();
@@ -149,7 +147,7 @@ test("Floating navigation leaves the end of the dashboard reachable and releases
     popup.attachShadow({mode:"open"}).append(host);
     layout.append(popup);
     draw(options);
-    return {clearance,reserved,newClearance,resized,editing,empty,disposed,popup:space()};
+    return {clearance,reserved,editing,empty,disposed,popup:space()};
   });
-  assert.deepEqual(result,{clearance:12,reserved:80,newClearance:12,resized:100,editing:0,empty:0,disposed:0,popup:0});
+  assert.deepEqual(result,{clearance:12,reserved:62,editing:0,empty:0,disposed:0,popup:0});
 });

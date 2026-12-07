@@ -34,20 +34,6 @@ test('energy groups retain external statistics, raw segment options and siblings
   assert.deepEqual(segment.segments,[{name:'Raccordement',color:'#123456',extra:'keep'},{name:'PV'}]);
 });
 
-test('weather keeps local short form until needed, and preserves unknown data when updating advanced sources',()=>{
-  const base={type:'custom:signature-weather',presentation:'summary',local:{humidity:'sensor.air',temperature:{entity:'sensor.t',unit:'°C',future:'ok'}}};
-  assert.equal(change(base,'localhumidity',{}), base);
-  assert.equal(change(base,'localhumidity',{entity:'sensor.other'}).local.humidity,'sensor.other');
-  assert.deepEqual(change(base,'localhumidity',{attribute:'humidity'}).local.humidity,{entity:'sensor.air',attribute:'humidity'});
-  assert.deepEqual(change(base,'localtemperature',{precision:0}).local.temperature,{entity:'sensor.t',unit:'°C',future:'ok',precision:0});
-  assert.deepEqual(change(base,'metrics',{metric_mode:'list'}).current_metrics,[]);
-  const list=change({...base,current_metrics:['future','wind_speed']},'metrics',{current_metrics:['humidity']});
-  assert.deepEqual(list.current_metrics,['humidity','future']);
-  assert.equal(change(list,'metrics',{metric_mode:'auto'}).current_metrics,undefined);
-  const now=change(base,'main',{show_current:'no'});assert.equal(now.show_current,false);
-  assert.equal(change(now,'main',{show_current:'auto'}).show_current,undefined);
-});
-
 test('wind editor keeps hours numeric and retains hidden dependent options and entity targets',()=>{
   const base={type:'custom:signature-wind-rose',entity:'sensor.dir',hours:24,calm_threshold:2,alert_manager:{ignore_pending:true}};
   const next=change(base,'main',{hours:'168',color:'#112233'});

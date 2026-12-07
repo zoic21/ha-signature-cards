@@ -11,20 +11,20 @@ const hass = {
 };
 
 test('room groups temperature, humidity, commands and conditional status without reindexing controls', () => {
-  const config = {entity:'sensor.room',show_state:false,sub_button:{main:[
+  const config = {entity:'sensor.room',show_state:false,sub_buttons:[
     {entity:'sensor.room',css_class:'room-temperature'}, {entity:'sensor.humidity',css_class:'room-humidity'},
     {entity:'binary_sensor.door',visibility:[{condition:'state',state:'on'}]},
-    {entity:'light.room',css_class:'light',tap_action:{action:'toggle'}}]},sub_button_styles:{light:{type:'command'}}};
+    {entity:'light.room',type:'command',tap_action:{action:'toggle'}}]};
   assert.deepEqual(roomPlan(config,hass).metrics.map(x => x.cls), ['room-temperature','room-humidity']);
-  assert.deepEqual(roomPlan({...config,room_mode:'illustrated'},hass).metrics.map(x => x.cls), ['room-temperature']);
+  assert.deepEqual(roomPlan({...config,illustration:'/local/room.png'},hass).metrics.map(x => x.cls), ['room-temperature']);
   const button = roomPlan(config,hass).buttons[0];
   assert.equal(button.index,4); assert.equal(button.type,'command'); assert.equal(button.tap_action.action,'toggle');
-  assert.equal(tileButtons({sub_buttons:['light.room']})[0].entity,'light.room');
-  assert.equal(roomPlan({state:'Fermé',temperature_entity:'sensor.room'},hass).metrics[0].state,'Fermé');
+  assert.equal(tileButtons({sub_buttons:[{entity:'light.room'}]})[0].entity,'light.room');
+  assert.equal(roomPlan({state:'Fermé',sub_buttons:[{entity:'sensor.room',css_class:'room-temperature'}]},hass).metrics[0].state,'Fermé');
 });
 
 test('panel preserves original column numbers while hiding disabled metrics and showing up to two extras', () => {
-  const config = {primary_enabled:false,entity:'sensor.room',information:[
+  const config = {show_state:false,entity:'sensor.room',information:[
     {name:'hidden',enabled:''},{name:'first',entity:'sensor.a'},{name:'second',entity:'sensor.b'},{name:'third'}]};
   assert.deepEqual(panelMetrics(config,hass).map(m => [m.label,m.slot]), [['first',3],['second',4]]);
   const [primary] = panelMetrics({entity:'sensor.room',value_tap_action:{action:'navigate',navigation_path:'#reading'}},hass);

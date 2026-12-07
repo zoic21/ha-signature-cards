@@ -218,7 +218,7 @@ test('Activities keep their text and compact widths when album artwork loads', {
     await update(end, {state: '2026-12-05T21:40:00', attributes: {}});
     await update(player, {attributes: {media_title: 'So Easy (To Fall In Love)', media_position: 85}});
     await configure({type:'custom:signature-activities', items: [
-      {entity: printer, name: 'H2S', illustration, information: [{entity: progress}, {entity: end, format: 'time', prefix: 'Fin '}]},
+      {entity: printer, name: 'H2S', illustration, secondary: '8 % · Fin 21:40'},
       {entity: player, name: 'HomePod Salon', illustration: {...illustration, index: 3, media_artwork: true}, control: 'play_pause'},
     ]});
   }, atlas);

@@ -38,7 +38,7 @@ test('formatting retains HA localization and renders the unit exactly once',() =
   const hass = {states,formatEntityState:() => '0,4\u00a0kW'};
   assert.deepEqual(stateParts(hass,'sensor.measure'),{text:'0,4\u00a0kW',value:'0,4',unit:'kW',numeric:true});
   assert.equal(readSecondary(hass,'sensor.measure').entity,'sensor.measure');
-  assert.equal(readSecondary(hass,{entity:'sensor.measure',name:'Jour'}).text,'Jour · 0,4\u00a0kW');
+  assert.equal(readSecondary(hass,{entity:'sensor.measure'}).text,'0,4\u00a0kW');
   assert.equal(readSecondary(hass,'Niveau stable').text,'Niveau stable');
 });
 

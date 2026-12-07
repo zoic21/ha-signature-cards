@@ -35,11 +35,11 @@ sub_buttons:
 | `precision: 1` | Affiche l’état numérique de l’entité avec au plus une décimale. Les unités et les états indisponibles suivent le format de Home Assistant. |
 | `value_style: button`, `value_background: false` | Rend la mesure cliquable et permet de retirer son fond. La valeur centrale d’une commande numérique ouvre déjà les détails. |
 | `fill.max` ou `fill.reference_entity` | Borne fixe positive ou capteur de référence dans la même unité. La référence a priorité. Une valeur indisponible ou des unités différentes masquent la jauge. Les extrémités visuelles sont limitées à 0 et 100 %. |
-| `controls: auto` | Sélectionne les commandes du domaine. Un interrupteur obtient une bascule, un `number` ou `input_number` un réglage −/+, un volet ses commandes de mouvement, un thermostat sa consigne simple, un lecteur ses commandes média et un sélecteur sa liste. Les commandes média et volets dépendent des capacités déclarées. |
-| `controls: none` | Affiche l’équipement en lecture seule pour les commandes intégrées. Les actions de surface et les sous-boutons configurés restent disponibles. |
+| Commandes par défaut | Sélectionne les commandes du domaine. Un interrupteur obtient une bascule, un `number` ou `input_number` un réglage −/+, un volet ses commandes de mouvement, un thermostat sa consigne simple, un lecteur ses commandes média et un sélecteur sa liste. Les commandes média et volets dépendent des capacités déclarées. |
+| `controls: false` | Affiche l’équipement en lecture seule pour les commandes intégrées. Les actions de surface et les sous-boutons configurés restent disponibles. |
 | `controls: humidity` | Affiche les boutons −/+ et le pourcentage cible d’un `humidifier`. Pour ajouter un interrupteur sur la même carte, configurez un sous-bouton `type: switch` et `sub_buttons_position: end`. |
 | `sub_buttons` | Liste de sous-boutons avec `entity`, `name`, `icon`, `show_icon`, `show_name`, `show_state`, `attribute`, actions ou `visibility`. `type: switch` crée une bascule. `type: mode_badge` place l’initiale du mode sur l’icône principale visible. |
-| `sub_button_styles` | Associe un style à la `css_class` ou au numéro du sous-bouton, en commençant à 1. `flat_button_padding` règle le retrait des boutons sans fond. `sub_buttons_position: end` place le groupe après les commandes du domaine. |
+| `sub_buttons` | Placez les couleurs et les options directement dans l’entrée du sous-bouton. `flat_button_padding` règle le retrait des boutons sans fond. `sub_buttons_position: end` place le groupe après les commandes du domaine. |
 
 Les limites et le pas d’une commande numérique proviennent de l’entité. Après un changement, le contrôle attend la nouvelle valeur ou cinq secondes avant d’accepter un nouvel ajustement. Les réglages de température à deux consignes et l’inclinaison des lames ne disposent pas de commandes dédiées dans cette version. Vous pouvez les ouvrir via `more-info` lorsque l’intégration les expose.
 
@@ -54,16 +54,15 @@ name: Intérieur
 image: /local/illustrations/house.webp
 secondary:
   entity: sensor.example_humidity
-  name: Humidité
 ```
 
 La valeur utilise le format local de Home Assistant, avec une unité distincte. `attribute` lit un attribut de l’entité principale et `unit` permet de préciser l’unité affichée. `show_icon: true` conserve une icône à côté du nom avec une illustration. `auto_height: true` adapte la hauteur au contenu. `center_value_without_secondary: true` centre davantage la valeur sur une tuile standard dépourvue d’illustration et de secondaire.
 
-`sub_buttons` accepte une liste. Avec `controls: measure`, la première commande se place en haut à droite et la deuxième en bas à droite. `reserve_measure_detail: true` dégage de la place sous le contenu. Un seul sous-bouton `type: badge` sans texte, valeur ni attribut peut occuper le coin d’une tuile de hauteur fixe. Le type `switch` garde une commande de bascule. Ces boutons s’ajoutent au badge automatique d’Alert Manager.
+`sub_buttons` accepte une liste. Avec `controls: measure`, la première commande se place en haut à droite et la deuxième en bas à droite. Un seul sous-bouton `type: badge` sans texte, valeur ni attribut peut occuper le coin d’une tuile de hauteur fixe. Le type `switch` garde une commande de bascule. Ces boutons s’ajoutent au badge automatique d’Alert Manager.
 
 ### Couleurs et illustrations
 
-Les couleurs de palette, par exemple `green`, suivent le thème. `color`, `icon_color`, `color_background`, `border_color` et `icon_border_color` personnalisent Compact et Square. `icon_opacity_unavailable: 0.4` atténue une icône dont l’entité est indisponible. Ce bloc remplace la couleur manuelle de l’icône selon la mesure et laisse le fond transparent.
+Les couleurs de palette, par exemple `green`, suivent le thème. `color`, `icon_color`, `color_background`, et `border_color` personnalisent Compact et Square. `icon_opacity_unavailable: 0.4` atténue une icône dont l’entité est indisponible. Ce bloc remplace la couleur manuelle de l’icône selon la mesure et laisse le fond transparent.
 
 ```yaml
 color_thresholds:

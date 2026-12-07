@@ -4,13 +4,13 @@ const {test} = require('node:test');
 const source = process.env.SIGNATURE_BUBBLE_SOURCE;
 const fixture = source && require(path.resolve(source,'styles/test/browser.cjs')).fixture;
 
-test('scoped styles, icon gestures, options and a terminal range value survive state changes', {skip:!source}, async t => {
+test('icon gestures, options and a terminal range value survive state changes', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
   await page.setContent('<signature-compact></signature-compact><signature-compact></signature-compact>');
   await page.addScriptTag({path:path.resolve(__dirname,'../../dist/ha-signature-cards.js'),type:'module'});
   await page.evaluate(() => {
     const [card,other] = document.querySelectorAll('signature-compact');
-    const config = {type:'custom:signature-compact',entity:'sensor.target',name:'Target', styles:'ha-card{--probe:yes}',
+    const config = {type:'custom:signature-compact',entity:'sensor.target',name:'Target',
       tap_action:{action:'more-info'},icon_actions:{tap_action:{action:'navigate',navigation_path:'#details'}},
       sub_buttons:[{type:'select',entity:'input_select.mode'}],
       range:{entity:'input_text.target',min:5,max:20,step:5,end_value:'Auto',unit:'W'}};
@@ -26,8 +26,6 @@ test('scoped styles, icon gestures, options and a terminal range value survive s
     };
   });
   const first = page.locator('signature-compact').first();
-  const marker = await page.locator('ha-card').evaluateAll(cards => cards.map(c => getComputedStyle(c).getPropertyValue('--probe').trim()));
-  assert.deepEqual(marker,['yes','']);
   await first.locator('.icon').click();
   assert.equal(await page.evaluate(()=>calls.at(-1).navigation_path),'#details');
   await first.locator('select').selectOption('B');

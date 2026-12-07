@@ -36,9 +36,9 @@ test('room and panel preserve geometry, linked actions, filtered controls and me
     const classic=height();
     root.querySelector('.sub').click();
     const pin=root.querySelector('.sub').dataset.pinIndex;
-    testTiles.renderRoom(root,{...c,room_mode:'illustrated',illustration:{image:'https://tiles.example.invalid/image.svg'}},hass);
+    testTiles.renderRoom(root,{...c,illustration:{image:'https://tiles.example.invalid/image.svg'}},hass);
     const illustrated=height();
-    testTiles.renderRoom(root,{...c,room_control_columns:1,sub_buttons:['light.room','light.room'],room_mode:'illustrated'},hass);
+    testTiles.renderRoom(root,{...c,room_control_columns:1,sub_buttons:[{entity:'light.room'},{entity:'light.room'}],illustration:'/local/room.png'},hass);
     const twoRows=height();
     testTiles.renderPanel(root,{entity:'sensor.room',information:[{entity:'sensor.room',tap_action:{action:'navigate',navigation_path:'#metric'}}]},hass);
     const classicPanel=height();
@@ -128,7 +128,7 @@ test('Recorder-only panel changes day without hass updates and resumes exactly o
     window.queries = [];
     const panel = document.createElement('signature-panel');
     panel.setConfig({type:'custom:signature-panel', name:'Daily imports',
-      statistics:{statistic_ids:['utility:import'],decimals:0}});
+      information:[{statistics:{statistic_ids:['utility:import'],decimals:0}}]});
     panel.hass = {connection:{},states:{},themes:{},language:'en',config:{time_zone:'UTC'},
       callWS:async message => {
         window.queries.push(message);

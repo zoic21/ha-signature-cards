@@ -51,7 +51,7 @@ test('forecasts match Bubble for all three existing views and retain a 52px tabl
     const forecasts = Array.from({length:3},(_,i) => ({datetime:new Date(next.getTime()+i*86400000).toISOString(),
       condition:'sunny',temperature:20-i,templow:11-i,wind_speed:6,precipitation_probability:0}));
     for(const mode of ['ribbon','ranges','summary']){
-      const opts={entity,local:{temperature:'sensor.local'},count:3,forecast_type:'daily'};
+      const opts={entity,count:3,forecast_type:'daily'};
       const reference=oldCard(code,'signature_weather',{...opts,layout:mode},hass);
       weatherCards.renderWeather(root,{...opts,type:'custom:signature-weather',presentation:mode},hass);
       for(const {cb} of requests.slice(-2))cb({forecast:forecasts});
@@ -125,7 +125,7 @@ test('wind petals, speed legend and tooltip match Bubble, and hidden cards only 
   assert.equal(result.requests.length,3);assert.ok(result.requests.every(entities=>entities.length===2));
 });
 
-test('live weather entities retain local units, suppress stale data and recover subscriptions', {skip:!source}, async t=>{
+test('weather preserves provider units, suppresses stale data and recovers subscriptions', {skip:!source}, async t=>{
   const page = await setup(t);
   const result = await page.evaluate(async code => {
     const flush = () => new Promise(resolve => setTimeout(resolve,0));
@@ -135,10 +135,10 @@ test('live weather entities retain local units, suppress stale data and recover 
       pending.push({callback, message, accept:()=>resolve(()=>closed.push(id)), reject});
     });
     const provider='weather.test', gust='sensor.gust', heading='sensor.bearing';
-    const reported = {state:'windy',attributes:{temperature:53,temperature_unit:'°F',supported_features:7}};
+    const reported = {state:'windy',attributes:{temperature:53,temperature_unit:'°F',humidity:68,wind_speed:16,wind_speed_unit:'mph',supported_features:7}};
     const hass={states:{[provider]:reported,[gust]:{state:'16',attributes:{unit_of_measurement:'mph'}},
       [heading]:{state:'ONO',attributes:{}}},config:{time_zone:'Europe/Paris'},locale:{language:'fr'},connection};
-    const options = {entity:provider,local:{wind_gust_speed:gust,wind_bearing:heading},forecast_type:'twice_daily'};
+    const options = {entity:provider,forecast_type:'twice_daily'};
     const ref=oldCard(code,'signature_weather',{...options,layout:'summary'},hass);
     const card=document.createElement('signature-weather'); document.body.append(card);
     card.setConfig({...options,type:'custom:signature-weather',presentation:'summary'}); card.hass=hass;
@@ -174,10 +174,10 @@ test('live weather entities retain local units, suppress stale data and recover 
       disposed:closed.length,requests:pending.length};
   },references.loadModule('signature-weather').code);
   assert.deepEqual(result.initial,result.oldInitial);
-  assert.deepEqual(result.initial.metrics,['Rafales · 16 mph','Direction du vent · ONO']);
+  assert.deepEqual(result.initial.metrics,['Humidité · 68 %','Vent · 16 mph']);
   assert.match(result.initial.temp,/53,0°F/); assert.match(result.initial.night,/Nuit/);
   assert.deepEqual(result.missing,result.oldMissing); assert.equal(result.missing.outlook,false);
-  assert.match(result.missing.status,/Météo indisponible/); assert.match(result.missing.metrics[0],/—$/);
+  assert.match(result.missing.status,/Météo indisponible/); assert.deepEqual(result.missing.metrics,[]);
   assert.equal(result.lateIgnored,true); assert.equal(result.recovering.outlook,false);
   assert.match(result.recovering.status,/Chargement/); assert.match(result.error.status,/Prévisions indisponibles/);
   assert.ok(result.retried); assert.ok(result.coalesced); assert.equal(result.final,'47°');

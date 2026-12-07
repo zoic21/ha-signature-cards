@@ -26,7 +26,7 @@ L’éditeur permet d’ajouter et d’ordonner les activités, les destinations
 
 ### Compact
 
-Choisissez `compact_mode: value` pour aligner la valeur à droite. En mode `default`, l’état apparaît sous le nom. Le réglage `controls: auto` adapte les commandes au domaine. Un interrupteur peut présenter une bascule et un `input_number` ses boutons − et +. `controls: none` masque les commandes intégrées.
+Choisissez `compact_mode: value` pour aligner la valeur à droite. En mode `default`, l’état apparaît sous le nom. Par défaut, la carte adapte les commandes au domaine. Un interrupteur peut présenter une bascule et un `input_number` ses boutons − et +. `controls: false` masque les commandes intégrées.
 
 ```yaml
 type: custom:signature-compact
@@ -51,17 +51,18 @@ secondary:
 
 ### Pièce
 
-La disposition `classic` présente la température, l’humidité et des sous-boutons. La disposition `illustrated` accorde la place principale à l’illustration et à la température. Si vous voulez mettre l’état de l’entité principale au premier plan, activez `show_state` et, pour l’agrandir, `room_state_as_value`. Ajustez `room_control_columns` de 1 à 6 pour répartir les commandes. Une rangée supplémentaire augmente la hauteur de la carte. Les champs `temperature_entity` et `humidity_entity` priment sur les anciens sous-boutons `room-temperature` et `room-humidity`. L’éditeur y affiche la source utilisée par une ancienne carte. Dans l’éditeur, les réglages de la mesure et son capteur sont réunis sous Température ou Humidité. Le paramètre historique `show_state: false` masque la valeur.
+Une pièce présente la température, l’humidité et des sous-boutons. Une illustration met en avant la température. Configurez les capteurs dans des sous-boutons avec `css_class: room-temperature` ou `css_class: room-humidity`. L’éditeur les regroupe dans les sections Température et Humidité. Ajustez `room_control_columns` de 1 à 6 pour répartir les commandes.
 
 ```yaml
 type: custom:signature-room
 name: Salon
 icon: mdi:sofa
-room_mode: classic
-temperature_entity: sensor.lab_temperature
-humidity_entity: sensor.lab_humidity
 room_control_columns: 3
 sub_buttons:
+  - entity: sensor.lab_temperature
+    css_class: room-temperature
+  - entity: sensor.lab_humidity
+    css_class: room-humidity
   - entity: light.qa_hue
     icon: mdi:lightbulb
     tap_action:
@@ -70,7 +71,7 @@ sub_buttons:
 
 ### Panneau
 
-Pour plusieurs mesures, configurez l’entité principale et jusqu’à deux entrées supplémentaires dans `information`. Chaque entrée accepte par exemple `entity`, `name`, `unit` ou `tap_action`. Appliquez `precision: 1` à la carte ou à une entrée pour limiter les décimales de l’état numérique de son entité. `primary_enabled: false` masque la mesure principale. `variant` accepte `classic`, `heading` pour ajouter un titre, ou `strip` pour un bandeau. Une mesure peut aussi lire les variations cumulées du jour via `statistics.statistic_ids` et soustraire des compteurs via `subtract_statistic_ids`. Utilisez des compteurs que Recorder suit dans une même unité.
+Pour plusieurs mesures, configurez l’entité principale et jusqu’à deux entrées supplémentaires dans `information`. Chaque entrée accepte par exemple `entity`, `name`, `unit` ou `tap_action`. Appliquez `precision: 1` à la carte ou à une entrée pour limiter les décimales de l’état numérique de son entité. `show_state: false` masque la mesure principale. `variant` accepte `classic`, `heading` pour ajouter un titre, ou `strip` pour un bandeau. Une mesure peut aussi lire les variations cumulées du jour via `statistics.statistic_ids` et soustraire des compteurs via `subtract_statistic_ids`. Utilisez des compteurs que Recorder suit dans une même unité.
 
 Avec un `media_player`, choisissez `media_layout: classic`, `aligned` ou `expanded`. La disposition alignée peut ajouter la position et la durée transmises par l’appareil avec `media_progress: true`. La pochette suit `entity_picture` si la source en fournit une. Les commandes dépendent des capacités déclarées par le lecteur.
 
@@ -94,7 +95,6 @@ Choisissez **Signature Hue**, puis sélectionnez le mode dans l’éditeur.
 | Hue | `mode: brightness` | Curseur de luminosité pour une entité `light` |
 | Hue | `mode: scene` | Tuile d’activation de scène, avec palette et indication de sélection configurables |
 | Hue | `mode: animation` | Ligne de commandes d’animation à relier aux actions de votre installation |
-| Hue | `mode: popup` | Groupe de lumières et de scènes affiché dans la carte avec les listes `lights` et `scenes`. Peut aussi être placé dans une popup existante |
 
 ```yaml
 type: custom:signature-hue
@@ -104,8 +104,6 @@ name: Éclairage du salon
 ```
 
 ## Activités
-
-Choisissez **Carrousel** ou **Résumé compact** (`presentation: chips`) selon l’espace disponible. Le résumé affiche les illustrations, un compteur de débordement et une action de surface.
 
 Le carrousel occupe une seule ligne de **52 px**. Sur un écran tactile, faites glisser la rangée horizontalement. Avec un pointeur, les flèches permettent d’atteindre les éléments hors champ. La largeur de chaque tuile suit son contenu, dans la limite de la largeur du carrousel. Appuyer sur une tuile ouvre la fiche de son entité par défaut. On peut commander l’appareil depuis sa tuile même si aucune popup n’est installée.
 
@@ -127,24 +125,7 @@ items:
     control: volume
 ```
 
-Laissez `control` en mode `auto` pour suivre les capacités de l’entité, ou choisissez `power`, `play_pause`, `volume` ou `none`. En mode explicite, une commande indisponible est désactivée. Les filtres `visibility` s’appliquent à chaque élément. Le formulaire de chaque activité propose les conditions de Home Assistant, des informations automatiques ou personnalisées, et un bouton indépendant de l’action au toucher de la tuile. Choisissez `control: action` avec `command.icon`, `command.name` et `command.tap_action` pour personnaliser ce bouton. La section Actions configure l’appui sur la tuile.
-
-Chaque entrée d’`information` peut afficher une entité ou un attribut, avec un préfixe facultatif. Le format `time` affiche l’heure locale d’un capteur horodaté. Le champ `text` accepte un texte ou un modèle Jinja.
-
-```yaml
-  - entity: sensor.printer_state
-    name: Imprimante
-    information:
-      - entity: sensor.print_progress
-      - entity: sensor.print_finish
-        format: time
-        prefix: "Fin "
-    tap_action:
-      action: navigate
-      navigation_path: /lovelace/printer
-```
-
-`hide_empty: true` libère la ligne lorsque tous les éléments sont masqués. Le carrousel et le bandeau météo compact occupent chacun 52 px. La variante météo avec un emplacement de message adapte sa hauteur sur les écrans étroits. La place restante dépend des marges du tableau de bord, de sa barre de navigation et de la taille de l’écran.
+Laissez `control` en mode `auto` pour suivre les capacités de l’entité, ou choisissez `power`, `play_pause`, `volume` ou `none`. Les filtres `visibility` s’appliquent à chaque élément. Le champ `secondary` accepte un texte, une entité ou un modèle Jinja. La section Actions configure l’appui sur la tuile.
 
 ## Structure du dashboard
 
@@ -164,27 +145,30 @@ sub_buttons:
 
 ### Barre de navigation
 
-Ajoutez la barre aux vues où vous souhaitez la retrouver. Chaque destination de `items` a un `path` ou une `tap_action`. Un chemin absolu permet de souligner la vue courante. `footer_width`, `footer_bottom_offset` et `mobile_margin` ajustent la largeur et les marges en pixels. Dans **Destinations**, le sélecteur propose les vues de votre tableau de bord et accepte aussi une adresse saisie, comme `#activites`.
+Ajoutez la barre aux vues où vous souhaitez la retrouver. Chaque destination de `items` utilise une `tap_action` avec `action: navigate`. Un chemin absolu permet de souligner la vue courante. Dans **Destinations**, le sélecteur propose les vues de votre tableau de bord et accepte aussi une adresse saisie, comme `#activites`.
 
 Une barre flottante visible réserve automatiquement la place nécessaire en bas de sa vue, y compris dans une disposition à plusieurs colonnes, pour laisser la dernière carte défiler au-dessus du menu.
 
 ```yaml
 type: custom:signature-navigation
-footer_width: 420
 items:
   - name: Maison
     icon: mdi:home
-    path: /signature-families/maison
+    tap_action:
+      action: navigate
+      navigation_path: /signature-families/maison
   - name: Détails
     icon: mdi:view-dashboard
-    path: /signature-families/signature
+    tap_action:
+      action: navigate
+      navigation_path: /signature-families/signature
 ```
 
 ## Météo
 
 ### Prévisions
 
-Choisissez une entité `weather` qui fournit les prévisions voulues. Le **Bandeau tablette** (`strip`) affiche l’heure, la date et trois prévisions par défaut sur 52 px. `show_clock: false` laisse toute la place aux prévisions. Pour reprendre les messages de la tablette, choisissez une **Entité du message** (`message_entity`). Avec cette option, jusqu’à 800 px de largeur, le bandeau place les températures sous le jour et adapte sa hauteur pour garder les trois emplacements visibles. Lorsqu’elle contient du texte, le bandeau l’affiche à côté de deux prévisions. Dès que le message est vide ou indisponible, le bandeau retrouve son nombre de prévisions habituel. Le **Ruban** (`ribbon`), les **Plages de température** (`ranges`) et la **Synthèse** (`summary`) permettent de sélectionner une prévision et de consulter son détail.
+Choisissez une entité `weather` qui fournit les prévisions voulues. Le **Bandeau tablette** (`strip`) affiche l’heure, la date et trois prévisions par défaut sur 52 px. Pour reprendre les messages de la tablette, choisissez une **Entité du message** (`message_entity`). Avec cette option, jusqu’à 800 px de largeur, le bandeau place les températures sous le jour et adapte sa hauteur pour garder les trois emplacements visibles. Lorsqu’elle contient du texte, le bandeau l’affiche à côté de deux prévisions. Dès que le message est vide ou indisponible, le bandeau retrouve son nombre de prévisions habituel. Le **Ruban** (`ribbon`), les **Plages de température** (`ranges`) et la **Synthèse** (`summary`) permettent de sélectionner une prévision et de consulter son détail.
 
 ```yaml
 type: custom:signature-weather
@@ -192,14 +176,13 @@ entity: weather.qa_forecast
 presentation: strip
 forecast_type: daily
 count: 3
-show_clock: true
 ```
 
-`forecast_type` accepte `daily`, `hourly` et `twice_daily` selon les capacités de l’intégration. `count` va de 1 à 12. Dans les trois vues détaillées, `show_current` et `show_details` gèrent les zones complémentaires. Pour afficher les mesures de votre station, choisissez par exemple `sensor.lab_temperature` comme source locale de température et `sensor.lab_humidity` comme source d’humidité. Les sources `local` enrichissent les conditions actuelles. Les prévisions proviennent de l’entité météo.
+`forecast_type` accepte `daily`, `hourly` et `twice_daily` selon les capacités de l’intégration. `count` va de 1 à 12. Dans les trois vues détaillées, `show_current` et `show_details` gèrent les zones complémentaires. Les conditions actuelles et les prévisions proviennent de l’entité météo.
 
 ### Rose des vents
 
-La rose répartit le temps observé entre seize secteurs. Fournissez une direction enregistrée en degrés ou en points cardinaux, et éventuellement une entité de vitesse. Cette dernière permet de distinguer le calme et de détailler les vitesses. Utilisez `direction_offset` pour corriger l’orientation du capteur.
+La rose répartit le temps observé entre seize secteurs. Fournissez une direction enregistrée en degrés ou en points cardinaux, et éventuellement une entité de vitesse. Cette dernière permet de distinguer le calme et de détailler les vitesses.
 
 ```yaml
 type: custom:signature-wind-rose

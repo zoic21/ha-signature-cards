@@ -35,16 +35,8 @@ function actions(e, v, entity, options, fallback) {
 }
 
 export function tileButtons(config) {
-  const legacy = config.sub_button || {};
-  const raw = config.sub_buttons ?? (Array.isArray(legacy) ? legacy : [...(legacy.main || []), ...(legacy.bottom || [])]);
-  if (!Array.isArray(raw)) return [];
-  const flat = raw.flatMap(b => Array.isArray(b?.buttons) ? b.buttons : [b]);
-  return flat.map((entry,i) => {
-    const b = typeof entry === 'string' ? {entity:entry} : entry;
-    if (!b || typeof b !== 'object') return null;
-    const style = config.sub_button_styles?.[b.css_class] ?? config.sub_button_styles?.[i+1];
-    return {...b, ...style, entity:b.entity || config.entity, index:i+1};
-  }).filter(Boolean);
+  return (config.sub_buttons ?? []).flatMap((button,index) =>
+    button ? [{...button,entity:roomMeasurementKey(button) ? button.entity : button.entity || config.entity,index:index+1}] : []);
 }
 function cssToken(button, token) { return String(button?.css_class || '').split(/\s+/).includes(token); }
 const roomMeasurementClasses = {
@@ -59,34 +51,30 @@ export function roomMeasurementKey(button) {
 }
 
 export function roomMeasurementEntity(config, key) {
-  if (Object.hasOwn(config,key)) return config[key] || undefined;
   return tileButtons(config).find(button => cssToken(button,roomMeasurementClasses[key]))?.entity;
 }
 
 export function roomPlan(config, hass) {
   const configured = tileButtons(config);
-  const buttons = configured.filter(b => matchesVisibility(hass,b.visibility ?? b.conditions,b.entity));
-  const illustrated = config.room_mode === 'illustrated' || (!config.room_mode && !!(config.illustration || config.image));
+  const buttons = configured.filter(b => matchesVisibility(hass,b.visibility,b.entity));
+  const illustrated = !!(config.illustration || config.image);
   function measure(key) {
     const cls = roomMeasurementClasses[key];
     const button = buttons.find(item => cssToken(item,cls));
-    if (!button && configured.some(item => cssToken(item,cls))) return null;
-    const entity = Object.hasOwn(config,key) ? config[key] : button?.entity;
+    const entity = button?.entity;
     return entity && button?.show_state !== false
       ? {...button, entity, label:'', cls} : null;
   }
   const temp = measure('temperature_entity');
   const humid = illustrated ? null : measure('humidity_entity');
-  const hasTemperature = Object.hasOwn(config,'temperature_entity')
-    || configured.some(button => cssToken(button,'room-temperature'));
+  const hasTemperature = configured.some(button => cssToken(button,'room-temperature'));
   const showState = config.state != null || (config.entity && (config.show_state ?? !hasTemperature));
   const state = showState && config.show_state !== false ? {...config, label:'', cls:'state', icon:null} : null;
   return {illustrated, metrics:state ? [state] : [temp,humid].filter(Boolean), buttons:buttons.filter(b => !roomMeasurementKey(b))};
 }
 export function panelMetrics(config, hass) {
-  const primary = config.primary_enabled == null || yes(config.primary_enabled);
   const items = [];
-  if (primary && config.show_state !== false && (config.entity || config.state != null || config.statistics)) {
+  if (config.show_state !== false && (config.entity || config.state != null)) {
     const name = config.name ?? hass.states[config.entity]?.attributes.friendly_name;
     const showLabel = config.show_name !== false &&
       (config.variant === 'strip' || (config.variant === 'heading' && !config.title) ||
@@ -151,7 +139,7 @@ function view(root, config, hass, layout) {
   const c = v.card;
   c.className = layout;
   c.classList.toggle('multiline',!!config.multiline);
-  c.classList.toggle('no-hover',config.hover === false || config.room_hover === false);
+  c.classList.toggle('no-hover',config.hover === false);
   c.style.setProperty('--accent',resolveAccent(config.color));
   const border = resolveAccent(config.border_color,'');
   c.style.boxShadow = border ? 'inset 0 0 0 2px ' + border : '';
@@ -334,7 +322,7 @@ function updateMetrics(v, items) {
   v.metrics.hidden = items.length === 0;
 }
 function createSub(v, item) {
-  const selector = item.sub_button_type === 'select' || item.type === 'select';
+  const selector = item.type === 'select';
   if (selector) {
     return {...entitySelect(v.root.host),selector};
   }
@@ -364,11 +352,11 @@ function updateSub(entry, v, item) {
   if (role === 'switch') e.setAttribute('aria-checked',String(checked)); else e.removeAttribute('aria-checked');
   const label = [];
   if (!badge && (item.show_name || item.name && item.show_name !== false || item.type === 'command')) label.push(name);
-  if (!badge && (item.show_state || item.show_attribute || item.attribute)) label.push(subButtonReading(hass,item.entity,item));
+  if (!badge && (item.show_state || item.attribute)) label.push(subButtonReading(hass,item.entity,item));
   text(entry.caption,label.join(' ')); entry.caption.hidden = !label.length;
   entry.glyph.hidden = item.show_icon === false;
   art(entry.glyph,hass,item.entity,{icon:item.icon});
-  const autoColor = v.config.room_auto_colors !== false && checked && state?.attributes?.rgb_color;
+  const autoColor = checked && state?.attributes?.rgb_color;
   const rgb = Array.isArray(autoColor) && autoColor.length === 3 && autoColor.every(Number.isFinite) ? 'rgb(' + autoColor.join(',') + ')' : undefined;
   const accent = item.color || rgb || (checked ? v.config.color : 'var(--secondary-text-color)');
   e.style.setProperty('--accent',resolveAccent(accent));
@@ -390,7 +378,7 @@ function updateButtons(v, buttons, where) {
     const key = item.index;
     keep.add(key);
     let entry = v.subs.get(key);
-    const selector = item.sub_button_type === 'select' || item.type === 'select';
+    const selector = item.type === 'select';
     if (!entry || entry.selector !== selector) {
       entry?.el.remove(); entry = createSub(v,item); v.subs.set(key,entry);
     }
@@ -445,11 +433,8 @@ export function renderRoom(root, config, hass) {
   const columns = Math.max(1,Math.min(6,Math.round(numericValue(config.room_control_columns) ?? 4)));
   v.card.style.setProperty('--columns',columns);
   v.card.classList.toggle('illustrated',plan.illustrated);
-  v.card.classList.toggle('state-value',yes(config.room_state_as_value));
   scaledArt(v,config,plan.illustrated && !!(config.illustration || config.image));
   v.artButton.hidden = true;
-  const border = resolveAccent(config.icon_border_color,'');
-  v.artInner.style.boxShadow = border ? 'inset 0 0 0 2px ' + border : '';
   updateMetrics(v,plan.metrics);
   const details = readSecondary(hass, config.secondary, config.entity);
   rich(v.detail,details.text,config.secondary_bold);
@@ -464,7 +449,7 @@ export function renderRoom(root, config, hass) {
   const extra = Math.max(0, rows - (inHeader ? 2 : 1)) * 48;
   v.card.style.minHeight = plan.illustrated
     ? 'calc(max(148px,var(--art) + 68px) + ' + extra + 'px)' : ((details.text ? 180 : 156) + extra) + 'px';
-  v.footer.classList.toggle('divider',config.room_show_divider !== false);
+  v.footer.classList.add('divider');
   v.footer.hidden = v.commands.hidden;
   header(v, config.name ?? hass.states[config.entity]?.attributes.friendly_name ?? '', !plan.illustrated && config.show_icon !== false);
   updateNative(v,false); progress(v,false);
@@ -500,7 +485,7 @@ export function renderPanel(root, config, hass) {
   scaledArt(v,artOptions,variant !== 'strip' && wanted);
   v.artButton.hidden = true;
   updateMetrics(v,metricItems);
-  const buttons = tileButtons(config).filter(item => matchesVisibility(hass,item.visibility ?? item.conditions,item.entity));
+  const buttons = tileButtons(config).filter(item => matchesVisibility(hass,item.visibility,item.entity));
   const open = media && buttons.find(item => cssToken(item,'signature-media-open'));
   if (open && !v.artwork.hidden) {
     v.artButton.hidden = false;
@@ -510,7 +495,6 @@ export function renderPanel(root, config, hass) {
   updateButtons(v,buttons,(item,counts) => {
     if (item === open && !v.artwork.hidden) return null;
     if (item.type === 'badge') return v.badges;
-    if (variant === 'strip' && item.column) return v.rows.get(Number(item.column))?.inline;
     return (counts.get(v.commands) || 0) < 3 ? v.commands : null;
   });
   const name = config.show_name !== false ? config.name ?? hass.states[config.entity]?.attributes.friendly_name : '';

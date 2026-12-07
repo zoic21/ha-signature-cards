@@ -23,13 +23,13 @@ export function flowMeasurement(hass, config, rawConfig, prefix, fallback) {
   const entity = flowTemplateEntity(input, fallback);
   const state = entity && hass.states?.[entity];
   const direct = typeof input === 'string' && entityId.test(input.trim());
-  const unit = config[prefix + '_unit'];
+  const unit = prefix === 'primary' ? config.primary_unit : undefined;
   let value, suffix = '';
   if (direct) {
     const raw = numericValue(state?.state);
-    const number = raw === null ? null : numericValue(raw * (numericValue(config[prefix + '_scale']) ?? 1));
+    const number = raw === null ? null : numericValue(raw * (numericValue(prefix === 'primary' ? config.primary_scale : 1) ?? 1));
     if (number !== null) {
-      const precision = config[prefix + '_precision'] ?? hass.entities?.[entity]?.display_precision
+      const precision = (prefix === 'primary' ? config.primary_precision : undefined) ?? hass.entities?.[entity]?.display_precision
         ?? state.attributes?.suggested_display_precision ?? state.attributes?.display_precision;
       value = flowFormat(hass, number, precision);
       suffix = String(unit ?? state.attributes?.unit_of_measurement ?? '');
@@ -47,14 +47,13 @@ export function flowMeasurement(hass, config, rawConfig, prefix, fallback) {
   return { entity, state, direct, value, unit: suffix };
 }
 
-export function flowMotion(hass, cfg, options, primary, previousDemand) {
-  const flow = cfg.flow_entity ? hass.states?.[cfg.flow_entity] : primary.direct ? primary.state : undefined;
+export function flowMotion(cfg, options, primary, previousDemand) {
+  const flow = primary.direct ? primary.state : undefined;
   const raw = numericValue(flow?.state);
-  const scale = numericValue(cfg.flow_scale) ?? (cfg.flow_entity ? 1 : numericValue(cfg.primary_scale) ?? 1);
+  const scale = numericValue(cfg.primary_scale) ?? 1;
   const signed = raw === null ? null : numericValue(raw * scale * (cfg.invert_flow === true ? -1 : 1));
-  const unit = String(cfg.flow_unit ?? (cfg.flow_entity ? flow?.attributes?.unit_of_measurement :
-    cfg.primary_unit ?? primary.state?.attributes?.unit_of_measurement) ?? '').trim();
-  const threshold = Math.max(0, numericValue(cfg.deadband ?? options.deadband) ?? 0);
+  const unit = String(cfg.primary_unit ?? primary.state?.attributes?.unit_of_measurement ?? '').trim();
+  const threshold = Math.max(0, numericValue(cfg.deadband) ?? 0);
   const direction = cfg.animate === false || signed === null || Math.abs(signed) <= threshold ? 0 : Math.sign(signed);
   const option = (name, fallback) => numericValue(cfg.animation?.[name]) ?? numericValue(options.animation?.[name]) ?? fallback;
   const max = bounded(Math.floor(option('max_arrows', 5)), 1, 12);
@@ -145,7 +144,7 @@ export function renderFlow(root, config, hass, original = config) {
     const name = String(cfg.name ?? primary.state?.attributes?.friendly_name ?? (isFrench ? 'Emplacement ' : 'Slot ') + key);
     const color = resolveAccent(cfg.color, 'var(--secondary-text-color, #676767)');
     const icon = cfg.icon || primary.state?.attributes?.icon || 'mdi:flash';
-    const motion = flowMotion(hass, cfg, config, primary, edge.demand);
+    const motion = flowMotion(cfg, config, primary, edge.demand);
     const motionChanged = edge.wasHidden !== edgeHidden || edge.direction !== motion.direction ||
       edge.speed !== motion.speed || edge.demand !== motion.demand;
     Object.assign(edge, motion, { wasHidden: edgeHidden });
@@ -163,7 +162,7 @@ export function renderFlow(root, config, hass, original = config) {
     attr(node.icon, 'icon', icon);
     attr(edge.group, 'data-direction', motion.direction);
     if (motionChanged) view.updateMotion(edge);
-    const ids = [...new Set([primary.entity, secondary.entity, cfg.flow_entity].filter(Boolean))];
+    const ids = [...new Set([primary.entity, secondary.entity].filter(Boolean))];
     node.sourceIds = ids;
     node.sourceStates = ids.map(id => hass.states?.[id]);
     updateSlotBadge(node, hass, config, ids);

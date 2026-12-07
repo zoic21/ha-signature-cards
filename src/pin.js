@@ -105,7 +105,7 @@ export function disposePin(host) {
 }
 
 export function installPin(host, config, hass) {
-  const options = config.pin ?? config.signature_pin;
+  const options = config.pin;
   const previous = runtimes.get(host);
   if (previous && previous.config === config && previous.user === hass.user?.id && previous.connection === hass.connection) {
     previous.hass = hass;

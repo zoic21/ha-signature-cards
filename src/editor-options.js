@@ -17,7 +17,6 @@ export const options = {
   icon_color:field('Couleur de l’icône','Icon color'),
   background:field('Couleur du fond','Background color'),
   border_color:field('Couleur de bordure','Border color'),
-  icon_border_color:field('Couleur de bordure de l’icône','Icon border color'),
   icon_opacity:number('Opacité de l’icône','Icon opacity',0,1,.05),
   icon_opacity_unavailable:number('Opacité si indisponible','Unavailable opacity',0,1,.05),
   opacity:number('Opacité','Opacity',0,1,.05),
@@ -45,7 +44,6 @@ export const options = {
   text_value_size:number('Taille de la valeur textuelle (px)','Text value size (px)',10,32),
   secondary_swatch_attribute:field('Attribut de couleur du texte secondaire','Secondary color attribute'),
   secondary_swatch_empty_attribute:field('Attribut signalant l’absence de couleur','Attribute signaling that the color is absent'),
-  secondary_prefix:field('Préfixe secondaire','Secondary prefix'), secondary_suffix:field('Suffixe secondaire','Secondary suffix'),
   title:field('Titre','Title'), title_detail:field('Texte à côté du titre','Text next to title'),
   muted:toggle('Masquer le fond du panneau','Hide panel background'),
   metric_icon:field('Icône de la valeur','Reading icon',{icon:{}}),
@@ -58,20 +56,16 @@ export const options = {
   badge_start_color:field('Couleur du compteur à gauche','Start badge color'), badge_end_color:field('Couleur du compteur à droite','End badge color'),
   group_name:field('Groupe de commandes','Control group'),
   width:number('Largeur (px)','Width (px)',1),
-  column:number('Colonne','Column',1,6),
   active:template('État actif ou Jinja','Active state or Jinja'),
   disabled:template('Désactivation ou Jinja','Disabled state or Jinja'),
   selection_entity:source('Entité indiquant la scène active','Active scene entity'),
   selection_light:source('Lumière associée','Associated light'),
-  selection_value:field('État attendu pour cette scène','Expected value for this scene'),
   light_reading:select('Valeur de la lumière','Light reading',[
     ['default','État de la lumière','Light state'],['brightness','Luminosité en %','Brightness percentage']]),
   enabled:toggle('Activer','Enabled'),
   range:block('Curseur','Slider'), fill:block('Remplissage proportionnel','Proportional fill'),
   color_thresholds:block('Seuils de couleur','Color thresholds'), icon_actions:block('Actions de l’icône','Icon actions'),
-  illustration:block('Illustration avancée','Advanced artwork'), statistics:block('Statistiques','Statistics'),
-  secondary_statistics:block('Statistiques secondaires','Secondary statistics'), hide:block('Commandes multimédias masquées','Hidden media controls'),
-  alert_manager:block('Sources, style et exceptions des alertes','Alert sources, appearance and overrides'),
+  hide:block('Commandes multimédias masquées','Hidden media controls'),
   min:number('Minimum','Minimum',null,null,'any'), max:number('Maximum','Maximum',null,null,'any'),
   step:number('Pas','Step',0.000001,null,'any'), unit:field('Unité','Unit'),
   label:field('Libellé accessible','Accessible label'), end_value:field('Libellé du dernier cran','Final step label'),
@@ -79,14 +73,34 @@ export const options = {
   transition:select('Transition','Transition',[['smooth','Progressive','Smooth'],['hard','Par paliers','Stepped']]),
   threshold_background:toggle('Teinter le fond','Tint the background'),
 };
-const appearance=['show_name','show_icon','show_state','state','image_url','color','icon_color','icon_opacity','icon_opacity_unavailable','hover'];
-const numeric=['attribute','precision','color_thresholds'];
-const secondary=['secondary_entity','secondary_attribute','secondary_text','secondary_prefix','secondary_suffix'];
-export const fieldsFor = {
-  compact:[...appearance,...numeric,...secondary,'icon_rgb','icon_rgb_outline','icon_border_color','border_color','color_background','name_lines','multiline','secondary_bold','value_background','text_value_size','secondary_swatch_attribute','secondary_swatch_empty_attribute'],
-  square:[...appearance,...numeric,...secondary,'art_align','card_only_action','border_color','color_background','progress_max'],
-  room:[...appearance,'border_color'],
-  panel:[...appearance,...numeric,...secondary,'title','title_detail','metric_icon','muted','statistics','secondary_statistics','hide'],
-  header:['show_icon','color','icon_color','icon_opacity','header_buttons'],
-  hue:['show_name','show_icon','show_state','state','color','icon_color'],
-};
+const iconAppearance = ['show_icon','color','icon_color','icon_opacity','icon_opacity_unavailable'];
+const valueAppearance = ['show_name','show_state','state','image_url','hover'];
+const numeric = ['attribute','precision','color_thresholds'];
+const secondary = ['secondary_entity','secondary_text'];
+
+export function appearanceFields(kind, config) {
+  switch (kind) {
+    case 'compact':
+      return [...valueAppearance,...iconAppearance,...numeric,...secondary,'icon_rgb','icon_rgb_outline','color_background',
+        'name_lines','multiline','secondary_bold','value_background','text_value_size','secondary_swatch_attribute','secondary_swatch_empty_attribute'];
+    case 'square':
+      return [...valueAppearance,...iconAppearance,'color_thresholds',...secondary,'art_align','card_only_action','progress_max'];
+    case 'room':
+      return ['image_url','border_color',...(!config.illustration && !config.image ? iconAppearance : ['color'])];
+    case 'panel':
+      if (config.entity?.startsWith('media_player.')) {
+        return ['show_name','image_url','title','color','icon_color','icon_opacity','hover',...secondary,'hide'];
+      }
+      return ['show_name','show_state','state','image_url','hover','color','icon_color','icon_opacity','precision',
+        'color_thresholds','title','title_detail','metric_icon','muted',...secondary];
+    case 'header':
+      return ['show_icon','color','icon_color','icon_opacity','header_buttons'];
+    case 'hue':
+      if (config.mode === 'scene') return [];
+      if (config.mode === 'brightness') return ['color'];
+      if (config.mode === 'animation') return ['show_state','show_icon','color','icon_color'];
+      return ['show_state','color','icon_color'];
+    default:
+      return [];
+  }
+}

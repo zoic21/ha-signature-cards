@@ -182,7 +182,7 @@ test('the card picker opens and saves the dedicated editors', {skip:!source}, as
   }
   const lookup = kind => observed.cards.find(card=>card.type==='signature-'+kind);
   assert.ok(lookup('hue').fields.includes('mode'));
-  assert.ok(lookup('activities').fields.includes('presentation'));
+  assert.ok(!lookup('activities').fields.includes('presentation'));
 });
 
 test('native form edits survive when Home Assistant changes its data before sending the event', {skip:!source}, async t => {

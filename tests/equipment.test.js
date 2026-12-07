@@ -64,18 +64,13 @@ test("Hue brightness preserves zero, accurately converts 8-bit values and issues
   assert.equal(brightnessAction("switch.demo", 23), undefined);
 });
 
-test("scene status preserves explicit availability, server booleans and decorative-only palette", () => {
-  assert.deepEqual(
-    hueFlags(
-      { status: '{"selected":true,"available":true}', available: false },
-      { state: "on" },
-    ),
-    { available: true, selected: true },
-  );
-  assert.deepEqual(
-    hueFlags({ status: "invalid", available: true }, { state: "on" }),
-    { available: false, selected: false },
-  );
+test("scene selection follows the selection entity and associated light", () => {
+  const config = {entity:'scene.demo',name:'Soirée',selection_entity:'select.scene',selection_light:'light.room'};
+  const hass = {states:{'select.scene':{state:'Soirée'},'light.room':{state:'on'}}};
+  assert.deepEqual(hueFlags(config,{state:'unknown'},hass),{available:true,selected:true});
+  hass.states['light.room'].state = 'off';
+  assert.deepEqual(hueFlags(config,{state:'unknown'},hass),{available:true,selected:false});
+  assert.equal(hueFlags(config,{state:'unavailable'},hass).available,false);
   assert.equal(
     hueFlags({ entity: "scene.demo" }, { state: "unknown" }).available,
     true,

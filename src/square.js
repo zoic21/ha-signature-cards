@@ -72,7 +72,6 @@ button:focus-visible { outline:2px solid var(--primary-color,#03a9f4); outline-o
 .measure .sub[data-position="1"] { position:absolute; inset-inline-end:0; inset-block-start:0; width:34px; min-width:34px; height:34px; padding:0; border-radius:50%; --mdc-icon-size:20px }
 .measure .sub[data-position="2"] { position:absolute; inset-inline-end:-5px; inset-block-end:-6px; height:24px; background:transparent!important; box-shadow:none!important }
 .measure .sub:not([data-position="1"],[data-position="2"]) { position:relative; grid-row:3; justify-self:end }
-.reserve-detail .body { padding-bottom:17px }
 .auto { min-height:0; height:100% }
 .auto .body { position:relative; inset:auto; padding:9px; grid-template-rows:36px auto auto }
 .auto.no-icon .body { padding-inline:11px }
@@ -153,22 +152,15 @@ function setArtwork(wrapper, hass, entity, config) {
 }
 
 export function squareSubButtons(config) {
-  const fields = config.sub_buttons;
-  if (!Array.isArray(fields)) return [];
-  return fields.map((item, index) => {
-    const button = typeof item === 'string' ? {entity:item} : item;
-    if (!button || typeof button !== 'object') return null;
-    const styles = config.sub_button_styles || {};
-    const style = styles[button.css_class] ?? styles[index + 1] ?? {};
-    return {...style,...button, entity:button.entity || config.entity, index};
-  }).filter(Boolean);
+  return (config.sub_buttons ?? []).flatMap((button,index) =>
+    button ? [{...button,entity:button.entity || config.entity,index}] : []);
 }
 
 export function squareCornerBadge(config, buttons) {
   if (config.auto_height || config.controls === 'measure' || buttons.length !== 1) return false;
   const [button] = buttons;
   const displaysName = button.show_name === true || (button.name && button.show_name !== false);
-  return button.type === 'badge' && !displaysName && !button.show_state && !button.show_attribute && !button.attribute;
+  return button.type === 'badge' && !displaysName && !button.show_state && !button.attribute;
 }
 
 function actionsFor(button) {
@@ -179,7 +171,7 @@ function actionsFor(button) {
 function updateSubButtons(view, root, config, hass) {
   const { buttons, card, subViews } = view;
   const all = squareSubButtons(config);
-  const visible = all.filter((button) => matchesVisibility(hass, button.visibility ?? button.conditions, button.entity));
+  const visible = all.filter((button) => matchesVisibility(hass, button.visibility, button.entity));
   const indices = new Set(visible.map((button) => button.index));
   for (const [index, sub] of subViews) {
     if (!indices.has(index)) { sub.element.remove(); subViews.delete(index); }
@@ -208,7 +200,7 @@ function updateSubButtons(view, root, config, hass) {
     const name = button.name ?? state?.attributes?.friendly_name ?? button.entity ?? '';
     const display = [];
     if (button.show_name === true || (button.name && button.show_name !== false)) display.push(name);
-    if (button.show_state || button.attribute || button.show_attribute) {
+    if (button.show_state || button.attribute) {
       display.push(subButtonReading(hass,button.entity,button));
     }
     const labelText = display.join(' · ');
@@ -238,7 +230,6 @@ function updateSubButtons(view, root, config, hass) {
   buttons.classList.toggle('corner',corner);
   card.classList.toggle('has-buttons',visible.length > 0);
   card.classList.toggle('has-corner',corner && visible.length > 0);
-  card.classList.toggle('reserve-detail',measure && config.reserve_measure_detail === true);
 }
 
 const details = {tap_action:{action:'more-info'}};
@@ -252,7 +243,7 @@ export function renderSquare(root, config, hass) {
   const secondaryValue = readSecondary(hass,config.secondary,id);
   const hasSecondary = secondaryValue.text.trim() !== '';
   const mainValue = config.state == null ? stateParts(hass,id,config.attribute,config.precision) : {value:String(config.state),unit:'',text:String(config.state)};
-  const units = config.unit ?? mainValue.unit;
+  const units = mainValue.unit;
   const illustration = config.illustration || config.image;
   let illustrated = false;
   if (illustration) {

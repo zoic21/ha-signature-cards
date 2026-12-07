@@ -1,7 +1,7 @@
 import {roomMeasurementEntity, roomMeasurementKey, tileButtons} from './tiles.js';
 import {setFormValues, renderedFormValues} from './form-values.js';
 import {cardKind,validateConfig} from './cards.js';
-import {options,fieldsFor} from './editor-options.js';
+import {options,appearanceFields} from './editor-options.js';
 import {equipmentLabels, equipmentFields, equipmentChoices} from './equipment-fields.js';
 import './pin-editor.js';
 import './reactions-editor.js';
@@ -25,19 +25,6 @@ function visibilityPreset(value) {
   return 'custom';
 }
 
-function activityInformationMode(item) {
-  if (Array.isArray(item.information)) return 'custom';
-  if (item.secondary === false) return 'none';
-  return item.secondary == null ? 'auto' : 'custom';
-}
-
-function activityInformationFields(item) {
-  if (Array.isArray(item.information)) return item.information;
-  const value = item.secondary;
-  if (value == null || value === false) return [];
-  return [object(value) ? value : isEntityId(value) ? {entity:value} : {text:value}];
-}
-
 function artworkKey(config) {
   return config.illustration !== undefined ? 'illustration' : 'image';
 }
@@ -52,28 +39,23 @@ function display(config, key) {
     case 'secondary_text': return object(config.secondary) ? config.secondary.text : isEntityId(config.secondary) ? undefined : config.secondary;
     case 'secondary_entity': return isEntityId(config.secondary) ? config.secondary : config.secondary?.entity;
     case 'destination_mode': return config.tap_action && config.tap_action.action !== 'navigate' ? 'action' : 'navigate';
-    case 'path': return config.tap_action?.action === 'navigate' ? config.tap_action.navigation_path : config.path;
+    case 'path': return config.tap_action?.action === 'navigate' ? config.tap_action.navigation_path : undefined;
     case 'temperature_entity': case 'humidity_entity': return roomMeasurementEntity(config,key);
     case 'show_state': return config.show_state ?? (roomMeasurementKey(config) ? true : undefined);
-    case 'room_mode': return config.room_mode ?? (config.illustration || config.image ? 'illustrated' : 'classic');
     case 'variant': return config.variant ?? (cardKind(config) === 'header' ? 'page' : 'classic');
     case 'media_layout': return config.media_layout ?? 'classic';
-    case 'presentation': return config.presentation ?? 'carousel';
     case 'mode': return config.mode ?? 'light';
-    case 'secondary_attribute': case 'secondary_prefix': case 'secondary_suffix': return config.secondary?.[key.slice('secondary_'.length)];
     case 'threshold_background': return config.background !== false;
     case 'transition': return config.transition ?? 'smooth';
     case 'header_buttons': return config[key] ?? 'standard';
     case 'control_layout': case 'sub_button_layout': return config[key] ?? 'inline';
     case 'art_align': case 'light_reading': return config[key] ?? 'default';
-    case 'activity_information_mode': return activityInformationMode(config);
     case 'visibility_preset': return visibilityPreset(config.visibility);
     case 'square_mode': return config.controls === 'measure' ? 'measure' : 'default';
-    case 'controls': return config.controls === false ? 'none' : ['native',undefined].includes(config.controls) ? 'auto' : config.controls;
+    case 'controls': return config.controls === false ? 'none' : config.controls ?? 'auto';
     case 'type': case 'compact_mode': return config[key] ?? 'default';
     case 'value_style': return config[key] ?? 'text';
     case 'control': return config[key] ?? 'auto';
-    case 'format': return config[key] ?? 'state';
     default: return config[key];
   }
 }
@@ -103,15 +85,14 @@ export function editField(config, key, value) {
       break;
     }
     case 'destination_mode':
-      if (value === 'action') { next.tap_action = {action:'more-info'}; delete next.path; }
-      else { delete next.tap_action; delete next.path; }
+      if (value === 'action') next.tap_action = {action:'more-info'};
+      else delete next.tap_action;
       break;
     case 'path':
-      delete next.path;
       if (value) next.tap_action = {...config.tap_action,action:'navigate',navigation_path:value};
       else delete next.tap_action;
       break;
-    case 'secondary_entity': case 'secondary_attribute': case 'secondary_text': case 'secondary_prefix': case 'secondary_suffix': {
+    case 'secondary_entity': case 'secondary_text': {
       if (!object(config.secondary) && key === 'secondary_text' && !isEntityId(config.secondary)) assign(next, 'secondary', value);
       else {
         const detail = object(config.secondary) ? {...config.secondary} : {};
@@ -124,24 +105,18 @@ export function editField(config, key, value) {
       break;
     }
     case 'temperature_entity': case 'humidity_entity': {
-      // An empty override keeps a legacy measurement cleared without changing its actions or indices.
-      if (value) next[key] = value;
-      else {
-        delete next[key];
-        if (roomMeasurementEntity(next,key)) next[key] = null;
-      }
+      const current = config.sub_buttons ?? [];
+      const index = current.findIndex(button => roomMeasurementKey(button) === key);
+      const button = index < 0 ? {css_class: key === 'temperature_entity' ? 'room-temperature' : 'room-humidity'} : {...current[index]};
+      assign(button,'entity',value);
+      next.sub_buttons = [...current];
+      if (index >= 0) next.sub_buttons[index] = button;
+      else if (value) next.sub_buttons.push(button);
       break;
     }
     case 'threshold_background': assign(next,'background',value === false ? false : undefined); break;
     case 'controls': assign(next,key,value === 'auto' ? undefined : value === 'none' ? false : value); break;
     case 'square_mode': assign(next, 'controls', value === 'measure' ? 'measure' : undefined); break;
-    case 'activity_information_mode': {
-      delete next.secondary;
-      delete next.information;
-      if (value === 'custom') next.information = activityInformationFields(config);
-      if (value === 'none') next.secondary = false;
-      break;
-    }
     case 'visibility_preset':
       if (value === 'always') delete next.visibility;
       else if (value === 'active') next.visibility = [{ condition:'state', state_not:[...inactive] }];
@@ -155,18 +130,15 @@ export function editField(config, key, value) {
 const labels = {
   ...equipmentLabels,
   destination_mode:['Comportement du bouton','Button behavior'],
-  styles:['CSS personnalisé','Custom CSS'],
   presentation:['Présentation','Presentation'], entity:['Entité','Entity'], name:['Nom','Name'], icon:['Icône','Icon'],
   alert_badge:["Afficher le badge d’alerte",'Show alert badge'], hide_empty:['Masquer le carrousel vide','Hide empty carousel'],
   secondary_text:['Texte secondaire personnalisé','Custom secondary text'], secondary_entity:['Entité secondaire','Secondary entity'],
-  secondary_attribute:['Attribut secondaire','Secondary attribute'], image_url:["URL de l’illustration",'Artwork URL'],
+  image_url:["URL de l’illustration",'Artwork URL'],
   compact_mode:['Disposition','Arrangement'], controls:['Commandes','Controls'], value_style:['Style de la valeur','Value style'],
   square_mode:['Disposition','Arrangement'], auto_height:['Hauteur automatique','Automatic height'], color:['Couleur','Color'],
   control:['Bouton dans la tuile','Inline button'], activity_visibility:['Visibilité','Visibility'],
-  activity_information:['Informations','Information'], activity_information_mode:['Informations affichées','Displayed information'],
-  activity_command:['Action du bouton','Button action'], add_information:['Ajouter une information','Add information'],
-  attribute:['Attribut (facultatif)','Attribute (optional)'], prefix:['Préfixe','Prefix'], text:['Texte ou modèle Jinja','Text or Jinja template'],
-  format:['Format','Format'], visibility_preset:['Afficher cette activité','Show this activity'],
+  attribute:['Attribut (facultatif)','Attribute (optional)'],
+  visibility_preset:['Afficher cette activité','Show this activity'],
   type:['Type de sous-bouton','Sub-button type'], show_state:["Afficher l’état",'Show state'],
   tap_action:['Appui','Tap'], hold_action:['Appui long','Hold'], double_tap_action:['Double appui','Double tap'],
   actions:['Actions','Actions'], appearance:['Apparence','Appearance'], items:['Activités','Activities'],
@@ -178,7 +150,6 @@ const labels = {
 const choices = {
   ...equipmentChoices,
   destination_mode:[['navigate','Ouvrir une destination','Open a destination'],['action','Exécuter une action','Perform an action']],
-  presentation:[['carousel','Carrousel','Carousel'],['chips','Résumé compact','Compact summary']],
   controls:[['auto','Automatiques','Automatic'],['none','Aucune','None'],['toggle','Interrupteur','Switch'],['number','Nombre','Number'],
     ['cover','Volet','Cover'],['climate','Thermostat','Thermostat'],['humidity',"Consigne d’humidité",'Target humidity'],
     ['media','Lecteur multimédia','Media player'],['select','Liste','Select']],
@@ -186,9 +157,7 @@ const choices = {
   value_style:[['text','Texte','Text'],['button','Bouton','Button']],
   square_mode:[['default','Standard','Standard'],['measure','Mesure','Measurement']],
   control:[['auto','Automatique','Automatic'],['none','Aucune','None'],['power','Marche / arrêt','Power'],
-    ['play_pause','Lecture / pause','Play / pause'],['volume','Volume','Volume'],['action','Action personnalisée','Custom action']],
-  activity_information_mode:[['auto','Automatiques','Automatic'],['none','Aucune','None'],['custom','Personnalisées','Custom']],
-  format:[['state','Valeur','Value'],['time','Heure','Time']],
+    ['play_pause','Lecture / pause','Play / pause'],['volume','Volume','Volume']],
   visibility_preset:[['always','Toujours','Always'],['active','Quand elle est active','When active'],
     ['on','Quand elle est allumée','When on'],['playing','Pendant la lecture','While playing']],
   type:[['default','Standard','Standard'],['switch','Interrupteur','Switch']],
@@ -200,13 +169,11 @@ function field(name, lng, valuesOverride) {
   let selector;
   if (values) selector = {select:{mode:'dropdown', options:values.map(([value,fr,en]) => ({value, label:lng ? en : fr}))}};
   else if (editorOption?.selector) selector = editorOption.selector;
-  else if (name === 'styles' || name === 'text') selector = {text:{multiline:true}};
+  else if (name === 'text') selector = {text:{multiline:true}};
   else if (name === 'path') selector = {navigation:{}};
   else if (name === 'entity' || name.endsWith('_entity')) selector = {entity:{}};
   else if (name === 'room_control_columns') selector = {number:{mode:'box',min:1,max:6,step:1}};
-  else if (['footer_width','footer_bottom_offset','mobile_margin'].includes(name)) selector={number:{mode:'box',min:0}};
-  else if (name === 'lights') selector={entity:{domain:'light',multiple:true}};
-  else if (['information','scenes','palette'].includes(name)) selector={object:{}};
+  else if (['information','palette'].includes(name)) selector={object:{}};
   else if (name === 'icon') selector = {icon:{}};
   else if (['alert_badge','hide_empty','auto_height','show_state','media_progress'].includes(name)) selector = {boolean:{}};
   else if (name.endsWith('_action')) selector = {ui_action:{}};
@@ -379,7 +346,7 @@ class SignatureCardEditor extends HTMLElement {
 
   _thresholds(parent,key,read,save) {
     const {group,get,update} = this._nested(parent,'color_thresholds',key,read,save,
-      ['enabled','entity','attribute','transition','threshold_background']);
+      ['enabled','entity','transition','threshold_background']);
     const values = () => Array.isArray(get().values) ? get().values : [];
     const set = entries => {
       this._structure = undefined;
@@ -460,12 +427,11 @@ class SignatureCardEditor extends HTMLElement {
         if (event.target !== editor || !Array.isArray(event.detail?.value)) return;
         event.stopPropagation();
         const item = {...read()};
-        const before = item.visibility ?? item.conditions;
+        const before = item.visibility;
         const conditions = [...event.detail.value];
         for (const [index,rule] of (Array.isArray(before) ? before : [before]).entries()) {
           if (rule?.condition === 'template') conditions.splice(index,0,rule);
         }
-        delete item.conditions;
         assign(item,'visibility',conditions.length ? conditions : undefined);
         save(item);
       });
@@ -475,41 +441,6 @@ class SignatureCardEditor extends HTMLElement {
     };
     visibility.addEventListener('toggle',mountConditions);
     mountConditions();
-  }
-
-  _activitySettings(group,key,read,save) {
-    const t = key => labels[key][this._language];
-    this._visibility(group,key,read,save,true);
-    const details = this._details(group,t('activity_information'),key+'information');
-    this._form(details,['activity_information_mode'],read,save);
-    if (activityInformationMode(read()) === 'custom') {
-      const fields = () => activityInformationFields(read());
-      const saveFields = information => {
-        const item = {...read(),information};
-        delete item.secondary;
-        save(item);
-      };
-      for (const [index,spec] of fields().entries()) {
-        const current = spec?.entity || read().entity;
-        const label = this._hass.states?.[current]?.attributes.friendly_name || current || t('activity_information');
-        const field = this._details(details,label,key+'information'+index);
-        const readField = () => fields()[index] || {};
-        this._form(field,['entity','attribute','format','prefix','text'],readField,next => {
-          saveFields(fields().map((entry,i) => i === index ? next : entry));
-        });
-        this._button(field,t('remove'),() => saveFields(fields().filter((_,i) => i !== index)),{icon:'mdi:delete-outline'});
-      }
-      this._button(details,t('add_information'),() => {
-        const index = fields().length;
-        saveFields([...fields(),read().entity ? {entity:read().entity} : {}]);
-        const added = this.shadowRoot.querySelector('details[data-key="'+key+'information'+index+'"]');
-        if (added) added.open = true;
-      });
-    }
-    if (read().control === 'action') {
-      this._form(this._details(group,t('activity_command'),key+'command'),['name','icon','tap_action'],
-        () => read().command || {}, command => save({...read(),command}));
-    }
   }
 
   _refreshConditions() {
@@ -525,8 +456,7 @@ class SignatureCardEditor extends HTMLElement {
     const nav = key === 'items' && cardKind(this._config) === 'navigation';
     const activities = key === 'items' && !nav;
     const list = this._config[key] || [];
-    // Preserve grouped or otherwise advanced sub-button structures edited in YAML.
-    if (!Array.isArray(list) || list.some(item => item?.buttons || item?.group) || (!activities && !this._config[key] && this._config.sub_button)) return;
+    if (!Array.isArray(list)) return;
     const t = key => labels[key][this._language];
     const section = document.createElement('section');
     const heading = document.createElement('h3');
@@ -561,17 +491,18 @@ class SignatureCardEditor extends HTMLElement {
         room:[['badge','Badge','Badge'],['command','Commande','Command'],['switch','Interrupteur','Switch'],['select','Liste','Select']],
         panel:[['badge','Badge','Badge'],['command','Commande','Command'],['switch','Interrupteur','Switch'],['select','Liste','Select']],
       };
-      const fields = nav ? ['name','icon','entity','destination_mode',...(display(row,'destination_mode') === 'navigate' ? ['path'] : [])] : activities ? ['entity','name','control','icon','image_url'] :
+      const fields = nav ? ['name','icon','entity','destination_mode',...(display(row,'destination_mode') === 'navigate' ? ['path'] : [])] : activities ? ['entity','name','control','icon','image_url','secondary_text'] :
         ['entity','name',['type',[choices.type[0],...(extras[kind] || [])]],'icon','show_state'];
       this._form(group, fields, read, save);
-      if (activities) this._activitySettings(group,key+index,read,save);
+      if (activities) this._visibility(group,key+index,read,save,true);
       if (!nav && !activities) {
         const appearance = this._details(group,t('appearance'),key+index+'appearance');
-        this._form(appearance,['show_name','show_icon','show_background','color','icon_color','background','opacity',
+        this._form(appearance,['show_name','show_icon','show_background','color','icon_color','background',
+          ...(['compact','header'].includes(kind) ? ['opacity'] : []),
           'attribute','precision','fixed_precision','numeric_only',
           ...(kind === 'header' ? ['badge_start','badge_end','badge_start_color','badge_end_color','feedback_entity','feedback_seconds','feedback_color'] : []),
           ...(kind === 'compact' ? ['group_name','image_url','width','subtitle','border_color'] : []),
-          ...(kind === 'room' || kind === 'panel' ? ['active','disabled','column'] : [])],read,save);
+          ...(kind === 'panel' ? ['active','disabled'] : [])],read,save);
         this._thresholds(appearance,key+index,read,save);
         this._visibility(group,key+index,read,save);
       }
@@ -608,17 +539,15 @@ class SignatureCardEditor extends HTMLElement {
 
   _component(parent, tag, option) {
     const element = document.createElement(tag);
-    const alias = option && 'signature_' + option;
     element.addEventListener('value-changed', event => {
       if (event.target !== element) return;
       event.stopPropagation();
       if (!option) { this._emit(event.detail.value); return; }
       const next = {...this._config};
-      delete next[alias];
       assign(next, option, event.detail.value);
       this._emit(next);
     });
-    this._custom.push({element,option,alias});
+    this._custom.push({element,option});
     parent.append(element);
   }
 
@@ -635,20 +564,22 @@ class SignatureCardEditor extends HTMLElement {
     if (!activities) this._draft = undefined;
     const list = config[listKey];
     const measurements = new Map();
-    if (kind === 'room' && Array.isArray(list) && !list.some(item => item?.buttons || item?.group)) {
+    if (kind === 'room' && Array.isArray(list)) {
       for (const item of tileButtons(config)) {
         const key = roomMeasurementKey(item);
         if (key) measurements.set(item.index - 1,key);
       }
     }
-    const activityStructure = item => activities && [visibilityPreset(item?.visibility) === 'custom',
-      activityInformationMode(item || {}), activityInformationFields(item || {}).map(spec=>spec?.entity),
-      item?.control === 'action'];
-    const structure = JSON.stringify([this._language, kind, config.mode, activities && config.presentation,
+    const activityStructure = item => activities && visibilityPreset(item?.visibility) === 'custom';
+    const fields = appearanceFields(kind,config);
+    const showPin = ['compact','header','panel'].includes(kind) || config.pin != null;
+    const showReactions = ['header','navigation'].includes(kind) || config.reactions != null;
+    const structure = JSON.stringify([this._language, kind, config.mode,
+      fields, showPin, showReactions, kind === 'header' && !!config.entity,
       config.media_layout, config.entity?.startsWith('media_player.'),config.color_thresholds?.values?.length,isTemplate(config.icon),
-      Array.isArray(list) ? list.map((row,index) => [!!(row?.buttons || row?.group), activityStructure(row),
+      Array.isArray(list) ? list.map((row,index) => [activityStructure(row),
         nav && !!row?.tap_action && row.tap_action.action !== 'navigate',isTemplate(row?.icon),row?.color_thresholds?.values?.length,measurements.get(index)]) : typeof list,
-      !!config.sub_button, this._draft && activityStructure(this._draft)]);
+      this._draft && activityStructure(this._draft)]);
     const read = () => this._config;
     const save = next => this._emit(next);
     if (this._structure !== structure) {
@@ -662,10 +593,12 @@ class SignatureCardEditor extends HTMLElement {
       const body = document.createElement('div');
       this.shadowRoot.replaceChildren(style,body);
       const t = key => labels[key][this._language];
-      const identity = ['name','icon'];
-      if (activities) this._form(body,['name','presentation','hide_empty'],read,save);
+      if (activities) this._form(body,['name','hide_empty'],read,save);
       else if (nav || ['flow','energy_balance'].includes(kind)) this._form(body,['name'],read,save);
-      else this._form(body,['entity',...identity],read,save);
+      else if (['daily_history','weather','wind_rose'].includes(kind)) this._form(body,['entity','name'],read,save);
+      else if (kind === 'header' && !config.entity) this._form(body,['name','icon'],read,save);
+      else if (kind === 'hue' && config.mode === 'scene') this._form(body,['entity','name'],read,save);
+      else this._form(body,['entity','name','icon'],read,save);
       const extras = equipmentFields(kind, config);
       if (extras.length) this._form(body, extras, read, save);
       if (kind === 'room') this._roomMeasurements(body,read,save,measurements);
@@ -674,13 +607,12 @@ class SignatureCardEditor extends HTMLElement {
         const specific = kind === 'square' ? ['square_mode','auto_height'] : ['compact_mode','value_style','controls'];
         this._form(body,specific,read,save);
       }
-      const fields = fieldsFor[kind];
-      if (fields) {
+      if (fields.length) {
         const appearance = this._details(body,t('appearance'),'appearance');
         this._form(appearance,fields.filter(name => name !== 'color_thresholds'),read,save);
         if (fields.includes('color_thresholds')) this._thresholds(appearance,kind,read,save);
       }
-      if (!activities && !nav) this._form(this._details(body,t('actions'),'actions'),kind === 'panel' ? [...actions,'value_tap_action'] : actions,read,save);
+      if (!activities && !nav && kind !== 'daily_history') this._form(this._details(body,t('actions'),'actions'),kind === 'panel' ? [...actions,'value_tap_action'] : actions,read,save);
       if (kind === 'compact') {
         const controls = this._details(body,t('controls'),'compact-controls');
         this._form(controls,['commands_only','presence_indicators','control_layout','sub_button_layout','sub_button_columns','sub_buttons_position','flat_button_padding'],read,save);
@@ -688,15 +620,13 @@ class SignatureCardEditor extends HTMLElement {
         this._nested(controls,'fill',kind,read,save,['enabled','reference_entity','max']);
         this._nested(controls,'icon_actions',kind,read,save,['label',...actions]);
       }
-      const alerts = this._details(body,this._language ? 'Alerts' : 'Alertes','alert-manager');
-      this._form(alerts,['alert_badge'],read,save);
-      if (activities && config.presentation === 'chips') {
-        this._form(this._details(body,t('actions'),'actions'),actions,read,save);
+      if (kind !== 'daily_history') {
+        const alerts = this._details(body,this._language ? 'Alerts' : 'Alertes','alert-manager');
+        this._form(alerts,['alert_badge'],read,save);
       }
       const usesButtons = !dataView && (kind !== 'hue' || config.mode === 'animation');
       if (usesButtons) this._list(body,listKey,measurements);
-      this._form(this._details(body,t('styles'),'styles'),['styles'],read,save);
-      for (const option of ['pin','reactions']) {
+      for (const option of [...(showPin ? ['pin'] : []),...(showReactions ? ['reactions'] : [])]) {
         const panel = this._details(body,t(option),option);
         const make = () => {
           if (!panel.open || panel.children.length > 1) return;
@@ -725,10 +655,10 @@ class SignatureCardEditor extends HTMLElement {
     }
   }
   _refreshCustom() {
-    this._custom?.forEach(({element,option,alias}) => {
+    this._custom?.forEach(({element,option}) => {
       element.hass = this._hass;
       if (option) element.cardConfig = this._config;
-      element.value = option ? this._config[option] ?? this._config[alias] : this._config;
+      element.value = option ? this._config[option] : this._config;
     });
   }
 }

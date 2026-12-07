@@ -75,7 +75,7 @@ export function createArtwork(hass, entityId, config = {}) {
     img.style.cssText = "position:absolute;max-width:none;max-height:none;object-fit:fill";
     Object.assign(img.style, {
       width: columns * 100 + "%", height: rows * 100 + "%",
-      left: -(index % columns * 100 + offset(dark ? options.offset_x_dark ?? options.offset_x : options.offset_x, columns)) + "%",
+      left: -(index % columns * 100 + offset(options.offset_x, columns)) + "%",
       top: -(Math.floor(index / columns) * 100 + offset(dark ? options.offset_y_dark ?? options.offset_y : options.offset_y, rows)) + "%"
     });
   } else {

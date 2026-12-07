@@ -30,7 +30,7 @@ test("secondary text uses the current media, input or configured secondary field
   assert.equal(activityDetail(hass, media, player, "play_pause"), "Live · 1:05");
   assert.equal(activityDetail(hass, media, player, "volume"), "HDMI");
   assert.equal(activityDetail(hass, { ...media, secondary: false }, player, "volume"), "");
-  assert.equal(activityDetail(hass, { ...media, secondary: { attribute: "media_title", prefix: "♪ " } }, player, "none"), "♪ Live");
+  assert.equal(activityDetail(hass, { ...media, secondary: "♪ Live" }, player, "none"), "♪ Live");
   assert.equal(activityDetail(hass, { ...media, secondary: "Custom" }, player, "none"), "Custom");
   assert.equal(activityDetail(hass, media, state("playing", { media_title: "A", media_position: 3600 }), "play_pause"), "A · 1:00:00");
 });
@@ -74,17 +74,8 @@ test("carousel adapts dashboard visibility syntax to Core's condition endpoint",
   assert.deepEqual(multiple.conditions.map(rule => rule.entity_id), ["sensor.a", "sensor.b"]);
 });
 
-test('activity combines a sensor reading and a finish time in the installation timezone', () => {
-  const item = {entity:'sensor.printer',information:[
-    {entity:'sensor.progress'},
-    {entity:'sensor.finish',format:'time',prefix:'Fin '},
-  ]};
-  const hass = {language:'fr',config:{time_zone:'Europe/Paris'},states:{
-    'sensor.printer':state('running'),
-    'sensor.progress':state('42',{unit_of_measurement:'%'}),
-    'sensor.finish':state('2026-12-05T18:35:00Z'),
-  }};
-  assert.equal(activityDetail(hass,item,hass.states[item.entity],'none'),'42 % · Fin 19:35');
-  hass.states['sensor.finish'] = state('unavailable');
-  assert.equal(activityDetail(hass,item,hass.states[item.entity],'none'),'42 %');
+test('a configured secondary line is displayed as supplied', () => {
+  const entity = state('running');
+  const item = {entity:'sensor.printer',secondary:'42 % · Fin 19:35'};
+  assert.equal(activityDetail({states:{[item.entity]:entity}},item,entity,'none'),'42 % · Fin 19:35');
 });

@@ -8,9 +8,9 @@ const nativeControls = { number: 'number', input_number: 'number', climate: 'cli
 export function controlKind(config) {
   const domain = config.entity?.split('.')[0];
   const kind = nativeControls[domain] || (toggles.has(domain) ? 'toggle' : 'none');
-  if (config.controls === false || config.controls === 'none') return 'none';
+  if (config.controls === false) return 'none';
   if (domain === 'humidifier' && config.controls === 'humidity') return 'humidity';
-  if (!config.controls || ['auto', 'native'].includes(config.controls)) return kind;
+  if (!config.controls) return kind;
   return config.controls === kind ? kind : 'none';
 }
 

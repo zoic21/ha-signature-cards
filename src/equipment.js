@@ -13,7 +13,6 @@ import { compactStyles } from "./compact-styles.js";
 import { lightRgb, resolveAccent } from "./appearance.js";
 import { matchesVisibility } from "./visibility.js";
 const views = new WeakMap();
-const flag = (value) => ["true", "yes", "on", "1"].includes(String(value).trim().toLowerCase());
 const more = { action: "more-info" };
 const css =
   compactStyles +
@@ -43,11 +42,6 @@ ha-card:is(.hue-scene,.hue-brightness)::after{content:'';position:absolute;inset
 .brightness input::-moz-range-thumb{width:4px;height:24px;border:0;border-radius:4px;background:var(--primary-text-color)}
 @media(forced-colors:active){.brightness input,.brightness input::-webkit-slider-thumb{appearance:auto}}
 .group{padding:10px;display:grid;gap:8px;container-type:inline-size}
-.grid{display:grid;gap:6px;min-width:0}
-.grid.lights{grid-template-columns:repeat(4,minmax(0,1fr))}
-.grid.scenes{grid-template-columns:repeat(2,minmax(0,1fr))}
-@container(max-width:320px){.grid.lights{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.grid .hue-tile{border:1px solid var(--divider-color)}
 `;
 function trans(hass, fr, en) {
   return String(hass.language ?? hass.locale?.language ?? "fr").startsWith("fr")
@@ -73,18 +67,7 @@ function getView(root, kind) {
   return view;
 }
 function refreshBadge(view, config, hass) {
-  // A Hue grid can be configured without a main entity.
-  const ids = [
-    ...new Set(
-      [
-        ...collectEntityIds(config),
-        ...[
-          ...(Array.isArray(config.lights) ? config.lights : []),
-          ...(Array.isArray(config.scenes) ? config.scenes : []),
-        ].map((item) => asConfig(item).entity),
-      ].filter(Boolean),
-    ),
-  ];
+  const ids = collectEntityIds(config);
   view.badge ??= node("span", "badge-slot", view.card);
   const badge = makeAlertBadge(hass, config, ids);
   view.badge.replaceChildren(...(badge ? [badge] : []));
@@ -99,13 +82,7 @@ function animation(root, config, hass) {
   }
   if (view.raw !== config) {
     view.raw = config;
-    const configured = config.sub_buttons ?? config.sub_button;
-    const entries = Array.isArray(configured)
-      ? configured
-      : [...(configured?.main ?? []), ...(configured?.bottom ?? [])];
-    const buttons = entries
-      .flatMap((row) => row?.buttons ?? [row])
-      .map(asConfig);
+    const buttons = [...(config.sub_buttons ?? [])];
     if (
       !buttons.length &&
       config.entity?.startsWith("switch.")
@@ -130,7 +107,7 @@ function animation(root, config, hass) {
     });
     view.compact = {
       ...config,
-      controls: "none",
+      controls: false,
       sub_buttons: buttons,
     };
   }
@@ -163,32 +140,11 @@ function animation(root, config, hass) {
 }
 
 export function hueFlags(config, entity, hass) {
-  let available = config.available == null ? true : flag(config.available),
-    selected = config.selection_entity
-      ? hass?.states?.[config.selection_entity]?.state === String(config.selection_value ?? config.name ?? '')
-        && (!config.selection_light || hass?.states?.[config.selection_light]?.state === 'on')
-      : flag(config.selected);
-  if (config.status != null) {
-    try {
-      const data =
-        typeof config.status === "string"
-          ? JSON.parse(config.status)
-          : config.status;
-      available = flag(data?.available);
-      selected = flag(data?.selected);
-    } catch {
-      available = selected = false;
-    }
-  }
-  return {
-    available:
-      available &&
-      !!entity &&
-      entity.state !== "unavailable" &&
-      (entity.state !== "unknown" ||
-        String(config.entity).startsWith("scene.")),
-    selected,
-  };
+  const available = !!entity && entity.state !== 'unavailable'
+    && (entity.state !== 'unknown' || config.entity?.startsWith('scene.'));
+  const selected = !!config.selection_entity && hass?.states?.[config.selection_entity]?.state === config.name
+    && (!config.selection_light || hass?.states?.[config.selection_light]?.state === 'on');
+  return {available,selected};
 }
 export function huePalette(input) {
   const colors = (
@@ -368,53 +324,6 @@ function updateBrightness(v, host, config, hass) {
     tap_action: config.tap_action ?? more,
   });
 }
-function asConfig(value) {
-  return typeof value === "string" ? { entity: value } : (value ?? {});
-}
-function updateGroup(v, config, hass) {
-  const host = v.root.host;
-  if (!v.group) {
-    v.group = node("div", "group", v.card);
-    v.cells = new Map();
-  }
-  if (config.entity) {
-    v.brightness ??= brightness(v.group, host);
-    v.group.prepend(v.brightness.wrap);
-    updateBrightness(v.brightness, host, config, hass);
-  } else if (v.brightness) {
-    v.brightness.wrap.remove();
-    v.brightness = undefined;
-  }
-  let index = config.entity ? 1 : 0;
-  for (const [key, mode] of [
-    ["lights", "light"],
-    ["scenes", "scene"],
-  ]) {
-    const items = Array.isArray(config[key]) ? config[key].map(asConfig) : [];
-    if (!v[key]) v[key] = node("div", "grid " + key, v.group);
-    const grid = v[key];
-    grid.hidden = !items.length;
-    items.forEach((item, i) => {
-      const id = key + i;
-      let cell = v.cells.get(id);
-      if (!cell) {
-        cell = tile(grid, mode, ++index);
-        v.cells.set(id, cell);
-      } else cell.button.dataset.pinIndex = String(++index);
-      cell.button.hidden = !matchesVisibility(
-        hass,
-        item.visibility,
-        item.entity,
-      );
-      updateTile(cell, host, item, hass);
-    });
-    for (const [id, cell] of v.cells)
-      if (id.startsWith(key) && Number(id.slice(key.length)) >= items.length) {
-        cell.button.remove();
-        v.cells.delete(id);
-      }
-  }
-}
 export function renderHue(root, config, hass) {
   const mode = config.mode || "light";
   if (mode === "animation") {
@@ -426,8 +335,7 @@ export function renderHue(root, config, hass) {
   if (mode === "brightness") {
     v.control ??= brightness(v.card, host);
     updateBrightness(v.control, host, config, hass);
-  } else if (mode === "popup") updateGroup(v, config, hass);
-  else {
+  } else {
     v.tile ??= tile(v.card, mode === "scene" ? "scene" : "light");
     updateTile(v.tile, host, config, hass);
   }

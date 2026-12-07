@@ -182,10 +182,10 @@ test('Flow updates the affected meter and preserves independent alert, precision
   const observed = await page.evaluate(async () => {
     const card = document.createElement('signature-flow');
     const sensor = state => ({state,attributes:{unit_of_measurement:'W'}});
-    const states = {'sensor.pv':sensor('10.5'),'sensor.grid':sensor('17'),'sensor.meter_direction':sensor('80')};
+    const states = {'sensor.pv':sensor('10.5'),'sensor.grid':sensor('17')};
     const base = {language:'en',locale:{language:'en'},entities:{},states,connection:{}};
     card.setConfig({type:'custom:signature-flow',slots:{
-      1:{name:'Solar',primary:'sensor.pv',flow_entity:'sensor.meter_direction'},
+      1:{name:'Solar',primary:'sensor.pv'},
       2:{name:'Grid',primary:'sensor.grid'},
     }});
     card.hass = base; document.body.append(card);
@@ -208,11 +208,11 @@ test('Flow updates the affected meter and preserves independent alert, precision
     await patch({states:updatedStates});
     const alert = Boolean(pv.querySelector('.signature-alert-badge'));
     await patch({entities:{'sensor.pv':{display_precision:1}},locale:{language:'fr',number_format:'space_comma'},
-      states:{...updatedStates,'sensor.meter_direction':sensor('-80'),'sensor.alert_manager_main_active':{state:'0',attributes:{alerts:[]}}}});
+      states:{...updatedStates,'sensor.pv':sensor('-80'),'sensor.alert_manager_main_active':{state:'0',attributes:{alerts:[]}}}});
     const result = {untouchedWrites, gridValue, alert, resolved:!pv.querySelector('.signature-alert-badge'),
       pvValue:pv.querySelector('.sf-value').textContent, direction:root.querySelector('.sf-edge').dataset.direction};
     card.remove();
     return result;
   });
-  assert.deepEqual(observed,{untouchedWrites:0,gridValue:'18 W',alert:true,resolved:true,pvValue:'10,5 W',direction:'-1'});
+  assert.deepEqual(observed,{untouchedWrites:0,gridValue:'18 W',alert:true,resolved:true,pvValue:'-80,0 W',direction:'-1'});
 });

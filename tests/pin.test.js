@@ -27,7 +27,7 @@ test('protection filters HA accounts and preserves one-based original sub-button
 
 test('PIN guard is local to the configured host and an exempt account needs no modal', () => {
   const host = Object.assign(new EventTarget(),{isConnected:true});
-  const options = {signature_pin:{users:['tablet'],code:'0073'}};
+  const options = {pin:{users:['tablet'],code:'0073'}};
   const hass = {user:{id:'owner'},connection:{}};
   const node = {dataset:{pinIndex:'1'},parentNode:host};
   installPin(host, options, hass);

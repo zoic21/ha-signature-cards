@@ -10,9 +10,9 @@ const hass = {
     'sensor.water':{state:'0.013', attributes:{unit_of_measurement:'m³/min'}},
     'sensor.bad':{state:'unavailable', attributes:{unit_of_measurement:'kW'}},
   },
-  entities:{'sensor.pv':{display_precision:1}},
+  entities:{'sensor.pv':{display_precision:1},'sensor.water':{display_precision:3}},
 };
-const direct = {primary:'sensor.pv', secondary:'sensor.water', secondary_unit:'L/min', secondary_scale:1000, secondary_precision:1};
+const direct = {primary:'sensor.pv', secondary:'sensor.water'};
 const primary = flowMeasurement(hass, direct, direct, 'primary');
 const options = {imports:['sensor.grid'], solar:['sensor.pv'], discharges:['sensor.out'],
   charges:['sensor.in'], exports:['sensor.export']};
@@ -24,7 +24,7 @@ const totals = (grid, pv, discharge, charge, exported) => new Map([
 test('flow uses independent HA-formatted primary/secondary measurements and honest missing states', () => {
   assert.deepEqual([primary.entity, primary.value, primary.unit], ['sensor.pv','-2,4','kW']);
   const secondary = flowMeasurement(hass, direct, direct, 'secondary');
-  assert.deepEqual([secondary.value, secondary.unit], ['13,0','L/min']);
+  assert.deepEqual([secondary.value, secondary.unit], ['0,013','m³/min']);
   for (const id of ['sensor.bad', 'sensor.missing']) {
     const cfg = {primary:id, secondary:id};
     assert.equal(flowMeasurement(hass,cfg,cfg,'primary').value, '—');
@@ -40,19 +40,18 @@ test('Jinja metadata and native actions follow first source; templates never ani
   assert.equal(flowTemplateEntity('Fixed text'), undefined);
   const primary = flowMeasurement(hass, {primary:'13 L/min'}, {primary:expr}, 'primary');
   assert.equal(primary.value, '13 L/min');
-  assert.equal(flowMotion(hass, {}, {}, primary).direction, 0);
-  assert.equal(flowMotion(hass, {flow_entity:'sensor.pv'}, {}, primary).direction, -1);
+  assert.equal(flowMotion({}, {}, primary).direction, 0);
   const secondary = flowMeasurement(hass, {secondary:{text:'13',entity:'sensor.water'}}, {secondary:expr}, 'secondary');
   assert.equal(secondary.value, '13');
 });
 
 test('negative flows, per-slot inversion, scaling, units and deadband match Bubble', () => {
-  assert.deepEqual(flowMotion(hass, {}, {}, primary), {direction:-1,speed:24,demand:2});
-  assert.equal(flowMotion(hass, {invert_flow:true}, {}, primary).direction, 1);
-  assert.equal(flowMotion(hass, {animate:false}, {}, primary).direction, 0);
-  assert.equal(flowMotion(hass, {}, {deadband:2.4}, primary).direction, 0);
-  assert.equal(flowMotion(hass, {flow_entity:'sensor.bad'}, {}, primary).direction, 0);
-  assert.deepEqual(flowMotion(hass, {flow_scale:1000, flow_unit:'W', animation:{reference:2400}}, {animation:{speed:30,max_arrows:4}}, primary),
+  assert.deepEqual(flowMotion({}, {}, primary), {direction:-1,speed:24,demand:2});
+  assert.equal(flowMotion({invert_flow:true}, {}, primary).direction, 1);
+  assert.equal(flowMotion({animate:false}, {}, primary).direction, 0);
+  assert.equal(flowMotion({deadband:2.4}, {}, primary).direction, 0);
+  assert.equal(flowMotion({}, {}, {...primary,state:hass.states['sensor.bad']}).direction, 0);
+  assert.deepEqual(flowMotion({primary_scale:1000, primary_unit:'W', animation:{reference:2400}}, {animation:{speed:30,max_arrows:4}}, primary),
     {direction:-1,speed:30,demand:4});
 });
 

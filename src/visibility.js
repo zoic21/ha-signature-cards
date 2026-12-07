@@ -136,11 +136,9 @@ export function watchControlVisibility(config, connection, refresh) {
     if (!value || typeof value !== 'object') return;
     if (Array.isArray(value)) { value.forEach(item => walk(item,parentEntity)); return; }
     const entity = value.entity || parentEntity;
-    visit(value.visibility ?? value.conditions,entity);
-    for (const key of ['main','bottom','group','buttons','sub_buttons','sub_button','information'])
-      walk(value[key],entity);
+    visit(value.visibility,entity);
   }
-  for (const key of ['sub_buttons','sub_button','information']) walk(config[key],config.entity);
+  for (const key of ['sub_buttons','information']) walk(config[key],config.entity);
   return () => {
     for (const key of keys) {
       const entry = pool.get(key);

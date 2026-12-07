@@ -1,5 +1,7 @@
 # Passer des modules Bubble à Signature Cards
 
+Ce guide décrit le passage aux cartes de la série 1.x. Les options de la version actuelle sont dans le [guide des cartes](familles.md).
+
 Chaque carte Signature possède un type YAML indiqué ci-dessous. Les blocs `pin` et `reactions` s’appliquent à la carte qui les porte. Pour des cartes Signature 1.x, consultez le [tableau de correspondance des types](familles.md).
 
 ## Correspondance des douze modules

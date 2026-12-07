@@ -18,17 +18,8 @@ function clamp(value, fallback, min, max) {
   return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
 }
 
-export function footerOptions(config) {
-  return {
-    width: clamp(config.footer_width,420,120,2400), bottom: clamp(config.footer_bottom_offset,16,0,500),
-    margin: clamp(config.mobile_margin,24,0,48), blur: clamp(config.blur,18,0,32),
-    opacity: clamp(config.opacity,45,0,100)
-  };
-}
-
 function pathFor(item) {
-  if (item.tap_action !== undefined) return item.tap_action?.action === "navigate" ? item.tap_action.navigation_path : undefined;
-  return item.path;
+  return item.tap_action?.action === "navigate" ? item.tap_action.navigation_path : undefined;
 }
 
 // Prefer a configured view when several destinations belong to the same dashboard.
@@ -48,25 +39,9 @@ export function activeRoute(items, current) {
   return group;
 }
 
-function flatten(list) {
-  if (!Array.isArray(list)) return [];
-  return list.flatMap(raw => {
-    if (typeof raw === "string") return [{entity:raw}];
-    if (!raw || typeof raw !== "object") return [];
-    if (!Array.isArray(raw.group)) return [raw];
-    return flatten(raw.group).map(item => ({...item, visibility:[...(raw.visibility || []), ...(item.visibility || [])]}));
-  });
-}
-
 export function structureItems(config) {
-  const isNav = cardKind(config) === "navigation";
-  const list = isNav ? config.items ?? config.sub_button?.bottom : config.sub_buttons ?? config.sub_button?.main ?? config.sub_button;
-  const styles = config.sub_button_styles || {};
-  return flatten(list).map((item, index) => {
-    const styled = {...(styles[item.css_class] ?? styles[index + 1]), ...item};
-    const tap = styled.tap_action ?? (styled.path ? {action:"navigate",navigation_path:styled.path} : styled.entity ? moreInfo : none);
-    return {...styled, tap_action:tap};
-  });
+  const list = cardKind(config) === "navigation" ? config.items : config.sub_buttons;
+  return (list ?? []).filter(Boolean).map(item => ({...item,tap_action:item.tap_action ?? (item.entity ? moreInfo : none)}));
 }
 
 function navigationContext(host) {
@@ -233,7 +208,7 @@ function updateRow(view,row,item,nav,index) {
   const {hass,root,config} = view;
   const id = item.entity;
   const entity = hass.states?.[id];
-  const selects = !nav && /^(input_select|select)\./.test(id) && (item.type === "select" || item.select_attribute === "options");
+  const selects = !nav && /^(input_select|select)\./.test(id) && item.type === "select";
   selectRow(view,row,selects);
   row.item = item;
   row.control.dataset.pinIndex = String(index + 1);
@@ -257,12 +232,12 @@ function updateRow(view,row,item,nav,index) {
   } else surface.removeAttribute('data-feedback');
   if (row.selector) row.selector.el.dataset.pinIndex = row.control.dataset.pinIndex;
   const name = item.name ?? entity?.attributes?.friendly_name ?? "";
-  const reading = item.show_state || item.show_attribute || item.attribute || selects
+  const reading = item.show_state || item.attribute || selects
     ? subButtonReading(hass,id,item) : "";
-  const caption = [item.show_name === true || (!nav && item.show_name !== false && item.name) ? name : "",reading].filter(Boolean).join(" · ");
+  const caption = [!nav && (item.show_name === true || item.show_name !== false && item.name) ? name : "",reading].filter(Boolean).join(" · ");
   text(row.caption,caption);
   row.caption.hidden = !caption;
-  const label = [name || (nav ? item.path || item.tap_action?.navigation_path : id) || "", reading].filter(Boolean).join(" · ") || item.icon || "—";
+  const label = [name || (nav ? item.tap_action?.navigation_path : id) || "", reading].filter(Boolean).join(" · ") || item.icon || "—";
   row.control.setAttribute("aria-label",label); row.control.title = label;
   updateGlyph(row.art,hass,id,item);
   row.control.classList.toggle("metric", view.variant === "section" && item.type === "metric");
@@ -349,12 +324,9 @@ function paint(view) {
     card.hidden = !visible.length && !editing;
     view.empty.hidden = !!visible.length;
     if (!visible.length && editing) text(view.empty,(hass.language || "en").startsWith("fr") ? "Ajouter une destination" : "Add a destination");
-    const options = footerOptions(config);
-    for (const [k,v] of Object.entries(options)) card.style.setProperty("--"+k,k === "opacity" ? v+"%" : v+"px");
     const floating = !editing && !card.hidden;
-    if (view.floating !== floating || view.bottom !== options.bottom) {
+    if (view.floating !== floating) {
       view.floating = floating;
-      view.bottom = options.bottom;
       syncNavigationSpace(view);
     }
     syncRoute(view);

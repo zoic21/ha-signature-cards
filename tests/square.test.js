@@ -2,18 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { squareCornerBadge, squareSubButtons } from '../src/square.js';
 
-test('Square resolves named and numbered sub-button styles, preserving local options and indices', () => {
-  const config = {
-    entity:'sensor.test_value',
-    sub_buttons:[null, {css_class:'reading',icon_color:'orange'}, 'switch.test_badge'],
-    sub_button_styles:{reading:{type:'badge',icon_color:'green'}, 2:{type:'switch'}, 3:{color:'red'}}
-  };
-  const snapshot = structuredClone(config);
-  assert.deepEqual(squareSubButtons(config), [
-    {entity:'sensor.test_value', index:1, css_class:'reading', type:'badge', icon_color:'orange'},
-    {entity:'switch.test_badge', index:2, color:'red'}
+test('Square uses inline sub-button options and preserves the original indices', () => {
+  const config = {entity:'sensor.test_value',sub_buttons:[
+    null,{css_class:'reading',type:'badge',icon_color:'orange'},{entity:'switch.test_badge',color:'red'},
+  ]};
+  assert.deepEqual(squareSubButtons(config),[
+    {entity:'sensor.test_value',index:1,css_class:'reading',type:'badge',icon_color:'orange'},
+    {entity:'switch.test_badge',index:2,color:'red'},
   ]);
-  assert.deepEqual(config,snapshot);
 });
 
 test('Square without sub-buttons reserves no space for controls', () => {

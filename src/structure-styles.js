@@ -61,6 +61,7 @@ ${selectorStyles}
   .page .group>.item {flex:1 0 0;min-width:max-content}
 }
 .structure-nav {
+  --width:420px;--bottom:16px;--margin:24px;--blur:18px;--opacity:45%;
   --radius:var(--signature-card-border-radius,22px);--rim:color-mix(in srgb,var(--surface) 90%,#fff);
   display:block;position:fixed;z-index:3;inset-block-end:max(var(--bottom),env(safe-area-inset-bottom,0px));
   left:calc(var(--panel-left,0px) + var(--panel-width,100vw)/2);transform:translateX(-50%);

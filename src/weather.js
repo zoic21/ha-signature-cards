@@ -70,7 +70,7 @@ function createWeather(root) {
   r.scheduleClock = () => {
     clearTimeout(r.clockTimer);
     if (r.disposed || document.hidden) return;
-    const unit = r.layout === 'strip' && r.options.show_clock !== false ? 60000 : 3600000;
+    const unit = r.layout === 'strip' ? 60000 : 3600000;
     r.clockTimer = setTimeout(() => { r.render(true); r.scheduleClock(); }, unit - Date.now() % unit + 20);
   };
   r.visibility = () => { if (!document.hidden) r.render(true); r.scheduleClock(); };
@@ -106,20 +106,11 @@ function createWeather(root) {
     });
   };
   r.readCurrent = key => {
-    const source = r.options.local?.[key];
-    const cfg = typeof source === 'string' ? {entity:source} : source || {};
-    const state = source !== undefined ? r.hass.states[cfg.entity] : r.weather;
-    const raw = !available(state) ? null : source !== undefined ?
-      (cfg.attribute ? state.attributes?.[cfg.attribute] : state.state) : (key === 'condition' ? state.state : state.attributes?.[key]);
-    const unitKey = key === 'temperature' || key === 'apparent_temperature' ? 'temperature_unit' :
-      key === 'wind_speed' || key === 'wind_gust_speed' ? 'wind_speed_unit' : key === 'precipitation' ? 'precipitation_unit' : key === 'pressure' ? 'pressure_unit' : '';
-    const defaults = {humidity:'%',uv_index:'',wind_bearing:'°'};
-    const unit = cfg.unit ?? (source !== undefined && !cfg.attribute ? state?.attributes?.unit_of_measurement : null) ??
-      state?.attributes?.[unitKey] ?? defaults[key] ?? r.weather?.attributes?.[unitKey] ?? '';
-    const value = key === 'condition' ? (raw == null ? null : String(raw)) :
-      key === 'wind_bearing' && numeric(raw) === null && raw != null && String(raw).trim() ? String(raw) : numeric(raw);
-    return {value:value === null || typeof value === 'string' ? value : value*(numeric(cfg.scale) ?? 1),unit,
-      entity:source !== undefined ? cfg.entity : r.entity,precision:cfg.precision};
+    const state = r.weather;
+    const raw = !available(state) ? null : key === 'condition' ? state.state : state.attributes?.[key];
+    const unitKey = {temperature:'temperature_unit',humidity:'',wind_speed:'wind_speed_unit'}[key];
+    const unit = state?.attributes?.[unitKey] ?? (key === 'humidity' ? '%' : '');
+    return {value:key === 'condition' ? raw : numeric(raw),unit,entity:r.entity};
   };
   r.format = (value, digits = 0) => {
     if (value === null) return '—';
@@ -153,12 +144,11 @@ function createWeather(root) {
     wind_gust_speed:'weather-windy',wind_bearing:'compass-outline',precipitation:'weather-rainy',uv_index:'sun-wireless-outline'};
   r.render = (force = false) => {
     if (r.disposed) return;
-    const locals = Object.values(r.options.local || {}).map(source => r.hass.states[typeof source === 'string' ? source : source?.entity]);
     const now = new Date();
     const state = r.layout === 'strip' && r.options.message_entity ? r.hass.states[r.options.message_entity]?.state?.trim() : '';
     const messageText = state && state !== 'unknown' && state !== 'unavailable' ? state : '';
     const inputs = [messageText,r.optionsKey,r.weather,r.language,r.numberFormat,r.timeZone,r.hass.locale?.time_format,r.hass.config?.unit_system?.temperature,
-      r.forecasts[r.period],r.period,r.phase,r.selected,Math.floor(now.getTime()/3600000),...locals];
+      r.forecasts[r.period],r.period,r.phase,r.selected,Math.floor(now.getTime()/3600000)];
     if (!force && r.inputs && inputs.length === r.inputs.length && inputs.every((value,i) => value === r.inputs[i])) return;
     r.inputs = inputs;
     canvas.classList.toggle('message-slot', r.layout === 'strip' && !!r.options.message_entity);
@@ -170,13 +160,13 @@ function createWeather(root) {
       const icon = birthday ? 'mdi:cake-variant-outline' : 'mdi:message-text-outline';
       if (messageIcon.icon !== icon) messageIcon.icon = icon;
     }
-    clock.hidden = r.layout !== 'strip' || r.options.show_clock === false;
+    clock.hidden = r.layout !== 'strip';
     if (!clock.hidden) {
       text(clockTime, r.date(now, 'hour'));
       clockTime.dateTime = now.toISOString();
       text(clockDate, r.date(now, 'shortdate'));
     }
-    const showCurrent = r.layout !== 'strip' && (r.options.show_current ?? (r.layout === 'summary' || Object.keys(r.options.local || {}).length > 0));
+    const showCurrent = r.layout !== 'strip' && (r.options.show_current ?? (r.layout === 'summary'));
     r.current.hidden = !showCurrent;
     canvas.style.height = r.layout === 'strip' && Number.isFinite(r.options.strip_height) ? r.options.strip_height+'px' : '';
     attr(canvas,'data-layout',r.layout); attr(canvas,'aria-label',r.options.name || r.configName || r.labels.weather);
@@ -184,14 +174,11 @@ function createWeather(root) {
       const temp = r.readCurrent('temperature'), currentCondition = r.readCurrent('condition');
       text(r.name,r.options.name || r.configName || r.weather?.attributes?.friendly_name || r.labels.weather);
       text(r.condition,r.conditionName(currentCondition.value)); r.icon(r.currentIcon,currentCondition.value);
-      text(r.temperatureValue,r.format(temp.value,temp.precision ?? r.options.current_precision ?? 1));
+      text(r.temperatureValue,r.format(temp.value,1));
       text(r.temperatureUnit,temp.value === null ? '' : temp.unit);
       r.temperatureEntity = temp.entity; attr(r.temperature,'aria-label',r.labels.temperature+' · '+r.temperatureValue.textContent+' '+r.temperatureUnit.textContent);
     }
-    const metricKeys = Array.isArray(r.options.current_metrics) ? r.options.current_metrics :
-      Object.keys(r.options.local || {}).filter(key => measurementIcons[key]);
-    if (!metricKeys.length && !Array.isArray(r.options.current_metrics)) metricKeys.push('humidity','wind_speed');
-    const selectedMetrics = new Set(metricKeys.filter(key => measurementIcons[key]));
+    const selectedMetrics = new Set(['humidity','wind_speed']);
     const metricOrder = [...selectedMetrics].join('|');
     Object.entries(r.metricNodes).forEach(([key,node]) => { node.el.hidden = !showCurrent || !selectedMetrics.has(key); });
     for (const key of selectedMetrics) {
@@ -204,10 +191,10 @@ function createWeather(root) {
       }
       const measurement = r.readCurrent(key);
       // Omit unsupported provider attributes; keep an unavailable configured local sensor visible.
-      node.el.hidden = !showCurrent || (r.options.local?.[key] === undefined && measurement.value === null);
+      node.el.hidden = !showCurrent || measurement.value === null;
       node.entity = measurement.entity;
       text(node.value,typeof measurement.value === 'string' ? measurement.value :
-        r.format(measurement.value,measurement.precision ?? (key === 'precipitation' ? 1 : 0))+(measurement.value === null || !measurement.unit ? '' : ' '+measurement.unit));
+        r.format(measurement.value,0)+(measurement.value === null || !measurement.unit ? '' : ' '+measurement.unit));
       attr(node.el,'aria-label',r.labels[key]+' · '+node.value.textContent); attr(node.el,'title',r.labels[key]);
       if (r.metricOrder !== metricOrder) r.metrics.appendChild(node.el);
     }
@@ -311,7 +298,6 @@ export function renderWeather(root, config, hass) {
     views.set(root, runtime);
   }
   const lastLayout = runtime.layout;
-  const lastClock = runtime.options?.show_clock;
   runtime.hass = hass;
   runtime.options = config;
   runtime.configName = config.name;
@@ -365,5 +351,5 @@ export function renderWeather(root, config, hass) {
   runtime.optionsKey = config;
   runtime.subscribe(); runtime.render();
   updateWeatherAlert(runtime, hass, config);
-  if (newView || lastLayout !== runtime.layout || lastClock !== config.show_clock) runtime.scheduleClock();
+  if (newView || lastLayout !== runtime.layout) runtime.scheduleClock();
 }

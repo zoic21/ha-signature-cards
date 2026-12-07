@@ -37,7 +37,7 @@ function dependencies(config, kind) {
     if (value.condition === "location") location = true;
     if (value.condition === "screen" && typeof value.media_query === "string") queries.add(value.media_query);
     for (const [field, child] of Object.entries(value)) {
-      if (["pin","reactions","signature_pin","signature_reactions"].includes(field)) continue;
+      if (["pin","reactions"].includes(field)) continue;
       if (validEntity(child)) ids.add(child);
       else if (typeof child === "object") walk(child);
     }
@@ -154,16 +154,6 @@ class SignatureCard extends HTMLElement {
       this._templateChanged = false;
       this._renderConfig = this._fields.length ? structuredClone(this._templates.config) : this._config;
       if (this._fields.length) retainTemplateEntities(this._config, this._renderConfig);
-    }
-    // A constructed sheet remains scoped to this instance across renderer remounts.
-    const styles = this._renderConfig.styles || "";
-    if (styles !== this._styles) {
-      this._styles = styles;
-      if (styles || this._sheet) {
-        this._sheet ??= new CSSStyleSheet();
-        this._sheet.replaceSync(styles);
-        this.shadowRoot.adoptedStyleSheets = styles ? [this._sheet] : [];
-      }
     }
     this._last = hass;
     renderers[kind](this.shadowRoot, this._renderConfig, hass, this._config);

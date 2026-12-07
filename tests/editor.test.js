@@ -62,8 +62,6 @@ test('cold editor loads the native form once across concurrent opens and reuses 
 
 test('secondary entity and text can be picked, edited or cleared without losing existing details', () => {
   const secondary = {secondary:'sensor.humidity'};
-  const withAttribute = editField(secondary,'secondary_attribute','friendly_name');
-  assert.deepEqual(withAttribute.secondary,{entity:'sensor.humidity',attribute:'friendly_name'});
   assert.equal(editField(secondary,'secondary_entity','').secondary,undefined);
   const old = {secondary:{entity:'sensor.humidity',prefix:'~'}};
   const text = editField(old,'secondary_text','Surveillance');
