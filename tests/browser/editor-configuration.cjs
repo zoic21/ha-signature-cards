@@ -209,14 +209,12 @@ test('simplified editors show active settings for each presentation', {skip:!sou
     };
     return {
       compact:open({type:'custom:signature-compact',entity:'sensor.temperature'}),
-      history:open({type:'custom:signature-daily-history',entity:'sensor.energy'}),
       hue:open({type:'custom:signature-hue',mode:'scene',entity:'scene.evening'}),
       header:open({type:'custom:signature-header',name:'Maison',variant:'page'}),
     };
   });
   assert.ok(fields.compact.fields.includes('precision'));
   assert.ok(!fields.compact.fields.includes('styles'));
-  assert.ok(!fields.history.fields.some(k=>['icon','tap_action','alert_badge'].includes(k)));
   assert.ok(fields.hue.fields.includes('selection_entity'));
   assert.ok(!fields.hue.fields.some(k=>['icon','show_icon','show_state','selected'].includes(k)));
   assert.ok(fields.header.sections.includes('reactions'));

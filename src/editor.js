@@ -560,7 +560,7 @@ class SignatureCardEditor extends HTMLElement {
     const nav = kind === 'navigation';
     const listKey = activities || nav ? 'items' : 'sub_buttons';
     const basicTile = ['compact','square'].includes(kind);
-    const dataView = ['weather','wind_rose','flow','daily_history'].includes(kind);
+    const dataView = ['weather','wind_rose','flow'].includes(kind);
     if (!activities) this._draft = undefined;
     const list = config[listKey];
     const measurements = new Map();
@@ -595,7 +595,7 @@ class SignatureCardEditor extends HTMLElement {
       const t = key => labels[key][this._language];
       if (activities) this._form(body,['name','hide_empty'],read,save);
       else if (nav || kind === 'flow') this._form(body,['name'],read,save);
-      else if (['daily_history','weather','wind_rose'].includes(kind)) this._form(body,['entity','name'],read,save);
+      else if (['weather','wind_rose'].includes(kind)) this._form(body,['entity','name'],read,save);
       else if (kind === 'header' && !config.entity) this._form(body,['name','icon'],read,save);
       else if (kind === 'hue' && config.mode === 'scene') this._form(body,['entity','name'],read,save);
       else this._form(body,['entity','name','icon'],read,save);
@@ -612,7 +612,7 @@ class SignatureCardEditor extends HTMLElement {
         this._form(appearance,fields.filter(name => name !== 'color_thresholds'),read,save);
         if (fields.includes('color_thresholds')) this._thresholds(appearance,kind,read,save);
       }
-      if (!activities && !nav && kind !== 'daily_history') this._form(this._details(body,t('actions'),'actions'),kind === 'panel' ? [...actions,'value_tap_action'] : actions,read,save);
+      if (!activities && !nav) this._form(this._details(body,t('actions'),'actions'),kind === 'panel' ? [...actions,'value_tap_action'] : actions,read,save);
       if (kind === 'compact') {
         const controls = this._details(body,t('controls'),'compact-controls');
         this._form(controls,['commands_only','presence_indicators','control_layout','sub_button_layout','sub_button_columns','sub_buttons_position','flat_button_padding'],read,save);
@@ -620,10 +620,8 @@ class SignatureCardEditor extends HTMLElement {
         this._nested(controls,'fill',kind,read,save,['enabled','reference_entity','max']);
         this._nested(controls,'icon_actions',kind,read,save,['label',...actions]);
       }
-      if (kind !== 'daily_history') {
-        const alerts = this._details(body,this._language ? 'Alerts' : 'Alertes','alert-manager');
-        this._form(alerts,['alert_badge'],read,save);
-      }
+      const alerts = this._details(body,this._language ? 'Alerts' : 'Alertes','alert-manager');
+      this._form(alerts,['alert_badge'],read,save);
       const usesButtons = !dataView && (kind !== 'hue' || config.mode === 'animation');
       if (usesButtons) this._list(body,listKey,measurements);
       for (const option of [...(showPin ? ['pin'] : []),...(showReactions ? ['reactions'] : [])]) {

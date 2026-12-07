@@ -49,30 +49,6 @@ test('icon gestures, options and a terminal range value survive state changes', 
   assert.equal(await first.locator('output').innerText(),'Auto');
 });
 
-test('daily history reads only on opening, shows positive days and expands the table', {skip:!source}, async t => {
-  const page = await fixture(t,{prepare:null});
-  await page.setContent('<signature-daily-history></signature-daily-history>');
-  await page.addScriptTag({path:path.resolve(__dirname,'../../dist/ha-signature-cards.js'),type:'module'});
-  await page.evaluate(() => {
-    const card = document.querySelector('signature-daily-history');
-    card.setConfig({type:'custom:signature-daily-history',entity:'sensor.energy',name:'Energy',popup:'#details',visible_rows:2,positive_only:true});
-    window.requests = [];
-    card.hass = {connection:{},config:{time_zone:'Europe/Paris'},states:{},callWS:async message => {
-      requests.push(message);
-      if (message.statistic_id) return {change:12};
-      const end = Date.parse(message.end_time);
-      return {'sensor.energy':[0,1,2,3].map((n) => ({start:end-(n+1)*86400000,change:n}))};
-    }};
-  });
-  await page.waitForTimeout(20);
-  assert.equal(await page.evaluate(()=>requests.length),0);
-  await page.evaluate(()=>{location.hash='details';});
-  await page.waitForFunction(()=>document.querySelector('signature-daily-history').shadowRoot.querySelector('tbody').rows.length===2);
-  assert.equal(await page.evaluate(()=>requests.length),2);
-  await page.locator('button.toggle').click();
-  assert.equal(await page.locator('tbody tr').count(),4);
-});
-
 test('two cards share a template subscription and show a sub-button on the first true result', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
   await page.setContent('<signature-compact></signature-compact><signature-compact></signature-compact>');

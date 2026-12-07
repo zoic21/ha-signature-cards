@@ -16,7 +16,6 @@ Pour convertir une carte Signature 1.x, repérez son ancien `layout`. Si elle co
 | Signature Météo | `custom:signature-weather` | `weather` |
 | Signature Rose des vents | `custom:signature-wind-rose` | `wind_rose` |
 | Signature Flux | `custom:signature-flow` | `flow` |
-| Signature Historique journalier | `custom:signature-daily-history` | `daily_history` |
 | Signature Hue | `custom:signature-hue` | `preset: hue` |
 
 L’éditeur permet d’ajouter et d’ordonner les activités, les destinations de navigation et les sous-boutons. Pour ouvrir une vue ou une popup depuis un sous-bouton, donnez-lui un nom ou une icône et configurez son appui. L’entité est facultative. Pour modifier un ensemble avancé, comme une planche d’illustrations, ouvrez **Afficher l’éditeur de code** sur la même carte.
@@ -194,7 +193,7 @@ show_period_buttons: true
 
 Les périodes proposées sont 1 h, 24 h et 7 jours (`hours: 168`). Les données viennent de l’historique Home Assistant. Un capteur exclu de l’historique ou récemment créé peut laisser la période vide ou partielle.
 
-## Flux et historique
+## Flux
 
 ### Schéma de flux
 
@@ -216,20 +215,6 @@ slots:
 ```
 
 Cet exemple utilise la même puissance synthétique aux deux extrémités. Affectez les capteurs correspondant à vos points de mesure. Chaque position accepte une mesure `primary`, une valeur `secondary` et des actions. `flow_entity` peut fournir le sens de circulation indépendamment du texte affiché. `invert_flow` inverse le sens et `deadband` arrête les flèches autour de zéro. `height` règle la hauteur du schéma à trois rangées entre 280 et 600 px.
-
-### Historique journalier
-
-Indiquez un capteur cumulatif suivi par Recorder. Le tableau affiche la variation de chaque jour et permet de déplier les lignes supplémentaires. Le champ `popup` limite les requêtes à l’ouverture du fragment indiqué.
-
-```yaml
-type: custom:signature-daily-history
-entity: sensor.compteur_eau
-name: Consommation d’eau
-days: 14
-visible_rows: 5
-value_label: Volume
-unit: L
-```
 
 ## Badges, PIN et réactions
 

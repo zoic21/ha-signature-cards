@@ -4,7 +4,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const signatureCards = ':is(' + [
   'compact','square','room','panel','activities','header','navigation','weather','wind-rose','flow',
-  'daily-history','hue',
+  'hue',
 ].map(kind => 'signature-' + kind).join(',') + ')';
 const crypto = require('node:crypto');
 const { chromium } = require('playwright');

@@ -40,14 +40,6 @@ export function dataSections(layout) {
       section('main','','',root,[field('height','Hauteur à trois rangées (px)','Three-row height (px)',num(280,600))]),
       ...slots.map(([fr,en],i) => section('slot'+(i+1), (i+1)+' · '+fr,(i+1)+' · '+en,['slots',String(i+1)],slotFields)),
     ];
-    case 'daily_history': return [
-      section('main','','',root,[field('days','Nombre de jours','Days',num(1,366)),
-        field('visible_rows','Lignes visibles','Visible rows',num(1,366)),
-        field('positive_only','Valeurs positives uniquement','Positive values only',toggle),
-        field('value_label','Titre de la colonne de valeur','Value column title'),field('unit','Unité','Unit'),
-        field('units','Conversion des unités Recorder','Recorder unit conversion',{object:{}}),
-        field('popup','Fragment de la popup','Popup hash')]),
-    ];
     case 'weather': return [
       section('main','','',root,[
         field('presentation','Présentation météo','Forecast display',choice([

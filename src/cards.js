@@ -9,7 +9,6 @@ export const cards = {
   weather: ['Météo', 'Weather', 'Conditions et prévisions météo.', 'Current weather and forecasts.'],
   wind_rose: ['Rose des vents', 'Wind Rose', 'Historique des directions et vitesses du vent.', 'History of wind directions and speeds.'],
   flow: ['Flux', 'Flow', 'Schéma des flux instantanés.', 'Diagram of instantaneous flows.'],
-  daily_history: ['Historique journalier', 'Daily History', 'Variations quotidiennes d’un compteur.', 'Daily changes of a cumulative sensor.'],
   hue: ['Hue', 'Hue', 'Commandes de lumières, scènes et animations.', 'Light, scene and animation controls.'],
 };
 
@@ -25,7 +24,6 @@ export function stubConfig(kind, hass, entities = [], fallback = []) {
   const domain = name => ids.find(id => id.startsWith(name + '.'));
   const byClass = name => ids.find(id => states[id]?.attributes?.device_class === name);
   const withEntity = (entity, key = 'entity') => entity ? {[key]:entity} : {};
-  const cumulative = id => id.startsWith('sensor.') && ['total', 'total_increasing'].includes(states[id]?.attributes?.state_class);
   switch (kind) {
     case 'compact': return withEntity(entities.find(entityId) ?? domain('sensor') ?? ids[0]);
     case 'square':
@@ -46,7 +44,6 @@ export function stubConfig(kind, hass, entities = [], fallback = []) {
       const power = byClass('power');
       return power ? {slots:{2:{primary:power}}} : {};
     }
-    case 'daily_history': return withEntity(ids.find(cumulative));
     case 'hue': return withEntity(domain('light'));
   }
 }

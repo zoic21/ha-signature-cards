@@ -7,7 +7,6 @@ import {collectEntityIds} from '../src/alerts.js';
 
 test('card types determine validation and grid behaviour', () => {
   assert.equal(cardKind({type:'custom:signature-hue'}),'hue');
-  assert.equal(cardKind({type:'custom:signature-daily-history'}),'daily_history');
   const range = {entity:'input_number.limit',min:0,max:10};
   assert.doesNotThrow(() => validateConfig({type:'custom:signature-hue',mode:'animation',range}));
   assert.throws(() => validateConfig({type:'custom:signature-card',layout:'compact'}), /invalid card type/);
@@ -29,7 +28,6 @@ test('card defaults select compatible entities and work without available entiti
   assert.deepEqual(stubConfig('weather',hass,['sensor.temperature']),{entity:'weather.house'});
   assert.deepEqual(stubConfig('hue',hass),{entity:'light.entry'});
   assert.deepEqual(stubConfig('room',hass),{temperature_entity:'sensor.temperature'});
-  assert.deepEqual(stubConfig('daily_history',hass),{entity:'sensor.meter'});
   assert.deepEqual(stubConfig('weather',{}),{});
   assert.deepEqual(stubConfig('activities',{}),{items:[]});
 });

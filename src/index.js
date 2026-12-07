@@ -1,5 +1,4 @@
 import {watchControlVisibility} from './visibility.js';
-import { renderHistory, disposeHistory } from "./daily-history.js";
 import { renderCompact, disposeCompact } from "./compact.js";
 import { renderSquare } from "./square.js";
 import { renderActivities, disposeActivities } from "./activities.js";
@@ -17,11 +16,11 @@ import { installPin, disposePin } from "./pin.js";
 import { updateReactions, disposeReactions } from "./reactions.js";
 import { cards, cardTag, stubConfig, validateConfig, gridOptions } from "./cards.js";
 
-const renderers = {daily_history:renderHistory, compact:renderCompact, square:renderSquare, activities:renderActivities,
+const renderers = {compact:renderCompact, square:renderSquare, activities:renderActivities,
   room:renderRoom, panel:renderPanel, header:renderHeader, navigation:renderNavigation,
   weather:renderWeather, wind_rose:renderWindRose, flow:renderFlow,
   hue:renderHue};
-const disposers = {daily_history:disposeHistory, compact:disposeCompact, activities:disposeActivities, room:disposeTiles, panel:disposeTiles,
+const disposers = {compact:disposeCompact, activities:disposeActivities, room:disposeTiles, panel:disposeTiles,
   header:disposeStructure, navigation:disposeStructure, weather:disposeWeather, wind_rose:disposeWindRose,
   flow:disposeFlow, hue:disposeEquipment};
 const validEntity = id => typeof id === "string" && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(id);
