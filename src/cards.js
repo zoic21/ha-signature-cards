@@ -65,6 +65,13 @@ export function validateConfig(config, expectedKind = cardKind(config)) {
   if (['thermostat','cover'].includes(kind) && config.automation_entity && !entityId(config.automation_entity)) {
     throw Error('Signature Cards: invalid automation entity.');
   }
+  if (kind === 'thermostat') {
+    if (config.mode_entity && !entityId(config.mode_entity)) throw Error('Signature Cards: invalid mode entity.');
+    if (config.mode_buttons != null && (!Array.isArray(config.mode_buttons) || config.mode_buttons.some(button =>
+      !button || typeof button !== 'object' || Array.isArray(button) || (button.name != null && typeof button.name !== 'string')))) {
+      throw Error('Signature Cards: mode buttons must be a list of objects.');
+    }
+  }
   if (config.range) {
     const {entity, min, max, step = 1, end_value} = config.range;
     if (!['compact','hue'].includes(kind) || !/^(?:input_text|input_number|number)\.[a-z0-9_]+$/.test(entity)

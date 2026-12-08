@@ -48,6 +48,32 @@ name: Séjour
 automation_entity: input_boolean.lab_lounge_auto
 ```
 
+Dans **Boutons de mode**, ajoutez un bouton par mode souhaité. Indiquez son nom, la valeur qui le marque comme actif et l’action à exécuter. Les boutons s’affichent sous la réglette et remplacent le badge A/M. La carte met en évidence le mode confirmé par Home Assistant. Appuyer sur le mode déjà actif conserve l’état courant.
+
+`mode_entity` choisit l’entité qui indique le mode. Par défaut, la carte lit `automation_entity` si elle est renseignée, puis l’entité du thermostat. `mode_state` permet de fournir à la place une valeur calculée en Jinja, par exemple pour déterminer si la consigne suit un scénario de chauffage.
+
+```yaml
+type: custom:signature-thermostat
+entity: climate.lab_lounge
+name: Séjour
+mode_entity: input_boolean.lab_lounge_auto
+mode_buttons:
+  - name: Auto
+    state: 'on'
+    tap_action:
+      action: perform-action
+      perform_action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.lab_lounge_auto
+  - name: Manuel
+    state: 'off'
+    tap_action:
+      action: perform-action
+      perform_action: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.lab_lounge_auto
+```
+
 La carte occupe par défaut une demi-largeur dans une vue Sections.
 
 ### Volet

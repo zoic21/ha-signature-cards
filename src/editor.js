@@ -145,6 +145,8 @@ const labels = {
   sub_buttons:['Sous-boutons','Sub-buttons'], addItem:['Ajouter une activité','Add activity'],
   addSub:['Ajouter un sous-bouton','Add sub-button'], newItem:['Nouvelle activité','New activity'],
   newSub:['Nouveau sous-bouton','New sub-button'], remove:['Supprimer','Remove'], up:['Monter','Move up'], down:['Descendre','Move down'],
+  mode_buttons:['Boutons de mode','Mode buttons'], addMode:['Ajouter un mode','Add mode'], newMode:['Nouveau mode','New mode'],
+  mode_value:['État correspondant à ce mode','State matching this mode'],
 };
 
 const choices = {
@@ -458,13 +460,18 @@ class SignatureCardEditor extends HTMLElement {
   _list(parent, key, measurements) {
     const nav = key === 'items' && cardKind(this._config) === 'navigation';
     const activities = key === 'items' && !nav;
+    const modes = key === 'mode_buttons';
     const list = this._config[key] || [];
     if (!Array.isArray(list)) return;
     const t = key => labels[key][this._language];
-    const section = document.createElement('section');
-    const heading = document.createElement('h3');
-    heading.textContent = t(nav ? 'links' : key);
-    section.append(heading); parent.append(section);
+    const section = modes ? this._details(parent,t(key),key) : document.createElement('section');
+    if (modes) {
+      this._form(section,['mode_entity','mode_state'],() => this._config,next => this._emit(next));
+    } else {
+      const heading = document.createElement('h3');
+      heading.textContent = t(nav ? 'links' : key);
+      section.append(heading); parent.append(section);
+    }
     const draft = activities && this._draft;
     const indices = Array.from({length:list.length + Number(!!draft)},(_,index) => index)
       .filter(index => !measurements.has(index));
@@ -472,7 +479,7 @@ class SignatureCardEditor extends HTMLElement {
       const fresh = index >= list.length;
       const read = () => asItem(fresh ? this._draft : this._config[key]?.[index]);
       const row = read();
-      const fallback = t(nav ? 'newLink' : activities ? 'newItem' : 'newSub');
+      const fallback = t(modes ? 'newMode' : nav ? 'newLink' : activities ? 'newItem' : 'newSub');
       const group = this._details(section, itemTitle(row,this._hass,fallback), key + index);
       group.firstElementChild.dataset.row = String(index);
       if (fresh) group.open = true;
@@ -486,30 +493,34 @@ class SignatureCardEditor extends HTMLElement {
         if (fresh) this._draft = undefined;
         this._emit({...this._config, [key]:next});
       };
-      const kind = cardKind(this._config);
-      const extras = {
-        compact:[['switch','Interrupteur','Switch'],['mode_badge','Badge de mode','Mode badge'],['select','Liste','Select']],
-        square:[['switch','Interrupteur','Switch'],['badge','Badge','Badge']],
-        header:[['metric','Mesure','Reading'],['select','Liste','Select']],
-        room:[['badge','Badge','Badge'],['command','Commande','Command'],['switch','Interrupteur','Switch'],['select','Liste','Select']],
-        panel:[['badge','Badge','Badge'],['command','Commande','Command'],['switch','Interrupteur','Switch'],['select','Liste','Select']],
-      };
-      const fields = nav ? ['name','icon','entity','destination_mode',...(display(row,'destination_mode') === 'navigate' ? ['path'] : [])] : activities ? ['entity','name','control','icon','image_url','secondary_text'] :
-        ['entity','name',['type',[choices.type[0],...(extras[kind] || [])]],'icon','show_state'];
-      this._form(group, fields, read, save);
-      if (activities) this._visibility(group,key+index,read,save,true);
-      if (!nav && !activities) {
-        const appearance = this._details(group,t('appearance'),key+index+'appearance');
-        this._form(appearance,['show_name','show_icon','show_background','color','icon_color','background',
-          ...(['compact','header'].includes(kind) ? ['opacity'] : []),
-          'attribute','precision','fixed_precision','numeric_only',
-          ...(kind === 'header' ? ['badge_start','badge_end','badge_start_color','badge_end_color','feedback_entity','feedback_seconds','feedback_color'] : []),
-          ...(kind === 'compact' ? ['group_name','image_url','width','subtitle','border_color'] : []),
-          ...(kind === 'panel' ? ['active','disabled'] : [])],read,save);
-        this._thresholds(appearance,key+index,read,save);
-        this._visibility(group,key+index,read,save);
+      if (modes) {
+        this._form(group,['name','state','tap_action'],read,save,{state:t('mode_value')});
+      } else {
+        const kind = cardKind(this._config);
+        const extras = {
+          compact:[['switch','Interrupteur','Switch'],['mode_badge','Badge de mode','Mode badge'],['select','Liste','Select']],
+          square:[['switch','Interrupteur','Switch'],['badge','Badge','Badge']],
+          header:[['metric','Mesure','Reading'],['select','Liste','Select']],
+          room:[['badge','Badge','Badge'],['command','Commande','Command'],['switch','Interrupteur','Switch'],['select','Liste','Select']],
+          panel:[['badge','Badge','Badge'],['command','Commande','Command'],['switch','Interrupteur','Switch'],['select','Liste','Select']],
+        };
+        const fields = nav ? ['name','icon','entity','destination_mode',...(display(row,'destination_mode') === 'navigate' ? ['path'] : [])] : activities ? ['entity','name','control','icon','image_url','secondary_text'] :
+          ['entity','name',['type',[choices.type[0],...(extras[kind] || [])]],'icon','show_state'];
+        this._form(group, fields, read, save);
+        if (activities) this._visibility(group,key+index,read,save,true);
+        if (!nav && !activities) {
+          const appearance = this._details(group,t('appearance'),key+index+'appearance');
+          this._form(appearance,['show_name','show_icon','show_background','color','icon_color','background',
+            ...(['compact','header'].includes(kind) ? ['opacity'] : []),
+            'attribute','precision','fixed_precision','numeric_only',
+            ...(kind === 'header' ? ['badge_start','badge_end','badge_start_color','badge_end_color','feedback_entity','feedback_seconds','feedback_color'] : []),
+            ...(kind === 'compact' ? ['group_name','image_url','width','subtitle','border_color'] : []),
+            ...(kind === 'panel' ? ['active','disabled'] : [])],read,save);
+          this._thresholds(appearance,key+index,read,save);
+          this._visibility(group,key+index,read,save);
+        }
+        this._form(this._details(group,t('actions'),key + index + 'actions'), nav && display(row,'destination_mode') === 'navigate' ? actions.slice(1) : actions, read, save);
       }
-      this._form(this._details(group,t('actions'),key + index + 'actions'), nav && display(row,'destination_mode') === 'navigate' ? actions.slice(1) : actions, read, save);
       const bar = document.createElement('div'); bar.className = 'tools'; group.append(bar);
       const change = direction => {
         if (fresh) { this._draft = undefined; this._render(); return; }
@@ -527,7 +538,7 @@ class SignatureCardEditor extends HTMLElement {
       }
       this._button(bar,t('remove'),() => change(0),{icon:'mdi:delete-outline'});
     }
-    this._button(section,t(nav ? 'addLink' : activities ? 'addItem' : 'addSub'),() => {
+    this._button(section,t(modes ? 'addMode' : nav ? 'addLink' : activities ? 'addItem' : 'addSub'),() => {
       if (activities) {
         this._draft = {};
         this._render();
@@ -561,7 +572,8 @@ class SignatureCardEditor extends HTMLElement {
     const kind = cardKind(config);
     const activities = kind === 'activities';
     const nav = kind === 'navigation';
-    const listKey = activities || nav ? 'items' : 'sub_buttons';
+    const modes = kind === 'thermostat';
+    const listKey = modes ? 'mode_buttons' : activities || nav ? 'items' : 'sub_buttons';
     const basicTile = ['compact','square'].includes(kind);
     const dataView = ['weather','wind_rose','flow'].includes(kind);
     if (!activities) this._draft = undefined;
@@ -629,7 +641,7 @@ class SignatureCardEditor extends HTMLElement {
       const alerts = this._details(body,this._language ? 'Alerts' : 'Alertes','alert-manager');
       this._form(alerts,['alert_badge'],read,save);
       const usesButtons = !dataView && !['thermostat','cover','humidifier'].includes(kind) && (kind !== 'hue' || config.mode === 'animation');
-      if (usesButtons) this._list(body,listKey,measurements);
+      if (usesButtons || modes) this._list(body,listKey,measurements);
       for (const option of [...(showPin ? ['pin'] : []),...(showReactions ? ['reactions'] : [])]) {
         const panel = this._details(body,t(option),option);
         const make = () => {
@@ -654,7 +666,7 @@ class SignatureCardEditor extends HTMLElement {
     this._refreshConditions();
     for (const summary of this.shadowRoot.querySelectorAll('summary[data-row]')) {
       const row = asItem(list?.[Number(summary.dataset.row)] || this._draft);
-      summary.textContent = itemTitle(row,this._hass,labels[nav ? 'newLink' : activities ? 'newItem' : 'newSub'][this._language]);
+      summary.textContent = itemTitle(row,this._hass,labels[modes ? 'newMode' : nav ? 'newLink' : activities ? 'newItem' : 'newSub'][this._language]);
       summary.title = summary.textContent;
     }
   }
