@@ -60,7 +60,7 @@ button:focus-visible,select:focus-visible,input:focus-visible { outline:2px soli
 .icon img { width:100%; height:100%; object-fit:contain; }
 .words { flex:auto; display:flex; flex-direction:column; align-items:flex-start; min-width:0; }
 .name,.secondary,.value { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.name { font-weight:var(--signature-font-weight-semibold,600); letter-spacing:-.2px; line-height:1.15; }
+.name { font-weight:var(--signature-font-weight-semibold,600); letter-spacing:-.2px; line-height:1.35; }
 .name.two-lines { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; white-space:normal; }
 .secondary { color:var(--secondary-text-color,#777); font-size:var(--signature-secondary-font-size,13px); line-height:1.25; text-align:start; }
 .secondary.action { position:relative; pointer-events:auto; }
