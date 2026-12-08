@@ -57,10 +57,13 @@ export function flowMotion(cfg, options, primary, previousDemand) {
   const max = bounded(Math.floor(option('max_arrows', 5)), 1, 12);
   const reference = Math.max(1, option('reference', 10000));
   const unitScale = unit === 'kW' ? 1000 : unit === 'MW' ? 1e6 : 1;
-  const level = 1 + (max - 1) * Math.min(1, Math.abs(signed ?? 0) * unitScale / reference);
+  const ratio = Math.min(1, Math.abs(signed ?? 0) * unitScale / reference);
+  const level = 1 + (max - 1) * ratio;
   // Hysteresis preserves the number of arrows for readings close to a rounding boundary.
   const demand = previousDemand === undefined || Math.abs(level - previousDemand) > .6 ? Math.round(level) : previousDemand;
-  return { direction, demand: bounded(demand, 1, max), speed: Math.max(1, option('speed', 24)) };
+  const baseSpeed = Math.max(1, option('speed', 24));
+  const speed = direction ? Math.round(baseSpeed * (1 + 1.6 * Math.sqrt(ratio))) : baseSpeed;
+  return { direction, demand: bounded(demand, 1, max), speed };
 }
 
 function slotActions(el, hass, host, entity, config, prefix) {

@@ -1,7 +1,7 @@
-// Preserve the geometry and positive-flow paths of Signature Flow 3.7.1.
 import { flowStyles } from './flow-styles.js';
 
 export const slotIds = [1, 2, 3, 4, 5, 6];
+let nextDiagram = 0;
 export function attr(el, key, value) {
   const serialized = String(value);
   if (el.getAttribute(key) !== serialized) el.setAttribute(key, serialized);
@@ -13,6 +13,60 @@ export function create(tag, className, svg = false) {
   const element = svg ? document.createElementNS('http://www.w3.org/2000/svg', tag) : document.createElement(tag);
   if (className) attr(element, 'class', className);
   return element;
+}
+
+const distance = (a,b) => Math.hypot(b[0]-a[0], b[1]-a[1]);
+function along(a,b,pixels) {
+  const ratio = pixels / (distance(a,b) || 1);
+  return [a[0] + (b[0]-a[0])*ratio, a[1] + (b[1]-a[1])*ratio];
+}
+
+function streamPath(points) {
+  const first = points[0], last = points.at(-1);
+  const startTrim = Math.min(7.5,distance(first,points[1])*.34);
+  const endTrim = Math.min(7.5,distance(last,points.at(-2))*.34);
+  const start = along(first,points[1],startTrim), end = along(last,points.at(-2),endTrim);
+  const tip = (point, toward, trim) => {
+    const angle = Math.atan2(toward[1]-point[1],toward[0]-point[0])*180/Math.PI;
+    const scale = trim / 9;
+    return `translate(${point.join(' ')}) rotate(${angle}) scale(${scale} ${Math.sqrt(scale)})`;
+  };
+  let d = `M${start.join(' ')}`;
+  if (points.length === 3) {
+    const corner = points[1];
+    const radius = Math.min(26,distance(start,corner)*.78,distance(corner,end)*.56);
+    const before = along(corner,start,radius), after = along(corner,end,radius);
+    d += ` L${before.join(' ')} Q${corner.join(' ')} ${after.join(' ')}`;
+  }
+  return {d:`${d} L${end.join(' ')}`, forward:tip(end,last,endTrim), reverse:tip(start,first,startTrim)};
+}
+
+function createEdge(wires, id) {
+  const group = create('g', 'sf-edge', true);
+  const defs = create('defs', undefined, true);
+  const gradient = create('linearGradient', undefined, true);
+  attr(gradient, 'id', id + '-light');
+  for (const [offset, opacity] of [['0%','0'],['66%','.88'],['100%','1']]) {
+    const stop = create('stop', 'sf-reflection-color', true);
+    attr(stop, 'offset', offset); attr(stop, 'stop-opacity', opacity);
+    gradient.appendChild(stop);
+  }
+  const mask = create('mask', undefined, true);
+  attr(mask, 'id', id + '-mask');
+  attr(mask, 'maskUnits', 'userSpaceOnUse');
+  for (const [name,value] of [['x',0],['y',0],['width','100%'],['height','100%']]) attr(mask, name, value);
+  const maskStroke = create('path', 'sf-mask-stroke', true);
+  mask.appendChild(maskStroke);
+  defs.append(gradient, mask);
+  const line = create('path', 'sf-line', true);
+  const pulses = create('g', 'sf-reflections', true);
+  attr(pulses, 'mask', `url(#${id}-mask)`);
+  const head = create('path', 'sf-arrow', true);
+  attr(head, 'd', 'M-1 -4.8 Q-1 -5.8 .8 -4.8 L7.8 -.8 Q9.2 0 7.8 .8 L.8 4.8 Q-1 5.8 -1 4.8Z');
+  attr(head, 'display', 'none');
+  group.append(defs, line, pulses, head);
+  wires.appendChild(group);
+  return {group, line, head, maskStroke, pulses, gradient:id + '-light', particles:[]};
 }
 
 export function createFlowView(root) {
@@ -27,6 +81,7 @@ export function createFlowView(root) {
   host.append(canvas);
   root.replaceChildren(style, host);
   const current = { host, canvas, nodes: {}, edges: {}, fitTargets: new Set(), middlePosition: 50 };
+  const diagramId = 'signature-flow-' + ++nextDiagram;
   const keyMode = event => { if (event.key === 'Tab') attr(canvas, 'data-sf-keyboard', ''); };
   const pointerMode = () => canvas.removeAttribute('data-sf-keyboard');
   document.addEventListener('keydown', keyMode, true);
@@ -41,56 +96,58 @@ export function createFlowView(root) {
     particle.animation.currentTime = Math.min((particle.motionDirection < 0 ? 1-position : position)*1000,999.9999);
   };
   current.updateMotion = edge => {
-    if (!edge.direction || edge.hidden || !edge.length || !edge.speed) {
+    const active = Boolean(edge.direction && !edge.hidden && edge.length && edge.speed);
+    const reduced = current.motionPreference?.matches;
+    attr(edge.head, 'display', active ? 'inline' : 'none');
+    if (active) attr(edge.head, 'transform', edge.direction < 0 ? edge.geometry.reverse : edge.geometry.forward);
+    if (!active || reduced) {
       edge.particles.forEach(particle => {
         attr(particle.flow, 'display', 'none');
-        if (current.motionPreference?.matches) {particle.animation?.cancel(); particle.animation = null;}
+        if (reduced) {particle.animation?.cancel(); particle.animation = null;}
         else if (particle.animation && particle.animation.playState !== 'paused') particle.animation.pause();
       });
       return;
     }
-    if (!current.motionPreference?.matches && (!inViewport || document.hidden)) {
+    if (!inViewport || document.hidden) {
       for (const {animation} of edge.particles) {
         if (animation && animation.playState !== 'paused') animation.pause();
       }
       return;
     }
-    // Keep a readable gap even on short mobile connections. Allocate only
-    // as needed, retaining the pool when the flow or available space falls.
-    const count = Math.min(edge.demand,Math.max(1,Math.floor(edge.length/14)));
+    const pulseLength = Math.min(24, Math.max(8, edge.length*.6));
+    const count = Math.min(edge.demand,Math.max(1,Math.floor(edge.length/(pulseLength+12))));
     const changed = edge.count !== count || edge.spacedLength !== edge.length;
     const anchor = edge.particles[0]?.animation ? progress(edge.particles[0]) : 0;
     while (edge.particles.length < count) {
-      const flow = create('g', 'sf-flow', true), arrow = create('path', 'sf-arrow', true);
-      attr(arrow, 'd', 'M-3 -3 L0 0 L-3 3'); flow.appendChild(arrow);
+      const flow = create('g', 'sf-flow', true), reflection = create('rect', 'sf-reflection', true);
+      attr(reflection, 'fill', `url(#${edge.gradient})`);
+      attr(reflection, 'y', -2.7); attr(reflection, 'height', 5.4); attr(reflection, 'rx', 2.7);
+      flow.appendChild(reflection);
       flow.style.setProperty('offset-path', edge.motion);
-      edge.group.appendChild(flow); edge.particles.push({flow});
+      edge.pulses.appendChild(flow); edge.particles.push({flow,reflection});
     }
     const direction = edge.direction < 0 ? 'reverse' : 'normal';
     const rate = edge.speed/edge.length;
     edge.particles.forEach((particle,i) => {
       attr(particle.flow, 'display', i < count ? 'inline' : 'none');
-      if (current.motionPreference?.matches) {
-        particle.animation?.cancel(); particle.animation = null;
-        const distance = (i+.5)/count*100+'%';
-        if (particle.flow.style.getPropertyValue('offset-distance') !== distance)
-          particle.flow.style.setProperty('offset-distance', distance);
-        return;
-      }
       if (i >= count) {
         if (particle.animation && particle.animation.playState !== 'paused') particle.animation.pause();
         return;
       }
-      if (particle.flow.style.getPropertyValue('offset-distance') !== '0%')
-        particle.flow.style.setProperty('offset-distance', '0%');
+      attr(particle.reflection, 'width', pulseLength);
+      attr(particle.reflection, 'x', 2.7-pulseLength);
       const position = changed || !particle.animation ? (anchor+i/count)%1 : progress(particle);
       if (!particle.animation) {
-        particle.animation = particle.flow.animate([{offsetDistance:'0%'},{offsetDistance:'100%'}],
-          {duration:1000,iterations:Infinity,easing:'linear',direction});
+        particle.animation = particle.flow.animate([
+          {offset:0,offsetDistance:'0%',opacity:0},
+          {offset:.12,offsetDistance:'12%',opacity:1},
+          {offset:.84,offsetDistance:'84%',opacity:1},
+          {offset:1,offsetDistance:'100%',opacity:0},
+        ], {duration:1000,iterations:Infinity,easing:'linear',direction});
         particle.motionDirection = edge.direction; particle.rate = null;
         seek(particle, position);
       } else if (particle.motionDirection !== edge.direction || changed) {
-        // Reverse in place; count changes retain the first arrow and
+        // Reverse in place; count changes retain the first reflection and
         // redistribute the others evenly around it without restarting.
         if (particle.motionDirection !== edge.direction) particle.animation.effect.updateTiming({direction});
         particle.motionDirection = edge.direction; seek(particle, position);
@@ -158,21 +215,23 @@ export function createFlowView(root) {
     attr(wires, 'viewBox', '0 0 '+box.width+' '+box.height);
     const route = current.route = (key, points) => {
       const edge = current.edges[key];
-      const d = points.map((p,i) => (i ? 'L' : 'M')+p.join(' ')).join(' ');
+      const geometry = streamPath(points);
+      const {d} = geometry;
       if (edge.line.getAttribute('d') === d) return;
       // A moved origin retains the same path to the junction. Anchor the
-      // arrow's distance from that end, including after the horizontal bend.
+      // reflection's distance from that end, including after the bend.
       const anchored = edge.length && edge.points?.length === points.length &&
         edge.points.slice(1).every((p,i) => p[0] === points[i+1][0] && p[1] === points[i+1][1]);
       const first = edge.particles[0];
       const remaining = anchored && first?.animation ? (1-progress(first))*edge.length : null;
       attr(edge.line, 'd', d);
+      attr(edge.maskStroke, 'd', d);
       const motion = 'path("'+d+'")';
       edge.motion = motion;
+      edge.geometry = geometry;
       edge.particles.forEach(particle => particle.flow.style.setProperty('offset-path', motion));
-      edge.length = points.slice(1).reduce((length,p,i) =>
-        length+Math.hypot(p[0]-points[i][0],p[1]-points[i][1]),0);
-      edge.points = points; edge.start = points[0][0];
+      edge.length = edge.line.getTotalLength();
+      edge.points = points;
       if (remaining !== null && edge.length) seek(first,Math.max(0,Math.min(1,1-remaining/edge.length)));
       current.updateMotion(edge);
     };
@@ -212,9 +271,7 @@ export function createFlowView(root) {
     for (const target of [el, value, secondary]) target.dataset.pinIndex = String(key);
     content.append(label, value, secondary); el.append(iconBox, content); canvas.appendChild(el);
     current.nodes[key] = {el, icon, label, value, number, unit, secondary, iconBox};
-    const line = create('path', 'sf-line', true), group = create('g', 'sf-edge', true);
-    group.appendChild(line); wires.appendChild(group);
-    current.edges[key] = {group, line, particles: []};
+    current.edges[key] = createEdge(wires, diagramId + '-' + key);
   }
   current.junction = create('circle', 'sf-junction', true); attr(current.junction, 'r', 3); wires.appendChild(current.junction);
   if (typeof ResizeObserver === 'function') {

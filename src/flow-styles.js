@@ -50,21 +50,35 @@ ha-card[data-compact] .sf-node {
   pointer-events:none;
   overflow:visible
 }
-.sf-line,.sf-arrow {
+.sf-edge {
+  --sf-stream-width:5.4px;
+  --sf-glint:color-mix(in srgb,var(--sf-color),var(--primary-text-color,#eee) 42%)
+}
+.sf-line,.sf-mask-stroke {
   fill:none;
-  stroke:var(--sf-color);
-  stroke-width:1.7;
   stroke-linejoin:round;
   stroke-linecap:round
 }
 .sf-line {
+  stroke:var(--sf-color);
+  stroke-width:1.7;
   opacity:.35
 }
+.sf-edge:is([data-direction="1"],[data-direction="-1"]) .sf-line {
+  stroke-width:var(--sf-stream-width);
+  opacity:.64
+}
+.sf-mask-stroke {
+  stroke:white;
+  stroke-width:var(--sf-stream-width)
+}
+.sf-reflection-color { stop-color:var(--sf-glint) }
+.sf-arrow { fill:var(--sf-glint) }
 .sf-flow {
   offset-distance:0%;
   offset-rotate:auto 0deg;
   offset-anchor:0px 0px;
-  transition:offset-rotate .18s ease
+  transform-box:view-box
 }
 .sf-edge[data-direction="-1"] .sf-flow {
   offset-rotate:auto 180deg
@@ -237,12 +251,6 @@ outline-offset: 3px;
 .sf-small .sf-slot-4 .sf-unit,.sf-small .sf-slot-6 .sf-unit {
   font-size:var(--signature-caption-font-size,12px)
 }
-@media(prefers-reduced-motion:reduce) {
-  .sf-flow {
-    transition:none
-  }
-}
-
 .sf-alert{position:absolute;top:-3px;right:-3px;pointer-events:none}
 .sf-icon:has(.signature-alert-badge){overflow:visible}
 `;
