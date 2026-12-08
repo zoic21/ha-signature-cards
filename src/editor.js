@@ -2,6 +2,7 @@ import {roomMeasurementEntity, roomMeasurementKey, tileButtons} from './tiles.js
 import {setFormValues, renderedFormValues} from './form-values.js';
 import {cardEntityDomains,cardKind,validateConfig} from './cards.js';
 import {options,appearanceFields} from './editor-options.js';
+import {editorStyles} from './editor-styles.js';
 import {equipmentLabels, equipmentFields, equipmentChoices} from './equipment-fields.js';
 import './pin-editor.js';
 import './reactions-editor.js';
@@ -141,10 +142,17 @@ const labels = {
   visibility_preset:['Afficher cette activité','Show this activity'],
   type:['Type de sous-bouton','Sub-button type'], show_state:["Afficher l’état",'Show state'],
   tap_action:['Appui','Tap'], hold_action:['Appui long','Hold'], double_tap_action:['Double appui','Double tap'],
-  actions:['Actions','Actions'], appearance:['Apparence','Appearance'], items:['Activités','Activities'],
+  actions:['Actions','Actions'], appearance:['Apparence','Appearance'], advanced:['Options avancées','Advanced options'],
+  measurements:['Mesures','Measurements'], items:['Activités','Activities'],
   sub_buttons:['Sous-boutons','Sub-buttons'], addItem:['Ajouter une activité','Add activity'],
   addSub:['Ajouter un sous-bouton','Add sub-button'], newItem:['Nouvelle activité','New activity'],
   newSub:['Nouveau sous-bouton','New sub-button'], remove:['Supprimer','Remove'], up:['Monter','Move up'], down:['Descendre','Move down'],
+};
+
+const entityLabels = {
+  thermostat:['Thermostat','Thermostat'], cover:['Volet','Cover'],
+  humidifier:['Humidificateur','Humidifier'], weather:['Entité météo','Weather entity'],
+  wind_rose:['Entité de direction du vent','Wind direction entity'],
 };
 
 const choices = {
@@ -277,12 +285,18 @@ class SignatureCardEditor extends HTMLElement {
     this.dispatchEvent(new CustomEvent('config-changed', {detail:{config}, bubbles:true, composed:true}));
   }
 
-  _details(parent, title, key) {
+  _details(parent, title, key, icon) {
     const group = document.createElement('details');
     group.dataset.key = key;
     group.open = this._open.has(key);
     const summary = document.createElement('summary');
-    summary.textContent = title;
+    if (icon) {
+      const glyph = document.createElement('ha-icon');
+      glyph.icon = icon;
+      glyph.setAttribute('aria-hidden','true');
+      summary.append(glyph);
+    }
+    summary.append(title);
     group.append(summary);
     parent.append(group);
     return group;
@@ -385,14 +399,22 @@ class SignatureCardEditor extends HTMLElement {
 
   _roomMeasurements(parent, read, save, measurements) {
     const t = key => labels[key][this._language];
+    const section = document.createElement('section');
+    const heading = document.createElement('h3');
+    heading.textContent = t('measurements');
+    section.append(heading);
+    parent.append(section);
     for (const key of ['temperature_entity','humidity_entity']) {
-      const group = this._details(parent,t(key),key);
-      this._form(group,[key],read,save,{[key]:this._language ? 'Sensor' : 'Capteur'});
+      const group = document.createElement('div');
+      section.append(group);
+      this._form(group,[key],read,save);
       const settings = [...measurements].filter(([,measurement]) => measurement === key);
+      if (!settings.length) continue;
+      const appearance = this._details(group,t(key) + ' · ' + t('appearance'),key);
       for (const [index] of settings) {
         const readOptions = () => asItem(this._config.sub_buttons[index]);
         const row = readOptions();
-        const parent = settings.length === 1 ? group : this._details(group,
+        const parent = settings.length === 1 ? appearance : this._details(appearance,
           itemTitle(row,this._hass,t(key)), key + index);
         const saveOptions = item => {
           const sub_buttons = [...this._config.sub_buttons];
@@ -494,13 +516,14 @@ class SignatureCardEditor extends HTMLElement {
         room:[['badge','Badge','Badge'],['command','Commande','Command'],['switch','Interrupteur','Switch'],['select','Liste','Select']],
         panel:[['badge','Badge','Badge'],['command','Commande','Command'],['switch','Interrupteur','Switch'],['select','Liste','Select']],
       };
-      const fields = nav ? ['name','icon','entity','destination_mode',...(display(row,'destination_mode') === 'navigate' ? ['path'] : [])] : activities ? ['entity','name','control','icon','image_url','secondary_text'] :
-        ['entity','name',['type',[choices.type[0],...(extras[kind] || [])]],'icon','show_state'];
+      const fields = nav ? ['destination_mode',...(display(row,'destination_mode') === 'navigate' ? ['path'] : []),'entity']
+        : activities ? ['entity','control'] : ['entity',['type',[choices.type[0],...(extras[kind] || [])]],'show_state'];
       this._form(group, fields, read, save);
+      const appearance = this._details(group,t('appearance'),key+index+'appearance');
+      if (nav || activities) this._form(appearance,activities ? ['name','icon','image_url','secondary_text'] : ['name','icon'],read,save);
       if (activities) this._visibility(group,key+index,read,save,true);
       if (!nav && !activities) {
-        const appearance = this._details(group,t('appearance'),key+index+'appearance');
-        this._form(appearance,['show_name','show_icon','show_background','color','icon_color','background',
+        this._form(appearance,['name','icon','show_name','show_icon','show_background','color','icon_color','background',
           ...(['compact','header'].includes(kind) ? ['opacity'] : []),
           'attribute','precision','fixed_precision','numeric_only',
           ...(kind === 'header' ? ['badge_start','badge_end','badge_start_color','badge_end_color','feedback_entity','feedback_seconds','feedback_color'] : []),
@@ -552,6 +575,7 @@ class SignatureCardEditor extends HTMLElement {
     });
     this._custom.push({element,option});
     parent.append(element);
+    return element;
   }
 
   _render() {
@@ -562,7 +586,6 @@ class SignatureCardEditor extends HTMLElement {
     const activities = kind === 'activities';
     const nav = kind === 'navigation';
     const listKey = activities || nav ? 'items' : 'sub_buttons';
-    const basicTile = ['compact','square'].includes(kind);
     const dataView = ['weather','wind_rose','flow'].includes(kind);
     if (!activities) this._draft = undefined;
     const list = config[listKey];
@@ -592,46 +615,52 @@ class SignatureCardEditor extends HTMLElement {
       this._custom = [];
       this._conditionEditors = [];
       const style = document.createElement('style');
-      style.textContent = ':host{display:block;color:var(--primary-text-color)}ha-form,section,details{display:block;margin-block:8px}details{border:1px solid var(--divider-color);border-radius:12px;padding:8px 12px}summary{cursor:pointer;min-height:32px;line-height:32px}summary[data-row]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}h3{font-size:1rem;font-weight:600;margin:16px 0 4px}.tools{display:flex;gap:4px;justify-content:flex-end}button{min-height:40px;padding:4px 12px;border:0;border-radius:12px;background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;cursor:pointer}button:disabled{opacity:.42;cursor:default}button:focus-visible,summary:focus-visible{outline:2px solid var(--primary-color)}button ha-icon{--mdc-icon-size:18px}';
+      style.textContent = editorStyles;
       const body = document.createElement('div');
       this.shadowRoot.replaceChildren(style,body);
       const t = key => labels[key][this._language];
-      if (activities) this._form(body,['name','hide_empty'],read,save);
-      else if (nav || kind === 'flow') this._form(body,['name'],read,save);
-      else if (kind === 'thermostat') this._form(body,['entity','name','icon','automation_entity'],read,save);
-      else if (kind === 'cover') this._form(body,['entity','name','subtitle','icon','automation_entity'],read,save);
-      else if (kind === 'humidifier') this._form(body,['entity','name','icon','light_entity'],read,save);
-      else if (['weather','wind_rose'].includes(kind)) this._form(body,['entity','name'],read,save);
-      else if (kind === 'header' && !config.entity) this._form(body,['name','icon'],read,save);
-      else if (kind === 'hue' && config.mode === 'scene') this._form(body,['entity','name'],read,save);
-      else this._form(body,['entity','name','icon'],read,save);
+      const essentials = [];
+      if (!activities && !nav && kind !== 'flow' && (kind !== 'header' || config.entity)) essentials.push('entity');
+      if (kind === 'header') essentials.push('name');
+      if (kind === 'thermostat' || kind === 'cover') essentials.push('automation_entity');
+      if (kind === 'humidifier') essentials.push('light_entity');
+      if (kind === 'compact') essentials.push('compact_mode','controls');
+      if (kind === 'square') essentials.push('square_mode');
       const extras = equipmentFields(kind, config);
-      if (extras.length) this._form(body, extras, read, save);
+      if (kind !== 'room') essentials.push(...extras);
+      if (essentials.length) this._form(body,essentials,read,save,{entity:entityLabels[kind]?.[this._language]});
       if (kind === 'room') this._roomMeasurements(body,read,save,measurements);
       if (dataView) this._component(body,'signature-data-editor');
-      if (basicTile) {
-        const specific = kind === 'square' ? ['square_mode','auto_height'] : ['compact_mode','value_style','controls'];
-        this._form(body,specific,read,save);
-      }
-      if (fields.length) {
-        const appearance = this._details(body,t('appearance'),'appearance');
-        this._form(appearance,fields.filter(name => name !== 'color_thresholds'),read,save);
-        if (fields.includes('color_thresholds')) this._thresholds(appearance,kind,read,save);
-      }
-      if (!activities && !nav) this._form(this._details(body,t('actions'),'actions'),kind === 'panel' ? [...actions,'value_tap_action'] : actions,read,save);
+      const usesButtons = !dataView && !['thermostat','cover','humidifier'].includes(kind) && (kind !== 'hue' || config.mode === 'animation');
+      if (usesButtons) this._list(body,listKey,measurements);
+
+      const groups = document.createElement('div');
+      groups.className = 'editor-options';
+      body.append(groups);
+      const appearance = this._details(groups,t('appearance'),'appearance','mdi:palette-outline');
+      const identity = kind === 'header' ? [] : ['name'];
+      if (!dataView && !activities && !nav && !(kind === 'hue' && config.mode === 'scene')) identity.push('icon');
+      if (kind === 'cover') identity.push('subtitle');
+      const displayFields = [...identity,...fields.filter(name => name !== 'color_thresholds')];
+      if (kind === 'room') displayFields.push(...extras);
+      if (kind === 'compact') displayFields.push('value_style');
+      if (kind === 'square') displayFields.push('auto_height');
+      this._form(appearance,displayFields,read,save,{name:this._language ? 'Display name (optional)' : 'Nom affiché (facultatif)'});
+      if (fields.includes('color_thresholds')) this._thresholds(appearance,kind,read,save);
+      if (dataView) this._component(appearance,'signature-data-editor').setAttribute('appearance','');
+
+      const advanced = this._details(groups,t('advanced'),'advanced','mdi:tune-variant');
+      this._form(advanced,activities ? ['hide_empty','alert_badge'] : ['alert_badge'],read,save);
+      if (!activities && !nav) this._form(this._details(advanced,t('actions'),'actions'),kind === 'panel' ? [...actions,'value_tap_action'] : actions,read,save);
       if (kind === 'compact') {
-        const controls = this._details(body,t('controls'),'compact-controls');
+        const controls = this._details(advanced,t('controls'),'compact-controls');
         this._form(controls,['commands_only','presence_indicators','control_layout','sub_button_layout','sub_button_columns','sub_buttons_position','flat_button_padding'],read,save);
         this._nested(controls,'range',kind,read,save,['entity','min','max','step','unit','label','end_value','color']);
         this._nested(controls,'fill',kind,read,save,['enabled','reference_entity','max']);
         this._nested(controls,'icon_actions',kind,read,save,['label',...actions]);
       }
-      const alerts = this._details(body,this._language ? 'Alerts' : 'Alertes','alert-manager');
-      this._form(alerts,['alert_badge'],read,save);
-      const usesButtons = !dataView && !['thermostat','cover','humidifier'].includes(kind) && (kind !== 'hue' || config.mode === 'animation');
-      if (usesButtons) this._list(body,listKey,measurements);
       for (const option of [...(showPin ? ['pin'] : []),...(showReactions ? ['reactions'] : [])]) {
-        const panel = this._details(body,t(option),option);
+        const panel = this._details(advanced,t(option),option);
         const make = () => {
           if (!panel.open || panel.children.length > 1) return;
           this._component(panel,'signature-' + option + '-editor',option);

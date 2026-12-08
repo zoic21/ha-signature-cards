@@ -26,7 +26,7 @@ test('editor keeps action-only buttons and migrated destinations in the dedicate
     editor.setConfig({type:'custom:signature-compact',entity:'light.test'});
     root.querySelector('section > button').click();
     const row = root.querySelector('details[data-key="sub_buttons0"]');
-    set(field('type',row),'name','Actions');
+    set(field('name',row),'name','Actions');
     set(field('tap_action',row),'tap_action',{action:'navigate',navigation_path:'#lights'});
     const button = config.sub_buttons[0];
     const original = {type:'custom:signature-navigation',items:[{name:'Home',tap_action:{action:'navigate',navigation_path:'#old',navigation_replace:true}}]};
@@ -86,7 +86,8 @@ test('room editor changes the displayed measurement and can hide or clear it', {
       return card.shadowRoot.querySelector('.metric .number')?.textContent ?? null;
     };
     const commands = [...editor.shadowRoot.querySelectorAll('summary[data-row]')].map(el=>el.textContent);
-    const sameGroup = field('temperature_entity').closest('details') === field('show_state').closest('details');
+    const sameGroup = field('temperature_entity').closest('section') === field('show_state').closest('section');
+    const essentials = !field('temperature_entity').closest('details') && !field('humidity_entity').closest('details');
     const initialPicker = field('temperature_entity').data.temperature_entity;
     const initialValue = await displayed();
     set('temperature_entity','sensor.selected');
@@ -96,11 +97,11 @@ test('room editor changes the displayed measurement and can hide or clear it', {
     set('show_state',true);
     const restored = await displayed();
     set('temperature_entity','');
-    return {commands,sameGroup,initialPicker,initialValue,selected,hidden,restored,cleared:await displayed(),
+    return {commands,sameGroup,essentials,initialPicker,initialValue,selected,hidden,restored,cleared:await displayed(),
       clearedSource:config.sub_buttons[0].entity,action:config.sub_buttons[0].tap_action};
   });
   assert.deepEqual(result,{
-    commands:['Lumière'],sameGroup:true,initialPicker:'sensor.legacy',initialValue:'20',selected:'24',hidden:null,restored:'24',cleared:null,
+    commands:['Lumière'],sameGroup:true,essentials:true,initialPicker:'sensor.legacy',initialValue:'20',selected:'24',hidden:null,restored:'24',cleared:null,
     clearedSource:undefined,action:{action:'more-info'},
   });
 });
@@ -202,8 +203,11 @@ test('simplified editors show active settings for each presentation', {skip:!sou
     const open = config => {
       editor.setConfig(config);
       const root = editor.shadowRoot;
+      const forms = [...root.querySelectorAll('ha-form')];
       return {
-        fields:[...root.querySelectorAll('ha-form')].flatMap(form=>form.schema.map(field=>field.name)),
+        fields:forms.flatMap(form=>form.schema.map(field=>field.name)),
+        essentials:forms.filter(form=>!form.closest('details')).flatMap(form=>form.schema.map(field=>field.name)),
+        folded:[...root.querySelectorAll('.editor-options > details')].every(group=>!group.open),
         sections:[...root.querySelectorAll('details')].map(section=>section.dataset.key),
       };
     };
@@ -211,6 +215,7 @@ test('simplified editors show active settings for each presentation', {skip:!sou
       compact:open({type:'custom:signature-compact',entity:'sensor.temperature'}),
       hue:open({type:'custom:signature-hue',mode:'scene',entity:'scene.evening'}),
       header:open({type:'custom:signature-header',name:'Maison',variant:'page'}),
+      humidifier:open({type:'custom:signature-humidifier',entity:'humidifier.diffuser',light_entity:'light.diffuser'}),
     };
   });
   assert.ok(fields.compact.fields.includes('precision'));
@@ -218,4 +223,43 @@ test('simplified editors show active settings for each presentation', {skip:!sou
   assert.ok(fields.hue.fields.includes('selection_entity'));
   assert.ok(!fields.hue.fields.some(k=>['icon','show_icon','show_state','selected'].includes(k)));
   assert.ok(fields.header.sections.includes('reactions'));
+  assert.deepEqual(fields.humidifier.essentials,['entity','light_entity']);
+  assert.ok(fields.humidifier.folded);
+});
+
+test('flow settings update sources and appearance independently', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  const {outputFiles} = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
+  await page.addScriptTag({content:outputFiles[0].text});
+  const config = await page.evaluate(() => {
+    customElements.define('ha-form',class extends HTMLElement {});
+    const editor = customElements.get('signature-flow').getConfigElement();
+    editor.hass = {language:'fr',states:{},connection:{}};
+    document.body.append(editor);
+    let config = {type:'custom:signature-flow',height:360,slots:{
+      1:{name:'Réseau',primary:'sensor.grid',secondary:'sensor.energy',tap_action:{action:'more-info'}},
+    }};
+    editor.setConfig(config);
+    editor.addEventListener('config-changed',event=>{config=event.detail.config;});
+    const data = editor.shadowRoot.querySelector('signature-data-editor:not([appearance])').shadowRoot;
+    const open = group => {
+      group.open = true;
+      group.dispatchEvent(new Event('toggle'));
+    };
+    const edit = (form, key, value) => {
+      form.dispatchEvent(new CustomEvent('value-changed',{detail:{value:{...form.data,[key]:value}}}));
+    };
+    const slot = data.querySelector('section > details');
+    open(slot);
+    edit(slot.querySelector(':scope > ha-form'),'primary_entity','sensor.new_grid');
+    const appearance = slot.querySelector(':scope > details');
+    open(appearance);
+    edit(appearance.querySelector('ha-form'),'name','Raccordement');
+    const cardAppearance = editor.shadowRoot.querySelector('signature-data-editor[appearance]').shadowRoot;
+    edit(cardAppearance.querySelector('ha-form'),'height',400);
+    return config;
+  });
+  assert.deepEqual(config,{type:'custom:signature-flow',height:400,slots:{
+    1:{name:'Raccordement',primary:'sensor.new_grid',secondary:'sensor.energy',tap_action:{action:'more-info'}},
+  }});
 });
