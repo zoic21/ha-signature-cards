@@ -42,6 +42,15 @@ test('thermostat picker and grid options use a climate entity and half the secti
   assert.throws(() => validateConfig({type, automation_entity:'bad input'}), /automation entity/);
 });
 
+test('cover picker and grid options select a cover entity', () => {
+  const type = 'custom:signature-cover';
+  assert.equal(cardKind({type}), 'cover');
+  assert.deepEqual(stubConfig('cover', {}, ['climate.lounge','cover.lounge']), {entity:'cover.lounge'});
+  assert.equal(gridOptions('cover').columns, 6);
+  assert.doesNotThrow(() => validateConfig({type, entity:'cover.lounge', automation_entity:'input_boolean.automatic'}));
+  assert.throws(() => validateConfig({type, entity:'climate.lounge'}), /cover entity/);
+});
+
 test('behavior templates have their own lifecycle and never add presentation alerts', () => {
   const expr="{{ states('sensor.other') }}";
   const config={type:'custom:signature-flow',slots:{1:{primary:'sensor.primary',name:expr}},reactions:{rules:[{template:"{{ states('sensor.only_rule') }}"}]},pin:{code:expr}};
