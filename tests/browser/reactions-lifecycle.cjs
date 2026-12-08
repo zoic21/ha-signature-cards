@@ -173,7 +173,7 @@ test('the card picker opens and saves the dedicated editors', {skip:!source}, as
   });
   assert.equal(observed.legacy,false);
   assert.deepEqual(observed.cards.map(card=>card.type),[
-    'compact','square','room','panel','activities','header','navigation','weather','wind-rose','flow',
+    'compact','thermostat','square','room','panel','activities','header','navigation','weather','wind-rose','flow',
     'hue',
   ].map(kind=>'signature-'+kind));
   for (const card of observed.cards) {
@@ -182,6 +182,8 @@ test('the card picker opens and saves the dedicated editors', {skip:!source}, as
   }
   const lookup = kind => observed.cards.find(card=>card.type==='signature-'+kind);
   assert.ok(lookup('hue').fields.includes('mode'));
+  assert.ok(lookup('thermostat').fields.includes('automation_entity'));
+  assert.ok(!lookup('thermostat').fields.includes('group_name'));
   assert.ok(!lookup('activities').fields.includes('presentation'));
 });
 

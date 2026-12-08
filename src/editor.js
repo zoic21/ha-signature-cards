@@ -130,7 +130,7 @@ export function editField(config, key, value) {
 const labels = {
   ...equipmentLabels,
   destination_mode:['Comportement du bouton','Button behavior'],
-  presentation:['Présentation','Presentation'], entity:['Entité','Entity'], name:['Nom','Name'], icon:['Icône','Icon'],
+  presentation:['Présentation','Presentation'], entity:['Entité','Entity'], automation_entity:['Entité du mode automatique','Automatic mode entity'], name:['Nom','Name'], icon:['Icône','Icon'],
   alert_badge:["Afficher le badge d’alerte",'Show alert badge'], hide_empty:['Masquer le carrousel vide','Hide empty carousel'],
   secondary_text:['Texte secondaire personnalisé','Custom secondary text'], secondary_entity:['Entité secondaire','Secondary entity'],
   image_url:["URL de l’illustration",'Artwork URL'],
@@ -292,8 +292,10 @@ class SignatureCardEditor extends HTMLElement {
     const form = document.createElement('ha-form');
     form.hass = this._hass;
     form.schema = fields.map(entry => Array.isArray(entry) ? field(entry[0], this._language, entry[1]) : field(entry, this._language));
+    const source = read();
     for (const spec of form.schema) {
-      if (spec.selector.icon && isTemplate(read()[spec.name])) spec.selector = {text:{multiline:true}};
+      if (spec.name === 'entity' && cardKind(source) === 'thermostat') spec.selector = {entity:{filter:[{domain:'climate'}]}};
+      if (spec.selector.icon && isTemplate(source[spec.name])) spec.selector = {text:{multiline:true}};
     }
     form.computeLabel = schema => fieldLabels[schema.name] ?? schema.label;
     form.addEventListener('value-changed', event => {
@@ -572,7 +574,7 @@ class SignatureCardEditor extends HTMLElement {
     }
     const activityStructure = item => activities && visibilityPreset(item?.visibility) === 'custom';
     const fields = appearanceFields(kind,config);
-    const showPin = ['compact','header','panel'].includes(kind) || config.pin != null;
+    const showPin = ['compact','header','panel','thermostat'].includes(kind) || config.pin != null;
     const showReactions = ['header','navigation'].includes(kind) || config.reactions != null;
     const structure = JSON.stringify([this._language, kind, config.mode,
       fields, showPin, showReactions, kind === 'header' && !!config.entity,
@@ -595,6 +597,7 @@ class SignatureCardEditor extends HTMLElement {
       const t = key => labels[key][this._language];
       if (activities) this._form(body,['name','hide_empty'],read,save);
       else if (nav || kind === 'flow') this._form(body,['name'],read,save);
+      else if (kind === 'thermostat') this._form(body,['entity','name','icon','automation_entity'],read,save);
       else if (['weather','wind_rose'].includes(kind)) this._form(body,['entity','name'],read,save);
       else if (kind === 'header' && !config.entity) this._form(body,['name','icon'],read,save);
       else if (kind === 'hue' && config.mode === 'scene') this._form(body,['entity','name'],read,save);
@@ -622,7 +625,7 @@ class SignatureCardEditor extends HTMLElement {
       }
       const alerts = this._details(body,this._language ? 'Alerts' : 'Alertes','alert-manager');
       this._form(alerts,['alert_badge'],read,save);
-      const usesButtons = !dataView && (kind !== 'hue' || config.mode === 'animation');
+      const usesButtons = !dataView && kind !== 'thermostat' && (kind !== 'hue' || config.mode === 'animation');
       if (usesButtons) this._list(body,listKey,measurements);
       for (const option of [...(showPin ? ['pin'] : []),...(showReactions ? ['reactions'] : [])]) {
         const panel = this._details(body,t(option),option);

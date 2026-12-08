@@ -17,6 +17,7 @@ async function dashboard(t) {
     const states = {
       'input_select.house':make('input_select.house','Présent',{options:['Présent','Absent']}),
       'light.lounge':make('light.lounge','on',{brightness:128,supported_color_modes:['brightness']}),
+      'climate.lounge':make('climate.lounge','heat',{current_temperature:20.4,temperature:20.5,min_temp:15,max_temp:25,target_temp_step:.5,supported_features:1,hvac_action:'heating'}),
       'media_player.lounge':make('media_player.lounge','playing',{media_title:'Concert',supported_features:16389,volume_level:.4,
         media_position:60,media_duration:150,media_position_updated_at:new Date(Date.now()-65000).toISOString()}),
     };
@@ -67,6 +68,7 @@ test('a cancelled PIN restores the reported selection, volume and brightness wit
     [{type:'custom:signature-compact',entity:'input_select.house'},'select','Présent','Absent'],
     [{type:'custom:signature-room',sub_buttons:[{type:'select',entity:'input_select.house'}]},'select','Présent','Absent'],
     [{type:'custom:signature-panel',entity:'media_player.lounge'},'input[type=range]','40','0'],
+    [{type:'custom:signature-thermostat',entity:'climate.lounge'},'input[type=range]','20.5','15'],
     [{type:'custom:signature-hue',mode:'brightness',entity:'light.lounge'},'input[type=range]','50','0'],
   ];
   const readings=[];
@@ -98,6 +100,54 @@ test('a cancelled PIN restores the reported selection, volume and brightness wit
   await page.evaluate(()=>window.state('light.lounge','off',{supported_color_modes:['brightness']}));
   assert.equal(await control.inputValue(),'0');
   assert.equal(await page.locator('signature-hue .brightness output').textContent(),'0 %');
+});
+
+test('thermostat keeps the graduated control in sync with the setpoint and HA updates', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  const card = page.locator('signature-thermostat');
+  const input = card.getByRole('slider');
+  const output = card.locator('output');
+  const current = card.locator('.current');
+  await page.evaluate(() => {
+    window.mount({type:'custom:signature-thermostat',entity:'climate.lounge',name:'Séjour',automation_entity:'input_boolean.automatic'});
+    window.state('input_boolean.automatic','on',{});
+  });
+  assert.equal(await output.textContent(), '20,5°C');
+  assert.equal(await current.textContent(), '20,4°');
+  assert.equal(await card.locator('.mode-badge').textContent(), 'A');
+  assert.equal(await input.inputValue(), '20.5');
+  const centers = await card.locator('.ticks').evaluate(ticks => {
+    const center = el => { const {top,height} = el.getBoundingClientRect(); return top + height / 2; };
+    return [center(ticks.querySelector('.mark')),center(ticks.querySelector('.knob'))];
+  });
+  assert.equal(centers[0], centers[1]);
+
+  await card.getByRole('button',{name:'Augmenter la consigne'}).click();
+  assert.equal(await output.textContent(), '21°C');
+  assert.equal(await input.isDisabled(), true);
+  assert.deepEqual(await page.evaluate(() => window.commands.at(-1)), {
+    action:'perform-action',perform_action:'climate.set_temperature',target:{entity_id:'climate.lounge'},data:{temperature:21},
+  });
+  const report = (state, data = {}) => page.evaluate(({state,data}) => {
+    const climate = document.querySelector('signature-thermostat').hass.states['climate.lounge'];
+    window.state('climate.lounge',state,{...climate.attributes,...data});
+  }, {state,data});
+  await report('heat',{temperature:21,current_temperature:20.6,hvac_action:'idle'});
+  assert.equal(await input.isEnabled(), true);
+  assert.equal(await current.textContent(), '20,6°');
+  await input.press('End');
+  assert.equal(await output.textContent(), '25°C');
+  assert.equal(await page.evaluate(() => window.commands.at(-1).data.temperature),25);
+  await report('heat',{temperature:25});
+  assert.equal(await card.getByRole('button',{name:'Augmenter la consigne'}).isDisabled(), true);
+
+  await report('heat_cool',{supported_features:3,target_temp_low:18,target_temp_high:24});
+  assert.equal(await input.isVisible(), false);
+  assert.equal(await card.getByRole('button',{name:'Diminuer la consigne'}).isDisabled(), true);
+  assert.equal(await output.textContent(), '—');
+  assert.equal(await current.textContent(), '20,6°');
+  await card.getByRole('button',{name:'Séjour',exact:true}).click();
+  assert.equal(await page.evaluate(() => window.commands.at(-1).action),'more-info');
 });
 
 test('the carousel uses the same elapsed playback time as the player and freezes on pause', {skip:!source}, async t => {

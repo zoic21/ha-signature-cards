@@ -85,6 +85,8 @@ export function appearanceFields(kind, config) {
         'name_lines','multiline','secondary_bold','value_background','text_value_size','secondary_swatch_attribute','secondary_swatch_empty_attribute'];
     case 'square':
       return [...valueAppearance,...iconAppearance,'color_thresholds',...secondary,'art_align','card_only_action','progress_max'];
+    case 'thermostat':
+      return ['color','icon_color'];
     case 'room':
       return ['image_url','border_color',...(!config.illustration && !config.image ? iconAppearance : ['color'])];
     case 'panel':

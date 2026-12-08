@@ -32,6 +32,16 @@ test('card defaults select compatible entities and work without available entiti
   assert.deepEqual(stubConfig('activities',{}),{items:[]});
 });
 
+test('thermostat picker and grid options use a climate entity and half the section', () => {
+  const type = 'custom:signature-thermostat';
+  assert.equal(cardKind({type}), 'thermostat');
+  assert.deepEqual(stubConfig('thermostat', {}, ['sensor.outdoor','climate.lounge']), {entity:'climate.lounge'});
+  assert.deepEqual(gridOptions('thermostat'), {columns:6, rows:'auto', min_columns:4, min_rows:1});
+  assert.doesNotThrow(() => validateConfig({type, entity:'climate.lounge', automation_entity:'input_boolean.automatic'}));
+  assert.throws(() => validateConfig({type, entity:'sensor.outdoor'}), /climate entity/);
+  assert.throws(() => validateConfig({type, automation_entity:'bad input'}), /automation entity/);
+});
+
 test('behavior templates have their own lifecycle and never add presentation alerts', () => {
   const expr="{{ states('sensor.other') }}";
   const config={type:'custom:signature-flow',slots:{1:{primary:'sensor.primary',name:expr}},reactions:{rules:[{template:"{{ states('sensor.only_rule') }}"}]},pin:{code:expr}};

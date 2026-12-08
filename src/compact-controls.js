@@ -14,14 +14,18 @@ export function controlKind(config) {
   return config.controls === kind ? kind : 'none';
 }
 
+export function climateTarget(entity, temperatureUnit = '°C') {
+  if (!supportsSingleTarget(entity)) return null;
+  const attrs = entity.attributes;
+  return boundedAdjustment(entity, attrs.temperature, attrs.min_temp, attrs.max_temp,
+    attrs.target_temp_step ?? (temperatureUnit === '°F' ? 1 : 0.5));
+}
+
 export function adjustment(entity, climate = false, temperatureUnit = '°C') {
   const attrs = entity?.attributes || {};
-  if (climate && !supportsSingleTarget(entity)) return null;
-  if (climate) {
-    return boundedAdjustment(entity, attrs.temperature, attrs.min_temp, attrs.max_temp,
-      attrs.target_temp_step ?? (temperatureUnit === '°F' ? 1 : 0.5));
-  }
-  return boundedAdjustment(entity, entity?.state, attrs.min, attrs.max, attrs.step);
+  const target = climate ? climateTarget(entity, temperatureUnit)
+    : boundedAdjustment(entity, entity?.state, attrs.min, attrs.max, attrs.step);
+  return target && { value:target.value, down:target.down, up:target.up };
 }
 
 function humidityAdjustment(entity) {
@@ -34,7 +38,7 @@ function boundedAdjustment(entity, target, lower, upper, increment) {
   const [value, min, max, step] = [target, lower, upper, increment].map(numericValue);
   if ([value, min, max, step].includes(null) || step <= 0 || min > max || ['unavailable','unknown'].includes(entity?.state)) return null;
   const next = (direction) => Math.min(max, Math.max(min, Number((value + direction * step).toFixed(10))));
-  return { value, down: next(-1), up: next(1) };
+  return { value, min, max, step, down: next(-1), up: next(1) };
 }
 
 // A non-temperature thermostat, or a range operating in heat_cool mode, has no single setpoint.
