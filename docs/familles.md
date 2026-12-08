@@ -7,6 +7,7 @@ Pour convertir une carte Signature 1.x, repérez son ancien `layout`. Si elle co
 | Carte dans le sélecteur | Type YAML | Configuration 1.x |
 | --- | --- | --- |
 | Signature Compact | `custom:signature-compact` | `compact` ou absence de `layout` |
+| Signature Thermostat | `custom:signature-thermostat` | Ajout ultérieur |
 | Signature Carré | `custom:signature-square` | `square` |
 | Signature Pièce | `custom:signature-room` | `room` |
 | Signature Panneau | `custom:signature-panel` | `panel` |
@@ -33,6 +34,19 @@ entity: sensor.lab_humidity
 name: Humidité
 icon: mdi:water-percent
 ```
+
+### Thermostat
+
+La carte affiche la consigne au-dessus de la température actuelle. Réglez la consigne avec le curseur gradué ou les boutons − et +. Les bornes, le pas et l’unité viennent de Home Assistant. Appuyez sur le nom pour ouvrir la fiche de l’équipement, notamment pour régler une plage de températures. Le champ facultatif `automation_entity` affiche un badge A ou M selon l’état d’une entité de mode automatique.
+
+```yaml
+type: custom:signature-thermostat
+entity: climate.lab_lounge
+name: Séjour
+automation_entity: input_boolean.lab_lounge_auto
+```
+
+La carte occupe par défaut une demi-largeur dans une vue Sections.
 
 ### Carré
 

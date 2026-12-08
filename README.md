@@ -1,6 +1,6 @@
 # Signature Cards
 
-Signature Cards fournit **11 cartes pour les tableaux de bord Home Assistant**. Une seule installation HACS ajoute toutes les cartes au sélecteur. Les cartes peuvent ouvrir des popups Bubble existantes ou fonctionner dans un tableau de bord sans Bubble Card.
+Signature Cards fournit **12 cartes pour les tableaux de bord Home Assistant**. Une seule installation HACS ajoute toutes les cartes au sélecteur. Les cartes peuvent ouvrir des popups Bubble existantes ou fonctionner dans un tableau de bord sans Bubble Card.
 
 ![Vue Maison dans Home Assistant en 1024 × 768 avec météo, carrousel, confort, flux et navigation](docs/images/maison-signature-ipad-1.1.png)
 
@@ -25,7 +25,7 @@ Cette procédure utilise le dépôt personnalisé. Le référencement dans le ca
 
 Dans **Ajouter une carte**, recherchez **Signature** et choisissez directement une carte, par exemple **Signature Activités** ou **Signature Panneau**. Renseignez les entités et les réglages de la carte. Pour les configurations YAML, chaque carte a son propre type.
 
-Pour convertir un dashboard Signature 1.x, remplacez `custom:signature-card` par le type correspondant à `layout` ou, pour Hue, à `preset`. Supprimez ensuite ces deux clés et conservez les autres réglages. Le [tableau de correspondance](docs/familles.md) couvre les 11 types.
+Pour convertir un dashboard Signature 1.x, remplacez `custom:signature-card` par le type correspondant à `layout` ou, pour Hue, à `preset`. Supprimez ensuite ces deux clés et conservez les autres réglages. Le [tableau de correspondance](docs/familles.md) répertorie les types déjà disponibles en 1.x.
 
 Pour insérer le carrousel entre la météo et la section Confort, ajoutez cette carte à la vue et remplacez les deux identifiants par ceux de votre installation.
 
@@ -40,7 +40,7 @@ items:
     control: volume
 ```
 
-Le carrousel expose directement les commandes prises en charge par les appareils. Une condition de visibilité sur un élément permet par exemple de masquer un lecteur éteint. Les exemples des 11 types figurent dans le [guide des cartes](docs/familles.md).
+Le carrousel expose directement les commandes prises en charge par les appareils. Une condition de visibilité sur un élément permet par exemple de masquer un lecteur éteint. Les exemples des 12 types figurent dans le [guide des cartes](docs/familles.md).
 
 ### Migration vers Signature Cards 6.0
 

@@ -1,5 +1,6 @@
 export const cards = {
   compact: ['Compact', 'Compact', 'État et commandes sur une ligne.', 'State and controls on one line.'],
+  thermostat: ['Thermostat', 'Thermostat', 'Consigne graduée et température de la pièce.', 'Graduated setpoint and room temperature.'],
   square: ['Carré', 'Square', 'Tuile de grille pour une mesure ou un état.', 'Grid tile for a measurement or state.'],
   room: ['Pièce', 'Room', 'Mesures et commandes d’une pièce.', 'Room measurements and controls.'],
   panel: ['Panneau', 'Panel', 'Plusieurs mesures ou un lecteur multimédia.', 'Multiple readings or a media player.'],
@@ -39,6 +40,7 @@ export function stubConfig(kind, hass, entities = [], fallback = []) {
       return {items:[{name:hass?.language?.startsWith('fr') ? 'Accueil' : 'Home', icon:'mdi:home', tap_action:{action:'navigate',navigation_path: path && path !== '/' ? path : '/lovelace/0'}}]};
     }
     case 'weather': return withEntity(domain('weather'));
+    case 'thermostat': return withEntity(domain('climate'));
     case 'wind_rose': return withEntity(ids.find(id => id.startsWith('sensor.') && /wind.*(direction|bearing)|direction.*vent/.test(id)));
     case 'flow': {
       const power = byClass('power');
@@ -52,6 +54,10 @@ export function validateConfig(config, expectedKind = cardKind(config)) {
   const kind = cardKind(config);
   if (!kind || kind !== expectedKind) throw Error('Signature Cards: invalid card type.');
   if (config.entity && !entityId(config.entity)) throw Error('Signature Cards: invalid entity.');
+  if (kind === 'thermostat') {
+    if (config.entity && !config.entity.startsWith('climate.')) throw Error('Signature Thermostat: a climate entity is required.');
+    if (config.automation_entity && !entityId(config.automation_entity)) throw Error('Signature Thermostat: invalid automation entity.');
+  }
   if (config.range) {
     const {entity, min, max, step = 1, end_value} = config.range;
     if (!['compact','hue'].includes(kind) || !/^(?:input_text|input_number|number)\.[a-z0-9_]+$/.test(entity)
@@ -70,6 +76,7 @@ export function gridOptions(kind, config = {}) {
   if (kind === 'square') {
     return {columns:6, rows:2, min_columns:3, min_rows:2};
   }
+  if (kind === 'thermostat') return {columns:6, rows:'auto', min_columns:4, min_rows:1};
   if (kind === 'room') return {columns:6, rows:'auto', min_columns:3, min_rows:1};
   const compact = kind === 'compact' && !(config.commands_only || config.range || config.multiline || config.control_layout === 'stacked' || config.sub_button_layout === 'below'
     || (Array.isArray(config.sub_buttons) && config.sub_buttons.some(item => /^bottom-/.test(item?.group_name ?? ''))));
