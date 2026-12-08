@@ -22,15 +22,7 @@ function along(a,b,pixels) {
 }
 
 function streamPath(points) {
-  const first = points[0], last = points.at(-1);
-  const startTrim = Math.min(7.5,distance(first,points[1])*.34);
-  const endTrim = Math.min(7.5,distance(last,points.at(-2))*.34);
-  const start = along(first,points[1],startTrim), end = along(last,points.at(-2),endTrim);
-  const tip = (point, toward, trim) => {
-    const angle = Math.atan2(toward[1]-point[1],toward[0]-point[0])*180/Math.PI;
-    const scale = trim / 9;
-    return `translate(${point.join(' ')}) rotate(${angle}) scale(${scale} ${Math.sqrt(scale)})`;
-  };
+  const start = points[0], end = points.at(-1);
   let d = `M${start.join(' ')}`;
   if (points.length === 3) {
     const corner = points[1];
@@ -38,7 +30,7 @@ function streamPath(points) {
     const before = along(corner,start,radius), after = along(corner,end,radius);
     d += ` L${before.join(' ')} Q${corner.join(' ')} ${after.join(' ')}`;
   }
-  return {d:`${d} L${end.join(' ')}`, forward:tip(end,last,endTrim), reverse:tip(start,first,startTrim)};
+  return `${d} L${end.join(' ')}`;
 }
 
 function createEdge(wires, id) {
@@ -61,12 +53,9 @@ function createEdge(wires, id) {
   const line = create('path', 'sf-line', true);
   const pulses = create('g', 'sf-reflections', true);
   attr(pulses, 'mask', `url(#${id}-mask)`);
-  const head = create('path', 'sf-arrow', true);
-  attr(head, 'd', 'M-1 -4.8 Q-1 -5.8 .8 -4.8 L7.8 -.8 Q9.2 0 7.8 .8 L.8 4.8 Q-1 5.8 -1 4.8Z');
-  attr(head, 'display', 'none');
-  group.append(defs, line, pulses, head);
+  group.append(defs, line, pulses);
   wires.appendChild(group);
-  return {group, line, head, maskStroke, pulses, gradient:id + '-light', particles:[]};
+  return {group, line, maskStroke, pulses, gradient:id + '-light', particles:[]};
 }
 
 export function createFlowView(root) {
@@ -98,8 +87,6 @@ export function createFlowView(root) {
   current.updateMotion = edge => {
     const active = Boolean(edge.direction && !edge.hidden && edge.length && edge.speed);
     const reduced = current.motionPreference?.matches;
-    attr(edge.head, 'display', active ? 'inline' : 'none');
-    if (active) attr(edge.head, 'transform', edge.direction < 0 ? edge.geometry.reverse : edge.geometry.forward);
     if (!active || reduced) {
       edge.particles.forEach(particle => {
         attr(particle.flow, 'display', 'none');
@@ -215,8 +202,7 @@ export function createFlowView(root) {
     attr(wires, 'viewBox', '0 0 '+box.width+' '+box.height);
     const route = current.route = (key, points) => {
       const edge = current.edges[key];
-      const geometry = streamPath(points);
-      const {d} = geometry;
+      const d = streamPath(points);
       if (edge.line.getAttribute('d') === d) return;
       // A moved origin retains the same path to the junction. Anchor the
       // reflection's distance from that end, including after the bend.
@@ -228,7 +214,6 @@ export function createFlowView(root) {
       attr(edge.maskStroke, 'd', d);
       const motion = 'path("'+d+'")';
       edge.motion = motion;
-      edge.geometry = geometry;
       edge.particles.forEach(particle => particle.flow.style.setProperty('offset-path', motion));
       edge.length = edge.line.getTotalLength();
       edge.points = points;

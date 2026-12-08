@@ -89,7 +89,7 @@ test('Flow keeps the published Bubble layout, labels and flow directions', {skip
   }
 });
 
-test('Flux uses a fixed arrow and a clipped reflection for power, gas and water', {skip}, async t => {
+test('Flux uses only clipped reflections to show the direction of power, gas and water', {skip}, async t => {
   const page = await fixture(t, {prepare:null,viewport:{width:390,height:720},reducedMotion:'no-preference'});
   await page.addScriptTag({path:bundle,type:'module'});
   await page.evaluate(async () => {
@@ -115,14 +115,11 @@ test('Flux uses a fixed arrow and a clipped reflection for power, gas and water'
   const solar = edges.nth(0), gas = edges.nth(3), water = edges.nth(5);
   await water.locator('.sf-flow[display="inline"]').waitFor();
   assert.match(await solar.locator('.sf-line').getAttribute('d'), /Q/);
-  const gasTip = await gas.locator('.sf-arrow').getAttribute('transform');
-  const waterTip = await water.locator('.sf-arrow').getAttribute('transform');
-  assert.match(gasTip, /rotate\(90\)/);
-  assert.match(waterTip, /rotate\(-90\)/);
   for (const edge of [solar,gas,water]) {
     assert.equal(await edge.locator('.sf-line').getAttribute('d'),await edge.locator('.sf-mask-stroke').getAttribute('d'));
     assert.match(await edge.locator('.sf-reflections').getAttribute('mask'),/^url\(#signature-flow-/);
-    assert.equal(await edge.locator('.sf-arrow').getAttribute('display'),'inline');
+    assert.equal(await edge.locator('.sf-arrow').count(),0);
+    assert.equal(await edge.locator('.sf-flow').first().evaluate(flow=>flow.getAnimations()[0].effect.getTiming().direction),'normal');
     assert.equal(await edge.locator('.sf-line').evaluate(line=>getComputedStyle(line).strokeWidth),'5.4px');
   }
   const previous = await gas.locator('.sf-flow').first().evaluate(flow=>{
@@ -131,17 +128,16 @@ test('Flux uses a fixed arrow and a clipped reflection for power, gas and water'
   });
   await page.evaluate(()=>window.setReading('sensor.gas',24));
   await page.waitForFunction(rate=>window.firstReflection.playbackRate>rate,previous);
-  assert.equal(await gas.locator('.sf-arrow').getAttribute('transform'),gasTip);
   await page.evaluate(()=>window.setReading('sensor.water',-5));
   await page.waitForFunction(()=>window.testFlow.shadowRoot.querySelectorAll('.sf-edge')[5].dataset.direction==='-1');
-  assert.match(await water.locator('.sf-arrow').getAttribute('transform'),/rotate\(90\)/);
+  assert.equal(await water.locator('.sf-flow').first().evaluate(flow=>flow.getAnimations()[0].effect.getTiming().direction),'reverse');
   await page.evaluate(()=>window.setReading('sensor.gas',0));
-  await gas.locator('.sf-arrow').waitFor({state:'hidden'});
+  await gas.locator('.sf-flow[display="inline"]').first().waitFor({state:'hidden'});
   assert.equal(await gas.locator('.sf-line').evaluate(line=>getComputedStyle(line).strokeWidth),'1.7px');
   assert.equal(await gas.locator('.sf-flow[display="inline"]').count(),0);
   await page.emulateMedia({reducedMotion:'reduce'});
   await water.locator('.sf-flow[display="inline"]').waitFor({state:'hidden'});
-  assert.equal(await water.locator('.sf-arrow').getAttribute('display'),'inline');
+  assert.equal(await water.locator('.sf-line').evaluate(line=>getComputedStyle(line).strokeWidth),'5.4px');
 });
 
 test('Flow routes each tap to its own target and pauses a dependent wire when the center-right slot disappears', {skip}, async t => {

@@ -28,7 +28,7 @@ const slotFields = [
   field('secondary_entity','Entité secondaire','Secondary entity',entity,{key:'secondary',kind:'entity_src'}),
   field('secondary_text','Valeur secondaire en texte ou modèle','Secondary text or template',textField,{key:'secondary',kind:'text_src'}),
   field('invert_flow','Inverser le sens du flux','Reverse flow direction',toggle,{fallback:false}),
-  field('animate','Animer les flèches','Animate arrows',toggle,{fallback:true}),
+  field('animate','Animer les reflets','Animate reflections',toggle,{fallback:true}),
   field('deadband','Seuil minimal d’animation','Animation deadband',num(0,null,'any')),
   field('tap_action','Appui sur le bloc','Slot tap action',action),
   field('primary_tap_action','Appui sur la valeur principale','Primary tap action',action),

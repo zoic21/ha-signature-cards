@@ -73,7 +73,6 @@ ha-card[data-compact] .sf-node {
   stroke-width:var(--sf-stream-width)
 }
 .sf-reflection-color { stop-color:var(--sf-glint) }
-.sf-arrow { fill:var(--sf-glint) }
 .sf-flow {
   offset-distance:0%;
   offset-rotate:auto 0deg;

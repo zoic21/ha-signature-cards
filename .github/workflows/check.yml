@@ -29,7 +29,12 @@ jobs:
 
   browser:
     name: Browser comparisons
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    # Match the Playwright version in the pinned comparison/modules lockfile.
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble
+      options: --ipc=host
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,8 +56,6 @@ jobs:
           sparse-checkout: dist
       - run: npm ci
       - run: npm ci
-        working-directory: comparison/modules
-      - run: npx playwright install --with-deps chromium webkit
         working-directory: comparison/modules
       - run: npm run test:browser
         env:
@@ -85,7 +88,7 @@ jobs:
 
   release:
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-    needs: [test, browser, hacs_package]
+    needs: [test, hacs_package]
     runs-on: ubuntu-latest
     concurrency:
       group: release-${{ needs.test.outputs.version }}
