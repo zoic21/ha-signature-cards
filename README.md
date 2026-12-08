@@ -1,6 +1,6 @@
 # Signature Cards
 
-Signature Cards fournit **12 cartes pour les tableaux de bord Home Assistant**. Une seule installation HACS ajoute toutes les cartes au sélecteur. Les cartes peuvent ouvrir des popups Bubble existantes ou fonctionner dans un tableau de bord sans Bubble Card.
+Signature Cards fournit **13 cartes pour les tableaux de bord Home Assistant**. Une seule installation HACS ajoute toutes les cartes au sélecteur. Les cartes peuvent ouvrir des popups Bubble existantes ou fonctionner dans un tableau de bord sans Bubble Card.
 
 ![Vue Maison dans Home Assistant en 1024 × 768 avec météo, carrousel, confort, flux et navigation](docs/images/maison-signature-ipad-1.1.png)
 
@@ -40,7 +40,7 @@ items:
     control: volume
 ```
 
-Le carrousel expose directement les commandes prises en charge par les appareils. Une condition de visibilité sur un élément permet par exemple de masquer un lecteur éteint. Les exemples des 12 types figurent dans le [guide des cartes](docs/familles.md).
+Le carrousel expose directement les commandes prises en charge par les appareils. Une condition de visibilité sur un élément permet par exemple de masquer un lecteur éteint. Les exemples des 13 types figurent dans le [guide des cartes](docs/familles.md).
 
 ### Migration vers Signature Cards 6.0
 

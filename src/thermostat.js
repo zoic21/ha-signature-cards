@@ -3,10 +3,10 @@ import { numericValue, resolveAccent } from './appearance.js';
 import { node, text } from './card-dom.js';
 import { bindActions, createIcon, runAction } from './common.js';
 import { climateTarget, supportsSingleTarget } from './compact-controls.js';
+import { mountGraduatedRuler } from './graduated-ruler.js';
 import { thermostatStyles } from './thermostat-styles.js';
 
 const views = new WeakMap();
-const graduationCount = 10;
 const unavailableStates = new Set(['unavailable', 'unknown']);
 const activeHeating = new Set(['heating', 'preheating']);
 
@@ -38,18 +38,8 @@ function mount(root, config) {
   const increase = node('button', 'step', controls);
   increase.append(createIcon('mdi:plus'));
 
-  const scale = node('div', 'scale', card);
-  const ticks = node('div', 'ticks', scale);
-  ticks.setAttribute('aria-hidden', 'true');
-  const marks = Array.from({length:graduationCount + 1}, (_, index) => {
-    const mark = node('span', 'mark', ticks);
-    mark.style.setProperty('--mark', (index / graduationCount * 100) + '%');
-    mark.toggleAttribute('data-major', index % (graduationCount / 2) === 0);
-    return mark;
-  });
-  node('span', 'knob', ticks);
-  const input = node('input', 'ruler', scale);
-  input.type = 'range';
+  const ruler = mountGraduatedRuler(card);
+  const {scale, input} = ruler;
 
   let hass, target, reported, unit, format, badge, pending, timer, draft;
   let unitLocale;
@@ -64,11 +54,7 @@ function mount(root, config) {
     scale.hidden = !target || target.min === target.max;
     input.disabled = scale.hidden || busy;
     if (scale.hidden) return;
-    if (draft == null) input.value = String(shown);
-    const position = Math.min(1, Math.max(0, (shown - target.min) / (target.max - target.min)));
-    scale.style.setProperty('--position', (position * 100) + '%');
-    marks.forEach((mark, index) => mark.toggleAttribute('data-reached', index / graduationCount <= position));
-    input.setAttribute('aria-valuetext', `${format(shown)} ${unit}`);
+    ruler.paint(shown, `${format(shown)} ${unit}`, draft != null);
   }
 
   function cancelPending() {
@@ -122,11 +108,7 @@ function mount(root, config) {
     if (!target || previousUnit !== unit || old?.min !== target.min || old?.max !== target.max || old?.step !== target.step) {
       draft = undefined;
       cancelPending();
-      if (target) {
-        input.min = String(target.min);
-        input.max = String(target.max);
-        input.step = String(target.step);
-      }
+      if (target) ruler.setBounds(target.min, target.max, target.step);
     } else if (old.value !== target.value) {
       cancelPending();
     }

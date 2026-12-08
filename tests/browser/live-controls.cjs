@@ -18,6 +18,7 @@ async function dashboard(t) {
       'input_select.house':make('input_select.house','Présent',{options:['Présent','Absent']}),
       'light.lounge':make('light.lounge','on',{brightness:128,supported_color_modes:['brightness']}),
       'climate.lounge':make('climate.lounge','heat',{current_temperature:20.4,temperature:20.5,min_temp:15,max_temp:25,target_temp_step:.5,supported_features:1,hvac_action:'heating'}),
+      'cover.lounge':make('cover.lounge','open',{current_position:44,supported_features:15}),
       'media_player.lounge':make('media_player.lounge','playing',{media_title:'Concert',supported_features:16389,volume_level:.4,
         media_position:60,media_duration:150,media_position_updated_at:new Date(Date.now()-65000).toISOString()}),
     };
@@ -69,6 +70,7 @@ test('a cancelled PIN restores the reported selection, volume and brightness wit
     [{type:'custom:signature-room',sub_buttons:[{type:'select',entity:'input_select.house'}]},'select','Présent','Absent'],
     [{type:'custom:signature-panel',entity:'media_player.lounge'},'input[type=range]','40','0'],
     [{type:'custom:signature-thermostat',entity:'climate.lounge'},'input[type=range]','20.5','15'],
+    [{type:'custom:signature-cover',entity:'cover.lounge'},'input[type=range]','44','0'],
     [{type:'custom:signature-hue',mode:'brightness',entity:'light.lounge'},'input[type=range]','50','0'],
   ];
   const readings=[];
@@ -148,6 +150,56 @@ test('thermostat keeps the graduated control in sync with the setpoint and HA up
   assert.equal(await current.textContent(), '20,6°');
   await card.getByRole('button',{name:'Séjour',exact:true}).click();
   assert.equal(await page.evaluate(() => window.commands.at(-1).action),'more-info');
+});
+
+test('the cover ruler sends positions and the center stops a moving cover', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  const card = page.locator('signature-cover');
+  const input = card.getByRole('slider');
+  const position = card.locator('.position');
+  const commands = () => page.evaluate(() => window.commands);
+  const report = (state, attributes) => page.evaluate(({state,attributes}) =>
+    window.state('cover.lounge',state,attributes), {state,attributes});
+
+  await page.evaluate(() => window.mount({
+    type:'custom:signature-cover',entity:'cover.lounge',name:'Séjour',subtitle:'Petit volet',
+  }));
+  assert.equal(await position.textContent(),'44%');
+  assert.equal(await position.isDisabled(),true);
+  assert.equal(await card.locator('.subtitle').textContent(),'Petit volet');
+  await input.press('ArrowRight');
+  assert.equal(await position.textContent(),'45%');
+  assert.equal(await input.isDisabled(),true);
+  assert.deepEqual((await commands()).at(-1), {
+    action:'perform-action',perform_action:'cover.set_cover_position',
+    target:{entity_id:'cover.lounge'},data:{position:45},
+  });
+
+  await report('opening',{current_position:44,supported_features:15});
+  assert.equal(await input.isEnabled(),true);
+  assert.equal(await card.getByRole('button',{name:'Ouvrir',exact:true}).isDisabled(),true);
+  assert.equal(await position.getAttribute('aria-label'),'Arrêter · 44 %');
+  await position.click();
+  assert.equal((await commands()).at(-1).perform_action,'cover.stop_cover');
+  await report('opening',{current_position:45,supported_features:15});
+  assert.equal(await position.isDisabled(),true);
+  await report('open',{current_position:45,supported_features:15});
+  assert.equal(await position.isDisabled(),true);
+  assert.equal(await position.locator('.stop').isVisible(),false);
+
+  await report('open',{supported_features:3});
+  assert.equal(await input.isVisible(),false);
+  assert.equal(await position.textContent(),'Ouvert');
+  await card.getByRole('button',{name:'Fermer',exact:true}).click();
+  assert.equal((await commands()).at(-1).perform_action,'cover.close_cover');
+
+  await report('open',{current_position:42,supported_features:4});
+  await card.getByRole('button',{name:'Fermer',exact:true}).click();
+  assert.deepEqual((await commands()).at(-1).data,{position:0});
+  await report('unavailable',{current_position:42,supported_features:15});
+  assert.equal(await position.textContent(),'—');
+  assert.equal(await input.isVisible(),false);
+  assert.equal(await card.getByRole('button',{name:'Ouvrir',exact:true}).isDisabled(),true);
 });
 
 test('the carousel uses the same elapsed playback time as the player and freezes on pause', {skip:!source}, async t => {

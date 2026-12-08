@@ -8,6 +8,7 @@ Pour convertir une carte Signature 1.x, repérez son ancien `layout`. Si elle co
 | --- | --- | --- |
 | Signature Compact | `custom:signature-compact` | `compact` ou absence de `layout` |
 | Signature Thermostat | `custom:signature-thermostat` | Ajout ultérieur |
+| Signature Volet | `custom:signature-cover` | Ajout ultérieur |
 | Signature Carré | `custom:signature-square` | `square` |
 | Signature Pièce | `custom:signature-room` | `room` |
 | Signature Panneau | `custom:signature-panel` | `panel` |
@@ -44,6 +45,20 @@ type: custom:signature-thermostat
 entity: climate.lab_lounge
 name: Séjour
 automation_entity: input_boolean.lab_lounge_auto
+```
+
+La carte occupe par défaut une demi-largeur dans une vue Sections.
+
+### Volet
+
+Choisissez une entité `cover`. La flèche de gauche ferme le volet et la flèche de droite l’ouvre. Pour les volets qui indiquent leur position et acceptent une consigne en pourcentage, la réglette permet de choisir une ouverture de 0 à 100 %. Si le volet peut s’arrêter pendant un mouvement, appuyez sur le pourcentage au centre pour l’arrêter. Les volets sans position mesurée affichent leur état.
+
+```yaml
+type: custom:signature-cover
+entity: cover.lab_lounge
+name: Séjour
+subtitle: Petit volet
+automation_entity: input_boolean.lab_lounge_cover_auto
 ```
 
 La carte occupe par défaut une demi-largeur dans une vue Sections.
