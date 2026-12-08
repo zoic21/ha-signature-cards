@@ -260,7 +260,7 @@ slots:
 
 Cet exemple utilise la même puissance synthétique aux deux extrémités. Affectez les capteurs correspondant à vos points de mesure. Chaque position accepte une mesure `primary`, une valeur `secondary` et des actions. `height` règle la hauteur du schéma à trois rangées entre 280 et 600 px.
 
-Une mesure numérique active affiche une pointe fixe et un reflet qui parcourt le trait, y compris pour le gaz et l’eau. La couleur suit l’emplacement. `invert_flow` inverse le sens et `deadband` laisse le trait discret autour de zéro. `animation.speed` fixe la vitesse de base et `animation.reference` la valeur à laquelle le reflet atteint sa vitesse maximale. Pour une puissance, la référence est en watts. Pour un débit, elle reprend l’unité affichée. Les reflets se mettent en pause hors écran et disparaissent lorsque le système demande de réduire les animations.
+Sur un flux actif, le reflet parcourt le trait dans le sens de circulation, y compris pour le gaz et l’eau. La couleur suit l’emplacement. `invert_flow` inverse le sens et `deadband` laisse le trait discret autour de zéro. `animation.speed` fixe la vitesse de base et `animation.reference` la valeur à laquelle le reflet atteint sa vitesse maximale. Pour une puissance, la référence est en watts. Pour un débit, elle reprend l’unité affichée. Les reflets se mettent en pause hors écran et disparaissent lorsque le système demande de réduire les animations.
 
 ## Badges, PIN et réactions
 
