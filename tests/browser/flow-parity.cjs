@@ -54,7 +54,7 @@ test('Flow pauses outside the viewport or in a hidden tab and resumes with the l
   await page.waitForFunction(() => flowTest.first.playState === 'idle');
 });
 
-test('Flow geometry, wires, texts, responsive rails and arrow directions match the published Bubble module', {skip}, async t => {
+test('Flow keeps the published Bubble layout, labels and flow directions', {skip}, async t => {
   const page = await fixture(t, {reducedMotion:'reduce'});
   await page.addScriptTag({path:bundle, type:'module'});
   for (const width of [288, 328, 468, 760]) {
@@ -78,8 +78,7 @@ test('Flow geometry, wires, texts, responsive rails and arrow directions match t
               const r=node.getBoundingClientRect();
               return [node.querySelector('.sf-label').textContent, node.querySelector('.sf-value').textContent,
                 node.querySelector('.sf-secondary').textContent,r.left-origin.left,r.top-origin.top,r.width,r.height];
-            }), edges:[...canvas.querySelectorAll('.sf-edge')].map(edge =>
-              [edge.getAttribute('data-direction'), edge.querySelector('.sf-line').getAttribute('d'), edge.querySelectorAll('.sf-flow[display=inline]').length])};
+            }), directions:[...canvas.querySelectorAll('.sf-edge')].map(edge => edge.getAttribute('data-direction'))};
         };
         const before = read(ctx.card), after = read(card.shadowRoot);
         card.remove();
@@ -88,6 +87,61 @@ test('Flow geometry, wires, texts, responsive rails and arrow directions match t
       assert.deepEqual(result[1],result[0], mode + ' at width ' + width);
     }
   }
+});
+
+test('Flux uses a fixed arrow and a clipped reflection for power, gas and water', {skip}, async t => {
+  const page = await fixture(t, {prepare:null,viewport:{width:390,height:720},reducedMotion:'no-preference'});
+  await page.addScriptTag({path:bundle,type:'module'});
+  await page.evaluate(async () => {
+    await customElements.whenDefined('signature-flow');
+    const card = window.testFlow = document.createElement('signature-flow');
+    const sensor = (state,unit_of_measurement) => ({state:String(state),attributes:{unit_of_measurement}});
+    card.style.cssText = 'display:block;width:360px';
+    card.setConfig({type:'custom:signature-flow',slots:{
+      1:{name:'Solaire',primary:'sensor.solar'},
+      4:{name:'Gaz',primary:'sensor.gas',animation:{reference:40}},
+      5:{name:'Maison',primary:'sensor.home'},
+      6:{name:'Eau',primary:'sensor.water',animation:{reference:20}},
+    }});
+    card.hass = {language:'fr',connection:{},states:{'sensor.solar':sensor(1500,'W'),'sensor.gas':sensor(8,'L/min'),
+      'sensor.home':sensor(1500,'W'),'sensor.water':sensor(5,'L/min')}};
+    window.setReading = (id,state) => {
+      const {hass} = card;
+      card.hass = {...hass,states:{...hass.states,[id]:{...hass.states[id],state:String(state)}}};
+    };
+    document.body.append(card);
+  });
+  const edges = page.locator('signature-flow .sf-edge');
+  const solar = edges.nth(0), gas = edges.nth(3), water = edges.nth(5);
+  await water.locator('.sf-flow[display="inline"]').waitFor();
+  assert.match(await solar.locator('.sf-line').getAttribute('d'), /Q/);
+  const gasTip = await gas.locator('.sf-arrow').getAttribute('transform');
+  const waterTip = await water.locator('.sf-arrow').getAttribute('transform');
+  assert.match(gasTip, /rotate\(90\)/);
+  assert.match(waterTip, /rotate\(-90\)/);
+  for (const edge of [solar,gas,water]) {
+    assert.equal(await edge.locator('.sf-line').getAttribute('d'),await edge.locator('.sf-mask-stroke').getAttribute('d'));
+    assert.match(await edge.locator('.sf-reflections').getAttribute('mask'),/^url\(#signature-flow-/);
+    assert.equal(await edge.locator('.sf-arrow').getAttribute('display'),'inline');
+    assert.equal(await edge.locator('.sf-line').evaluate(line=>getComputedStyle(line).strokeWidth),'5.4px');
+  }
+  const previous = await gas.locator('.sf-flow').first().evaluate(flow=>{
+    window.firstReflection = flow.getAnimations()[0];
+    return window.firstReflection.playbackRate;
+  });
+  await page.evaluate(()=>window.setReading('sensor.gas',24));
+  await page.waitForFunction(rate=>window.firstReflection.playbackRate>rate,previous);
+  assert.equal(await gas.locator('.sf-arrow').getAttribute('transform'),gasTip);
+  await page.evaluate(()=>window.setReading('sensor.water',-5));
+  await page.waitForFunction(()=>window.testFlow.shadowRoot.querySelectorAll('.sf-edge')[5].dataset.direction==='-1');
+  assert.match(await water.locator('.sf-arrow').getAttribute('transform'),/rotate\(90\)/);
+  await page.evaluate(()=>window.setReading('sensor.gas',0));
+  await gas.locator('.sf-arrow').waitFor({state:'hidden'});
+  assert.equal(await gas.locator('.sf-line').evaluate(line=>getComputedStyle(line).strokeWidth),'1.7px');
+  assert.equal(await gas.locator('.sf-flow[display="inline"]').count(),0);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await water.locator('.sf-flow[display="inline"]').waitFor({state:'hidden'});
+  assert.equal(await water.locator('.sf-arrow').getAttribute('display'),'inline');
 });
 
 test('Flow routes each tap to its own target and pauses a dependent wire when the center-right slot disappears', {skip}, async t => {

@@ -245,19 +245,22 @@ Activez les emplacements souhaités dans l’éditeur, ou définissez-les sous `
 ```yaml
 type: custom:signature-flow
 name: Énergie
-deadband: 5
 slots:
   "2":
     name: Réseau
     icon: mdi:transmission-tower
     primary: sensor.qa_power
+    deadband: 5
   "5":
     name: Maison
     icon: mdi:home
     primary: sensor.qa_power
+    deadband: 5
 ```
 
-Cet exemple utilise la même puissance synthétique aux deux extrémités. Affectez les capteurs correspondant à vos points de mesure. Chaque position accepte une mesure `primary`, une valeur `secondary` et des actions. `flow_entity` peut fournir le sens de circulation indépendamment du texte affiché. `invert_flow` inverse le sens et `deadband` arrête les flèches autour de zéro. `height` règle la hauteur du schéma à trois rangées entre 280 et 600 px.
+Cet exemple utilise la même puissance synthétique aux deux extrémités. Affectez les capteurs correspondant à vos points de mesure. Chaque position accepte une mesure `primary`, une valeur `secondary` et des actions. `height` règle la hauteur du schéma à trois rangées entre 280 et 600 px.
+
+Une mesure numérique active affiche une pointe fixe et un reflet qui parcourt le trait, y compris pour le gaz et l’eau. La couleur suit l’emplacement. `invert_flow` inverse le sens et `deadband` laisse le trait discret autour de zéro. `animation.speed` fixe la vitesse de base et `animation.reference` la valeur à laquelle le reflet atteint sa vitesse maximale. Pour une puissance, la référence est en watts. Pour un débit, elle reprend l’unité affichée. Les reflets se mettent en pause hors écran et disparaissent lorsque le système demande de réduire les animations.
 
 ## Badges, PIN et réactions
 

@@ -37,12 +37,23 @@ test('Jinja metadata and native actions follow first source; templates never ani
   assert.equal(secondary.value, '13');
 });
 
-test('negative flows, per-slot inversion, scaling, units and deadband match Bubble', () => {
-  assert.deepEqual(flowMotion({}, {}, primary), {direction:-1,speed:24,demand:2});
+test('motion respects signed readings, per-slot inversion, scaling and deadband', () => {
+  assert.deepEqual(flowMotion({}, {}, primary), {direction:-1,speed:43,demand:2});
   assert.equal(flowMotion({invert_flow:true}, {}, primary).direction, 1);
   assert.equal(flowMotion({animate:false}, {}, primary).direction, 0);
   assert.equal(flowMotion({deadband:2.4}, {}, primary).direction, 0);
   assert.equal(flowMotion({}, {}, {...primary,state:hass.states['sensor.bad']}).direction, 0);
   assert.deepEqual(flowMotion({primary_scale:1000, primary_unit:'W', animation:{reference:2400}}, {animation:{speed:30,max_arrows:4}}, primary),
-    {direction:-1,speed:30,demand:4});
+    {direction:-1,speed:78,demand:4});
+});
+
+test('water and gas pace use the configured reference in the flow unit', () => {
+  const pace = (value,reference) => flowMotion({animation:{reference}}, {}, {
+    direct:true,state:{state:String(value),attributes:{unit_of_measurement:'L/min'}},
+  });
+  assert.equal(pace(0,20).direction,0);
+  assert.equal(pace(10,20).direction,1);
+  assert.equal(pace(-8,40).direction,-1);
+  assert.ok(pace(10,20).speed > pace(10,40).speed);
+  assert.equal(pace(40,40).speed,pace(60,40).speed);
 });
