@@ -12,7 +12,11 @@ async function dashboard(t) {
   await page.evaluate(() => {
     let host;
     const events = window.commands = [];
-    document.addEventListener('hass-action', e => events.push(e.detail.config.tap_action));
+    window.actionTargets = [];
+    document.addEventListener('hass-action', e => {
+      events.push(e.detail.config.tap_action);
+      window.actionTargets.push(e.detail.config.entity);
+    });
     const make = (entity_id,state,attributes) => ({entity_id,state,attributes});
     const states = {
       'input_select.house':make('input_select.house','Présent',{options:['Présent','Absent']}),
@@ -61,6 +65,59 @@ test('Compact shows the selected option and the humidifier setpoint with one swi
     {action:'perform-action',perform_action:'humidifier.set_humidity',data:{humidity:60}},
     {action:'toggle',perform_action:undefined,data:undefined},
   ]);
+});
+
+test('humidifier has a graduated setpoint and keeps its optional light accessible and independent', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  await page.setViewportSize({width:320,height:680});
+  const host = page.locator('signature-humidifier');
+  const humidity = 'humidifier.diffuser';
+  const light = 'light.diffuser';
+  const type = 'custom:signature-humidifier';
+  await page.evaluate(({type,humidity,light}) => {
+    window.mount({type,entity:humidity,name:'Diffuseur',light_entity:light});
+    window.state(humidity,'on',{humidity:55,current_humidity:42,min_humidity:30,max_humidity:75,target_humidity_step:5});
+    window.state(light,'off',{supported_color_modes:['rgb']});
+  }, {type,humidity,light});
+  const switches = host.getByRole('switch');
+  assert.equal(await host.locator('.device-row').first().getByRole('button').count(),1);
+  assert.equal(await switches.count(),2);
+  assert.equal(await host.locator('.light .palette').isVisible(),true);
+  const ruler = host.getByRole('slider',{name:'Consigne d’humidité'});
+  assert.equal(await ruler.inputValue(),'55');
+  assert.equal(await ruler.getAttribute('min'),'30');
+  assert.equal(await ruler.getAttribute('max'),'75');
+  await ruler.press('ArrowRight');
+  assert.equal(await ruler.inputValue(),'60');
+  await switches.first().click();
+  await switches.last().click();
+  await host.getByRole('button',{name:'Mauve',exact:true}).click();
+  const color = host.locator('input[type=color]');
+  await color.evaluate(input => {input.value = '#17c49e'; input.dispatchEvent(new Event('change',{bubbles:true}));});
+  assert.deepEqual(await page.evaluate(() => window.commands),[
+    {action:'perform-action',perform_action:'humidifier.set_humidity',target:{entity_id:humidity},data:{humidity:60}},
+    {action:'toggle'}, {action:'toggle'},
+    {action:'perform-action',perform_action:'light.turn_on',target:{entity_id:light},data:{rgb_color:[186,154,235]}},
+    {action:'perform-action',perform_action:'light.turn_on',target:{entity_id:light},data:{rgb_color:[23,196,158]}},
+  ]);
+  assert.deepEqual(await page.evaluate(() => window.actionTargets), [humidity,humidity,light,light,light]);
+  await page.evaluate(({humidity,light}) => {
+    window.state(humidity,'on',{humidity:65,min_humidity:30,max_humidity:75,target_humidity_step:5});
+    window.state(light,'on',{supported_color_modes:['hs'],rgb_color:[186,154,235]});
+  }, {humidity,light});
+  assert.equal(await ruler.inputValue(),'65');
+  assert.equal(await host.getByRole('button',{name:'Mauve',exact:true}).getAttribute('aria-pressed'),'true');
+  await page.evaluate(light => window.state(light,'unavailable',{supported_color_modes:['rgb']}),light);
+  assert.equal(await host.locator('.palette').isVisible(),true);
+  assert.equal(await switches.last().isDisabled(),true);
+  assert.equal(await color.isDisabled(),true);
+  await page.evaluate(light => window.state(light,'on',{supported_color_modes:['brightness']}),light);
+  assert.equal(await host.locator('.palette').isVisible(),false);
+  assert.equal(await switches.last().isEnabled(),true);
+  await page.evaluate(({type,humidity}) => {window.mount({type,entity:humidity}); window.state(humidity,'off',{});}, {type,humidity});
+  assert.equal(await host.locator('.light').count(),0);
+  assert.equal(await ruler.isVisible(),false);
+  assert.equal(await switches.count(),1);
 });
 
 test('a cancelled PIN restores the reported selection, volume and brightness without a backend update', {skip:!source}, async t => {

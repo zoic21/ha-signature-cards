@@ -51,6 +51,17 @@ test('cover picker and grid options select a cover entity', () => {
   assert.throws(() => validateConfig({type, entity:'climate.lounge'}), /cover entity/);
 });
 
+test('humidifier uses its own entity, with an optional independent light', () => {
+  const type = 'custom:signature-humidifier';
+  assert.equal(cardKind({type}), 'humidifier');
+  const config = stubConfig('humidifier', {}, ['light.couloir', 'humidifier.couloir']);
+  assert.deepEqual(config, {entity:'humidifier.couloir'});
+  assert.doesNotThrow(() => validateConfig({type, ...config}));
+  assert.doesNotThrow(() => validateConfig({type, ...config, light_entity:'light.couloir'}));
+  assert.throws(() => validateConfig({type, entity:'sensor.humidity'}), /humidifier entity/);
+  assert.throws(() => validateConfig({type, ...config, light_entity:'switch.couloir'}), /light entity/);
+});
+
 test('behavior templates have their own lifecycle and never add presentation alerts', () => {
   const expr="{{ states('sensor.other') }}";
   const config={type:'custom:signature-flow',slots:{1:{primary:'sensor.primary',name:expr}},reactions:{rules:[{template:"{{ states('sensor.only_rule') }}"}]},pin:{code:expr}};

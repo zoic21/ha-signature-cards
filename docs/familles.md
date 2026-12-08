@@ -9,6 +9,7 @@ Pour convertir une carte Signature 1.x, repérez son ancien `layout`. Si elle co
 | Signature Compact | `custom:signature-compact` | `compact` ou absence de `layout` |
 | Signature Thermostat | `custom:signature-thermostat` | Ajout ultérieur |
 | Signature Volet | `custom:signature-cover` | Ajout ultérieur |
+| Signature Humidificateur | `custom:signature-humidifier` | Ajout ultérieur |
 | Signature Carré | `custom:signature-square` | `square` |
 | Signature Pièce | `custom:signature-room` | `room` |
 | Signature Panneau | `custom:signature-panel` | `panel` |
@@ -62,6 +63,19 @@ automation_entity: input_boolean.lab_lounge_cover_auto
 ```
 
 La carte occupe par défaut une demi-largeur dans une vue Sections.
+
+### Humidificateur
+
+La réglette règle la consigne d’humidité selon les bornes et le pas exposés par l’entité `humidifier`. L’interrupteur à côté du nom commande l’humidificateur. Appuyez sur le nom pour ouvrir sa fiche Home Assistant.
+
+Dans l’éditeur, **Lumière (facultative)** ajoute sous la réglette un interrupteur indépendant et, si la lampe prend en charge les couleurs, des pastilles et un sélecteur de couleur libre. Choisir une couleur allume la lampe.
+
+```yaml
+type: custom:signature-humidifier
+entity: humidifier.couloir_diffuseur_humidificateur
+name: Diffuseur
+light_entity: light.couloir_diffuseur_lumiere
+```
 
 ### Carré
 

@@ -2,6 +2,7 @@ import {watchControlVisibility} from './visibility.js';
 import { renderCompact, disposeCompact } from "./compact.js";
 import { renderThermostat, disposeThermostat } from "./thermostat.js";
 import { renderCover, disposeCover } from "./cover.js";
+import { renderHumidifier, disposeHumidifier } from "./humidifier.js";
 import { renderSquare } from "./square.js";
 import { renderActivities, disposeActivities } from "./activities.js";
 import { collectEntityIds, alertSourceIds, retainTemplateEntities } from "./alerts.js";
@@ -18,11 +19,11 @@ import { installPin, disposePin } from "./pin.js";
 import { updateReactions, disposeReactions } from "./reactions.js";
 import { cards, cardTag, stubConfig, validateConfig, gridOptions } from "./cards.js";
 
-const renderers = {compact:renderCompact, square:renderSquare, thermostat:renderThermostat, cover:renderCover, activities:renderActivities,
+const renderers = {compact:renderCompact, square:renderSquare, thermostat:renderThermostat, cover:renderCover, humidifier:renderHumidifier, activities:renderActivities,
   room:renderRoom, panel:renderPanel, header:renderHeader, navigation:renderNavigation,
   weather:renderWeather, wind_rose:renderWindRose, flow:renderFlow,
   hue:renderHue};
-const disposers = {compact:disposeCompact, thermostat:disposeThermostat, cover:disposeCover, activities:disposeActivities, room:disposeTiles, panel:disposeTiles,
+const disposers = {compact:disposeCompact, thermostat:disposeThermostat, cover:disposeCover, humidifier:disposeHumidifier, activities:disposeActivities, room:disposeTiles, panel:disposeTiles,
   header:disposeStructure, navigation:disposeStructure, weather:disposeWeather, wind_rose:disposeWindRose,
   flow:disposeFlow, hue:disposeEquipment};
 const validEntity = id => typeof id === "string" && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(id);
@@ -92,6 +93,7 @@ class SignatureCard extends HTMLElement {
   }
   getCardSize() {
     const kind = this.constructor.kind;
+    if (kind === 'humidifier') return this._config?.light_entity ? 4 : 2;
     return ({square:2,thermostat:2,cover:2,room:2,panel:3,wind_rose:4,flow:5})[kind] ?? 1;
   }
   getGridOptions() { return gridOptions(this.constructor.kind, this._config); }
