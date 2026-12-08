@@ -28,7 +28,7 @@ export function adjustment(entity, climate = false, temperatureUnit = '°C') {
   return target && { value:target.value, down:target.down, up:target.up };
 }
 
-function humidityAdjustment(entity) {
+export function humidityTarget(entity) {
   const attrs = entity?.attributes || {};
   return boundedAdjustment(entity, attrs.humidity, attrs.min_humidity ?? 0, attrs.max_humidity ?? 100,
     attrs.target_humidity_step ?? 1);
@@ -111,7 +111,7 @@ export function mountControls(parent, config, host) {
     const field = climate ? 'temperature' : humidity ? 'humidity' : 'value';
     const unit = () => humidity ? '%' : climate ? (hass.config?.unit_system?.temperature || '°C') : entity?.attributes?.unit_of_measurement;
     refreshers.push(() => {
-      slots = humidity ? humidityAdjustment(entity) : adjustment(entity, climate, unit());
+      slots = humidity ? humidityTarget(entity) : adjustment(entity, climate, unit());
       if (pending && pending.before !== slots?.value) { clearTimeout(pending.timer); pending = undefined; }
     });
     function change(target) {

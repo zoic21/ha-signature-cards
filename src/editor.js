@@ -1,6 +1,6 @@
 import {roomMeasurementEntity, roomMeasurementKey, tileButtons} from './tiles.js';
 import {setFormValues, renderedFormValues} from './form-values.js';
-import {cardKind,validateConfig} from './cards.js';
+import {cardEntityDomains,cardKind,validateConfig} from './cards.js';
 import {options,appearanceFields} from './editor-options.js';
 import {equipmentLabels, equipmentFields, equipmentChoices} from './equipment-fields.js';
 import './pin-editor.js';
@@ -293,7 +293,7 @@ class SignatureCardEditor extends HTMLElement {
     form.hass = this._hass;
     form.schema = fields.map(entry => Array.isArray(entry) ? field(entry[0], this._language, entry[1]) : field(entry, this._language));
     const source = read();
-    const domain = {thermostat:'climate', cover:'cover'}[cardKind(source)];
+    const domain = cardEntityDomains[cardKind(source)];
     for (const spec of form.schema) {
       if (spec.name === 'entity' && domain) spec.selector = {entity:{filter:[{domain}]}};
       if (spec.selector.icon && isTemplate(source[spec.name])) spec.selector = {text:{multiline:true}};
@@ -575,7 +575,7 @@ class SignatureCardEditor extends HTMLElement {
     }
     const activityStructure = item => activities && visibilityPreset(item?.visibility) === 'custom';
     const fields = appearanceFields(kind,config);
-    const showPin = ['compact','header','panel','thermostat','cover'].includes(kind) || config.pin != null;
+    const showPin = ['compact','header','panel','thermostat','cover','humidifier'].includes(kind) || config.pin != null;
     const showReactions = ['header','navigation'].includes(kind) || config.reactions != null;
     const structure = JSON.stringify([this._language, kind, config.mode,
       fields, showPin, showReactions, kind === 'header' && !!config.entity,
@@ -600,6 +600,7 @@ class SignatureCardEditor extends HTMLElement {
       else if (nav || kind === 'flow') this._form(body,['name'],read,save);
       else if (kind === 'thermostat') this._form(body,['entity','name','icon','automation_entity'],read,save);
       else if (kind === 'cover') this._form(body,['entity','name','subtitle','icon','automation_entity'],read,save);
+      else if (kind === 'humidifier') this._form(body,['entity','name','icon','light_entity'],read,save);
       else if (['weather','wind_rose'].includes(kind)) this._form(body,['entity','name'],read,save);
       else if (kind === 'header' && !config.entity) this._form(body,['name','icon'],read,save);
       else if (kind === 'hue' && config.mode === 'scene') this._form(body,['entity','name'],read,save);
@@ -627,7 +628,7 @@ class SignatureCardEditor extends HTMLElement {
       }
       const alerts = this._details(body,this._language ? 'Alerts' : 'Alertes','alert-manager');
       this._form(alerts,['alert_badge'],read,save);
-      const usesButtons = !dataView && !['thermostat','cover'].includes(kind) && (kind !== 'hue' || config.mode === 'animation');
+      const usesButtons = !dataView && !['thermostat','cover','humidifier'].includes(kind) && (kind !== 'hue' || config.mode === 'animation');
       if (usesButtons) this._list(body,listKey,measurements);
       for (const option of [...(showPin ? ['pin'] : []),...(showReactions ? ['reactions'] : [])]) {
         const panel = this._details(body,t(option),option);

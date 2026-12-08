@@ -76,11 +76,16 @@ export function applyIndicatorStyle(element, config, hass, entityId) {
   element.style.opacity = opacity === null ? '' : String(Math.max(0, Math.min(1, opacity)));
 }
 
+export function supportsLightColor(entity) {
+  const modes = entity?.attributes?.supported_color_modes;
+  return Array.isArray(modes) && modes.some(mode => ['rgb','rgbw','rgbww','xy','hs'].includes(mode));
+}
+
 export function lightRgb(entity, requireColorMode = true) {
-  const {rgb_color:rgb,supported_color_modes:modes} = entity?.attributes ?? {};
+  const rgb = entity?.attributes?.rgb_color;
   return entity?.state === 'on' && Array.isArray(rgb) && rgb.length === 3
     && rgb.every(value => Number.isFinite(value) && value >= 0 && value <= 255)
-    && (!requireColorMode || modes?.some(mode => ['rgb','rgbw','rgbww','xy','hs'].includes(mode))) ? rgb : undefined;
+    && (!requireColorMode || supportsLightColor(entity)) ? rgb : undefined;
 }
 
 export function needsRgbOutline(rgb) {
