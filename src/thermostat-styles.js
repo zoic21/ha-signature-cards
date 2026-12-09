@@ -16,29 +16,40 @@ ha-card[data-state=idle] { --device-tone:light-dark(#267060,#75b9a7) }
 ${framedStep} { position:relative; isolation:isolate; --mdc-icon-size:16px }
 ${framedStep}::before {
   content:""; position:absolute; inset:0 4px; z-index:-1;
-  box-sizing:border-box; max-width:36px; height:32px; margin:auto; border-radius:9px; background:var(--control-surface);
+  box-sizing:border-box; max-width:36px; height:32px; margin:auto;
+  border-radius:var(--climate-control-radius,9px); background:var(--control-surface);
 }
 ${framedStep}:active { background:transparent }
 ${framedStep}:active::before { background:color-mix(in srgb,var(--ink) 11%,var(--surface)) }
 ${framedStep} ha-icon { transform:none }
-ha-card:has(.climate-footer:not([hidden])) { --climate-control-size:38px; padding-bottom:6px }
+ha-card:has(.climate-footer:not([hidden])) {
+  --climate-control-size:38px;
+  --climate-control-radius:var(--signature-control-border-radius,11px);
+  --control-surface:var(--signature-control-background,color-mix(in srgb,var(--ink) 5%,var(--surface)));
+  padding-bottom:6px;
+}
 ha-card:not([data-dial]):has(.climate-footer:not([hidden])) :is(.controls,.step) {
   min-height:var(--climate-control-size);
 }
 ha-card:not([data-dial]):has(.climate-footer:not([hidden])) .scale { height:32px }
 .climate-footer { margin-inline:4px; --climate-line:color-mix(in srgb,var(--ink) 10%,var(--surface)) }
-.hvac-modes { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); border-bottom:1px solid var(--climate-line) }
+.hvac-modes { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:4px }
 .hvac-mode-button {
-  position:relative; display:flex; flex-wrap:wrap; align-content:center; align-items:center;
-  justify-content:center; gap:0 5px; min-height:var(--climate-control-size); padding:3px 1px; border-radius:8px;
+  position:relative; isolation:isolate; display:flex; flex-wrap:wrap; align-content:center; align-items:center;
+  justify-content:center; gap:0 5px; min-height:var(--climate-control-size); padding:3px 1px;
+  color:var(--quiet); border-radius:var(--climate-control-radius);
   font-size:var(--signature-caption-font-size,12px); font-weight:var(--signature-font-weight-semibold,600);
   overflow-wrap:anywhere; --mdc-icon-size:15px; --hvac-tone:var(--quiet);
+}
+.hvac-mode-button::before {
+  content:""; position:absolute; inset:3px 0; z-index:-1;
+  border-radius:inherit; background:var(--control-surface);
 }
 .hvac-mode-button[data-mode=cool] { --hvac-tone:var(--cooling-tone) }
 .hvac-mode-button[data-mode=heat] { --hvac-tone:var(--heating-tone) }
 .hvac-mode-button[aria-pressed=true] { color:var(--hvac-tone) }
-.hvac-mode-button[aria-pressed=true]::after {
-  content:""; position:absolute; inset:auto 17% -1px; height:2px; border-radius:2px; background:currentColor;
+.hvac-mode-button[aria-pressed=true]::before {
+  background:color-mix(in srgb,var(--hvac-tone) 17%,var(--surface));
 }
 .fan-footer { display:flex; align-items:center; justify-content:space-between; gap:5px 8px; margin-top:4px }
 .fan-footer[data-disabled] { opacity:.55 }
@@ -49,7 +60,7 @@ ha-card:not([data-dial]):has(.climate-footer:not([hidden])) .scale { height:32px
 .fan-stepper {
   display:grid; grid-template-columns:var(--climate-control-size) minmax(0,1fr) var(--climate-control-size);
   align-items:center; min-width:0;
-  border-radius:11px; background:color-mix(in srgb,var(--ink) 5%,var(--surface));
+  border-radius:var(--climate-control-radius); background:var(--control-surface);
 }
 .fan-step { min-height:var(--climate-control-size); border-radius:8px; color:var(--quiet); --mdc-icon-size:15px }
 .fan-level {
@@ -150,6 +161,7 @@ ha-card[data-dial] {
 }
 @media(forced-colors:active) {
   .mode-button[aria-pressed=true] span { border:1px solid ButtonText }
+  .hvac-mode-button[aria-pressed=true]::before { border:1px solid Highlight }
   .dial-scale .dial-input { opacity:0 }
   .dial-knob { border-color:Highlight; background:Canvas; box-shadow:none }
   ${framedStep}::before { border:1px solid ButtonText }
