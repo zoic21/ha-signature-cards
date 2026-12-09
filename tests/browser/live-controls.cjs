@@ -735,3 +735,37 @@ test('Gauge renders a read-only graduated value and recovers after missing readi
   assert.equal(await host.locator('.dial-mark[data-reached]').count(),37);
   assert.deepEqual(await page.evaluate(() => window.commands),[]);
 });
+
+test('Gauge sections share the full-width card and keep details open during live updates', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  await page.setViewportSize({width:320,height:680});
+  await page.evaluate(() => {
+    window.mount({type:'custom:signature-gauge',entity:'sensor.modulation',sections:[
+      {layout:'inline',items:[{entity:'sensor.pressure',name:'Pression',precision:2,tap_action:{action:'more-info'}}]},
+      {name:'Compteurs et diagnostic',collapsible:true,items:[
+        {entity:'sensor.hours',name:'Heures de chauffage'},
+        {name:'Historique des températures',tap_action:{action:'navigate',navigation_path:'#history'}},
+      ]},
+    ]});
+    window.state('sensor.pressure','1.256',{unit_of_measurement:'bar'});
+    window.state('sensor.hours','7832',{unit_of_measurement:'h'});
+  });
+  const host = page.locator('signature-gauge');
+  assert.equal(await host.evaluate(card => card.getGridOptions().columns),12);
+  assert.equal(await host.locator('ha-card').count(),1);
+  const diagnostics = host.locator('details');
+  const hours = diagnostics.locator('.reading-state').first();
+  assert.equal(await hours.isVisible(),false);
+  await diagnostics.locator('summary').press('Enter');
+  assert.equal(await hours.isVisible(),true);
+  await page.evaluate(() => window.state('sensor.hours','unknown',{unit_of_measurement:'h'}));
+  assert.equal(await hours.textContent(),'—');
+  assert.equal(await diagnostics.evaluate(node => node.open),true);
+  await host.getByRole('button',{name:/Pression/}).click();
+  await host.getByRole('button',{name:'Historique des températures'}).click();
+  assert.deepEqual(await page.evaluate(() => window.commands),[
+    {action:'more-info'},
+    {action:'navigate',navigation_path:'#history'},
+  ]);
+  assert.equal(await host.locator('ha-card').evaluate(el => el.scrollWidth <= el.clientWidth),true);
+});

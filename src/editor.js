@@ -683,7 +683,10 @@ class SignatureCardEditor extends HTMLElement {
       this._form(advanced,activities ? ['hide_empty','alert_badge'] : ['alert_badge'],read,save);
       if (!activities && !nav) this._form(this._details(advanced,t('actions'),'actions'),kind === 'panel' ? [...actions,'value_tap_action'] : actions,read,save);
       if (kind === 'thermostat' || kind === 'cover') this._nested(advanced,'mode_badge',kind,read,save,['state','tap_action']);
-      if (kind === 'gauge') this._nested(advanced,'badge',kind,read,save,['entity','name','color']);
+      if (kind === 'gauge') {
+        this._nested(advanced,'badge',kind,read,save,['entity','name','color']);
+        this._form(advanced,['sections'],read,save);
+      }
       if (kind === 'compact') {
         const controls = this._details(advanced,t('controls'),'compact-controls');
         this._form(controls,['commands_only','presence_indicators','control_layout','sub_button_layout','sub_button_columns','sub_buttons_position','flat_button_padding'],read,save);

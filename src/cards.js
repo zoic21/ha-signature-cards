@@ -90,6 +90,11 @@ export function validateConfig(config, expectedKind = cardKind(config)) {
       throw Error('Signature Cards: a gauge accepts up to three secondary readings with an entity.');
     }
     if (badge?.entity && !entityId(badge.entity)) throw Error('Signature Cards: invalid gauge badge entity.');
+    if (config.sections != null && (!Array.isArray(config.sections) || config.sections.some(section =>
+      !Array.isArray(section?.items) || (section.collapsible && !section.name) || section.items.some(item =>
+        !(item?.entity ? entityId(item.entity) : item?.name && item.tap_action))))) {
+      throw Error('Signature Cards: gauge sections require reading entities or named actions.');
+    }
   }
   if (config.range) {
     const {entity, min, max, step = 1, end_value} = config.range;
@@ -109,7 +114,8 @@ export function gridOptions(kind, config = {}) {
   if (kind === 'square') {
     return {columns:6, rows:2, min_columns:3, min_rows:2};
   }
-  if (['thermostat','cover','gauge'].includes(kind)) return {columns:6, rows:'auto', min_columns:4, min_rows:1};
+  if (['thermostat','cover'].includes(kind)) return {columns:6, rows:'auto', min_columns:4, min_rows:1};
+  if (kind === 'gauge') return {columns:12, rows:'auto', min_columns:4, min_rows:1};
   if (kind === 'room') return {columns:6, rows:'auto', min_columns:3, min_rows:1};
   const compact = kind === 'compact' && !(config.commands_only || config.range || config.multiline || config.control_layout === 'stacked' || config.sub_button_layout === 'below'
     || (Array.isArray(config.sub_buttons) && config.sub_buttons.some(item => /^bottom-/.test(item?.group_name ?? ''))));

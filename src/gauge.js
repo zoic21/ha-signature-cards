@@ -3,8 +3,9 @@ import { node, text } from './card-dom.js';
 import { bindActions, createIcon, formatState, makeAlertBadge } from './common.js';
 import { dialScaleStyles, mountDialScale } from './dial-scale.js';
 import { stateParts } from './value.js';
+import { gaugeSectionStyles, mountGaugeSections, paintGaugeSections } from './gauge-sections.js';
 
-const styles = dialScaleStyles + `
+const styles = dialScaleStyles + gaugeSectionStyles + `
 :host { display:block; min-width:0 }
 * { box-sizing:border-box }
 :host([hidden]),[hidden] { display:none !important }
@@ -40,7 +41,7 @@ button.identity:focus-visible { outline:2px solid var(--primary-color,#2196f3); 
   background:color-mix(in srgb,var(--badge-tone,var(--quiet)) 15%,var(--surface));
   font-size:var(--signature-caption-font-size,12px); font-weight:var(--signature-font-weight-semibold,600);
 }
-.gauge { width:min(100%,170px); margin-inline:auto; text-align:center; container-type:inline-size }
+.gauge { width:min(100%,174px); margin-inline:auto; text-align:center; container-type:inline-size }
 .face { position:relative; isolation:isolate; aspect-ratio:1 }
 .reading { position:absolute; inset:23% 14%; display:grid; align-content:center; gap:4px; line-height:1.12 }
 .number { font-size:clamp(16px,19cqi,31px); font-weight:var(--signature-font-weight-semibold,600); overflow-wrap:anywhere; letter-spacing:-.04em }
@@ -48,7 +49,7 @@ button.identity:focus-visible { outline:2px solid var(--primary-color,#2196f3); 
 .unit:empty { display:none }
 .bounds {
   position:relative; z-index:2; justify-content:space-between; display:flex; gap:6px;
-  width:74%; margin:-13px auto 0; overflow-wrap:anywhere;
+  width:74%; margin:-23px auto 0; overflow-wrap:anywhere;
 }
 .measurements {
   display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr);
@@ -97,8 +98,9 @@ function mount(root, config) {
     return {description, value:node('span', null, row), unit:node('span', 'unit', row)};
   });
   strip.hidden = !measurements.length;
+  const sections = mountGaugeSections(card, config.sections ?? []);
   return {config, card, identity, icon, glyph, name, subtitle, badge, gauge, paintDial,
-    label, value, unit, lower, upper, measurements};
+    label, value, unit, lower, upper, measurements, sections};
 }
 
 function paintReading(target, hass, config, precision) {
@@ -163,4 +165,5 @@ export function renderGauge(root, config, hass, rawConfig) {
     text(row.description, item.name || hass.states[item.entity]?.attributes.friendly_name || item.entity);
     paintReading(row, hass, item, item.precision ?? precision);
   });
+  paintGaugeSections(view.sections, config, hass, root.host);
 }
