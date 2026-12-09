@@ -300,3 +300,96 @@ test('flow settings update sources and appearance independently', {skip:!source}
     1:{name:'Raccordement',primary:'sensor.new_grid',secondary:'sensor.energy',tap_action:{action:'more-info'}},
   }});
 });
+
+test('Gauge and Details visually edit measurements and nested sections without saving drafts', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  const {outputFiles} = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
+  await page.addScriptTag({content:outputFiles[0].text});
+  const result = await page.evaluate(() => {
+    customElements.define('ha-form',class extends HTMLElement {});
+    const run = initial => {
+      const editor = document.createElement('signature-card-editor');
+      editor.hass = {language:'fr',states:{},connection:{}};
+      document.body.append(editor);
+      let config = structuredClone(initial);
+      let emitted = 0;
+      editor.setConfig(config);
+      editor.addEventListener('config-changed',e => { config=e.detail.config; emitted++; });
+      const root = editor.shadowRoot;
+      const group = key => root.querySelector(`details[data-key="${key}"]`);
+      const field = (name, container=root) => [...container.querySelectorAll('ha-form')].find(f=>f.schema.some(s=>s.name===name));
+      const change = (form, values) => {
+        form.data = {...form.data,...values};
+        form.dispatchEvent(new CustomEvent('value-changed',{detail:{value:form.data},bubbles:true,composed:true}));
+      };
+      const click = (container,label) => [...container.querySelectorAll(':scope > button,:scope > .tools > button')].find(b=>b.title===label).click();
+      return {group,field,change,click,root,get config(){return config;},get emitted(){return emitted;}};
+    };
+    const gauge = run({type:'custom:signature-gauge',entity:'sensor.modulation',information:[
+      {entity:'sensor.flow',name:'Départ',unknown_option:'conservée',tap_action:{action:'more-info'}},
+      {entity:'sensor.return',name:'Retour'},
+    ],badge:{entity:'binary_sensor.flame',tap_action:{action:'more-info'}}});
+    const boundForm = gauge.field('min');
+    gauge.change(boundForm,{min:120});
+    const invalidWasLocal = gauge.emitted === 0 && !gauge.root.querySelector('[role=alert]').hidden;
+    gauge.change(boundForm,{max:200});
+    const bounds = [gauge.config.min,gauge.config.max];
+    const measurePanel = () => gauge.group('gauge-readings');
+    gauge.click(measurePanel(),'Ajouter une mesure');
+    const fresh = () => gauge.group('information-2');
+    const noObjectPicker = ![...measurePanel().querySelectorAll('ha-form')].some(form=>form.schema.some(field=>field.selector.object));
+    const nativeReadingPicker = !!gauge.field('entity',fresh()).schema.find(s=>s.name==='entity').selector.entity;
+    const beforeDraft = gauge.emitted;
+    gauge.change(gauge.field('name',fresh()),{name:'Cible'});
+    const draftWasLocal = gauge.emitted === beforeDraft && gauge.config.information.length === 2;
+    gauge.change(gauge.field('entity',fresh()),{entity:'sensor.target',tap_action:{action:'more-info'}});
+    const maxThree = ![...measurePanel().querySelectorAll(':scope > button')].some(b=>b.title==='Ajouter une mesure');
+    gauge.click(fresh(),'Monter');
+    const readings = gauge.config.information;
+    gauge.click(gauge.group('information-2'),'Supprimer');
+    const gaugeCountAfterRemove = gauge.config.information.length;
+    const badge = gauge.config.badge;
+
+    const details = run({type:'custom:signature-details',name:'Circuit & eau chaude',sections:[
+      {name:'Pompe',layout:'inline',custom_label:'préservé',items:[{entity:'sensor.pressure',precision:2,tap_action:{action:'more-info'}}]},
+    ]});
+    const panel = () => details.group('reading-sections');
+    details.click(panel(),'Ajouter une section');
+    const second = () => details.group('reading-section-1');
+    details.change(details.field('name',second()),{name:'Diagnostic'});
+    details.change(details.field('collapsible',second()),{collapsible:true});
+    const rows = () => second().querySelector(':scope > section');
+    const draft = () => details.group('reading-section-1-0');
+    details.click(rows(),'Ajouter une ligne');
+    details.change(details.field('name',draft()),{name:'Historique'});
+    const emptyUntilAction = details.config.sections[1].items.length === 0;
+    details.change(details.field('tap_action',draft()),{tap_action:{action:'navigate',navigation_path:'#history'}});
+    details.click(rows(),'Ajouter une ligne');
+    const next = details.group('reading-section-1-1');
+    details.change(details.field('entity',next),{entity:'sensor.starts',name:'Démarrages',precision:0});
+    details.click(details.group('reading-section-1-1'),'Monter');
+    details.click(second(),'Monter');
+    const sections = details.config.sections;
+    const beforeCancel = details.emitted;
+    const reorderedRows = () => details.group('reading-section-0').querySelector(':scope > section');
+    details.click(reorderedRows(),'Ajouter une ligne');
+    details.click(details.group('reading-section-0-2'),'Annuler l’ajout');
+    return {invalidWasLocal,bounds,noObjectPicker,nativeReadingPicker,draftWasLocal,maxThree,readings,gaugeCountAfterRemove,badge,
+      emptyUntilAction,sections,cancelWasLocal:details.emitted===beforeCancel};
+  });
+  assert.deepEqual(result,{
+    invalidWasLocal:true,bounds:[120,200],noObjectPicker:true,nativeReadingPicker:true,draftWasLocal:true,maxThree:true,
+    readings:[
+      {entity:'sensor.flow',name:'Départ',unknown_option:'conservée',tap_action:{action:'more-info'}},
+      {name:'Cible',entity:'sensor.target',tap_action:{action:'more-info'}},
+      {entity:'sensor.return',name:'Retour'},
+    ],
+    gaugeCountAfterRemove:2,badge:{entity:'binary_sensor.flame',tap_action:{action:'more-info'}},
+    emptyUntilAction:true,sections:[
+      {items:[{entity:'sensor.starts',name:'Démarrages',precision:0},
+        {name:'Historique',tap_action:{action:'navigate',navigation_path:'#history'}}],name:'Diagnostic',collapsible:true},
+      {name:'Pompe',layout:'inline',custom_label:'préservé',items:[{entity:'sensor.pressure',precision:2,tap_action:{action:'more-info'}}]},
+    ],
+    cancelWasLocal:true,
+  });
+});

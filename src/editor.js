@@ -50,6 +50,7 @@ function display(config, key) {
       if (kind === 'panel') return config.variant === 'strip' ? 'strip' : 'classic';
       return config.variant ?? (kind === 'header' ? 'page' : 'classic');
     }
+    case 'layout': return config.layout ?? 'stacked';
     case 'media_layout': return config.media_layout ?? 'classic';
     case 'mode': return config.mode ?? 'light';
     case 'min': case 'max': case 'precision':
@@ -124,6 +125,7 @@ export function editField(config, key, value) {
       break;
     }
     case 'threshold_background': assign(next,'background',value === false ? false : undefined); break;
+    case 'layout': assign(next,key,value === 'stacked' ? undefined : value); break;
     case 'title_size': assign(next,key,value === 'large' ? value : undefined); break;
     case 'controls': assign(next,key,value === 'auto' ? undefined : value === 'none' ? false : value); break;
     case 'square_mode': assign(next, 'controls', value === 'measure' ? 'measure' : undefined); break;
@@ -140,6 +142,18 @@ export function editField(config, key, value) {
 const labels = {
   ...equipmentLabels,
   badge:['Pastille d’état','Status badge'],
+  gaugeReadings:['Mesures sous la jauge','Readings below the gauge'],
+  readingSections:['Sections','Sections'],
+  readingRows:['Lignes','Rows'],
+  sectionName:['Titre de la section (facultatif)','Section title (optional)'],
+  addReading:['Ajouter une mesure','Add a reading'],
+  addReadingRow:['Ajouter une ligne','Add a row'],
+  addReadingSection:['Ajouter une section','Add a section'],
+  newReading:['Nouvelle mesure','New reading'],
+  newReadingRow:['Nouvelle ligne','New row'],
+  readingSection:['Section','Section'],
+  cancelReading:['Annuler l’ajout','Cancel adding'],
+  gaugeBoundsError:['Le minimum doit être inférieur au maximum.','The minimum must be lower than the maximum.'],
   destination_mode:['Comportement du bouton','Button behavior'],
   presentation:['Présentation','Presentation'], entity:['Entité','Entity'], automation_entity:['Entité du mode automatique','Automatic mode entity'], name:['Nom','Name'], icon:['Icône','Icon'],
   variant:['Variante','Variant'],
@@ -254,7 +268,9 @@ class SignatureCardEditor extends HTMLElement {
   }
 
   setConfig(config) {
-    if (!equal(this._config,config)) { this._draft = undefined; this._rangeDraft = undefined; }
+    if (!equal(this._config,config)) {
+      this._draft = this._rangeDraft = this._readingDraft = this._gaugeBoundsDraft = undefined;
+    }
     this._config = config;
     this._render();
   }
@@ -587,6 +603,142 @@ class SignatureCardEditor extends HTMLElement {
     },{disabled:!!draft});
   }
 
+  _readingControls(parent, index, length, change) {
+    const bar = document.createElement('div');
+    bar.className = 'tools';
+    parent.append(bar);
+    const t = key => labels[key][this._language];
+    this._button(bar,t('up'),() => change(-1),{icon:'mdi:arrow-up',disabled:index === 0});
+    this._button(bar,t('down'),() => change(1),{icon:'mdi:arrow-down',disabled:index === length - 1});
+    this._button(bar,t('remove'),() => change(0),{icon:'mdi:delete-outline'});
+  }
+
+  _openReading(key) {
+    const summary = this.shadowRoot.querySelector(`details[data-key="${key}"] > summary`);
+    if (summary) {
+      summary.parentElement.open = true;
+      summary.focus();
+    }
+  }
+
+  _readingTitle(group, title) {
+    this._readingTitles.push({summary:group.firstElementChild,title});
+  }
+
+  _readingList(parent, key, get, update, secondary = false) {
+    const t = key => labels[key][this._language];
+    const draft = this._readingDraft?.key === key;
+    const length = get().length;
+    const fallback = t(secondary ? 'newReading' : 'newReadingRow');
+    for (let index = 0; index < length + Number(draft); index++) {
+      const fresh = index === length;
+      const read = () => fresh ? this._readingDraft?.item ?? {} : get()[index];
+      const title = () => itemTitle(read(),this._hass,fallback);
+      const group = this._details(parent,title(),key + '-' + index);
+      this._readingTitle(group,title);
+      if (fresh) group.open = true;
+      this._form(group,[
+        'entity','name',...(secondary ? [] : ['state','color']),
+        'attribute','unit','precision','fixed_precision','tap_action',
+      ],read,item => {
+        if (!isEntityId(item.entity) && (secondary || item.entity || !String(item.name ?? '').trim() || !item.tap_action)) {
+          if (fresh) this._readingDraft.item = item;
+          this._render();
+          return;
+        }
+        const items = [...get()];
+        items[index] = item;
+        if (fresh) this._readingDraft = undefined;
+        update(items);
+      });
+      if (fresh) {
+        this._button(group,t('cancelReading'),() => { this._readingDraft = undefined; this._render(); });
+      } else {
+        this._readingControls(group,index,length,direction => {
+          const items = [...get()];
+          const [item] = items.splice(index,1);
+          if (direction) items.splice(index + direction,0,item);
+          update(items);
+        });
+      }
+    }
+    if (!draft && (!secondary || length < 3)) {
+      this._button(parent,t(secondary ? 'addReading' : 'addReadingRow'),() => {
+        this._readingDraft = {key,item:{}};
+        this._render();
+        this._openReading(key + '-' + length);
+      },{disabled:!!this._readingDraft});
+    }
+  }
+
+  _readingSections(parent, read, save) {
+    const t = key => labels[key][this._language];
+    const get = () => read().sections ?? [];
+    const panel = this._details(parent,t('readingSections'),'reading-sections');
+    const set = sections => save({...read(),sections});
+    for (const [index,entry] of get().entries()) {
+      const key = 'reading-section-' + index;
+      const source = () => get()[index];
+      const title = () => itemTitle(source(),this._hass,`${t('readingSection')} ${index + 1}`);
+      const group = this._details(panel,title(),key);
+      this._readingTitle(group,title);
+      const update = section => {
+        const sections = [...get()];
+        sections[index] = section;
+        set(sections);
+      };
+      this._form(group,[
+        'name',['layout',[['stacked','En liste','List'],['inline','Sur une ligne','Inline']]],
+        ...(entry.name ? ['collapsible'] : []),
+      ],source,section => {
+        if (!section.name) delete section.collapsible;
+        update(section);
+      },{name:t('sectionName')});
+      const rows = document.createElement('section');
+      const heading = document.createElement('h3');
+      heading.textContent = t('readingRows');
+      rows.append(heading);
+      group.append(rows);
+      this._readingList(rows,key,() => source().items,items => update({...source(),items}));
+      this._readingControls(group,index,get().length,direction => {
+        const sections = [...get()];
+        const [section] = sections.splice(index,1);
+        if (direction) sections.splice(index + direction,0,section);
+        this._readingDraft = undefined;
+        set(sections);
+      });
+    }
+    this._button(panel,t('addReadingSection'),() => {
+      const index = get().length;
+      set([...get(),{items:[]}]);
+      this._openReading('reading-section-' + index);
+    });
+  }
+
+  _gaugeBounds(parent, read, save) {
+    const wrapper = document.createElement('div');
+    const bounds = () => ({...read(),...this._gaugeBoundsDraft});
+    this._form(wrapper,['min','max'],bounds,next => {
+      const {min = 0,max = 100} = next;
+      if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min || !Number.isFinite(max - min)) {
+        this._gaugeBoundsDraft = {min:next.min,max:next.max};
+        this._render();
+      } else {
+        this._gaugeBoundsDraft = undefined;
+        const config = {...read()};
+        assign(config,'min',next.min);
+        assign(config,'max',next.max);
+        save(config);
+      }
+    });
+    this._gaugeBoundsError = document.createElement('p');
+    this._gaugeBoundsError.setAttribute('role','alert');
+    this._gaugeBoundsError.className = 'reading-error';
+    this._gaugeBoundsError.textContent = labels.gaugeBoundsError[this._language];
+    wrapper.append(this._gaugeBoundsError);
+    parent.append(wrapper);
+  }
+
   _component(parent, tag, option) {
     const element = document.createElement(tag);
     element.addEventListener('value-changed', event => {
@@ -613,6 +765,7 @@ class SignatureCardEditor extends HTMLElement {
     const listKey = modes ? 'mode_buttons' : activities || nav ? 'items' : 'sub_buttons';
     const dataView = ['weather','wind_rose','flow'].includes(kind);
     if (!activities) this._draft = undefined;
+    if (!['details','gauge'].includes(kind)) this._readingDraft = undefined;
     const list = config[listKey];
     const measurements = new Map();
     if (kind === 'room' && Array.isArray(list)) {
@@ -630,7 +783,10 @@ class SignatureCardEditor extends HTMLElement {
       config.media_layout, config.entity?.startsWith('media_player.'),config.color_thresholds?.values?.length,isTemplate(config.icon),
       Array.isArray(list) ? list.map((row,index) => [activityStructure(row),
         nav && !!row?.tap_action && row.tap_action.action !== 'navigate',isTemplate(row?.icon),row?.color_thresholds?.values?.length,measurements.get(index)]) : typeof list,
-      this._draft && activityStructure(this._draft)]);
+      this._draft && activityStructure(this._draft),
+      kind === 'gauge' && config.information?.length,
+      ['details','gauge'].includes(kind) && config.sections?.map(section => [section.items.length,!!section.name]),
+      this._readingDraft?.key]);
     const read = () => this._config;
     const save = next => this._emit(next);
     if (this._structure !== structure) {
@@ -639,6 +795,8 @@ class SignatureCardEditor extends HTMLElement {
       this._forms = [];
       this._custom = [];
       this._conditionEditors = [];
+      this._readingTitles = [];
+      this._gaugeBoundsError = undefined;
       const style = document.createElement('style');
       style.textContent = editorStyles;
       const body = document.createElement('div');
@@ -651,13 +809,19 @@ class SignatureCardEditor extends HTMLElement {
       if (modes) essentials.push(['variant', [['ruler','Réglette','Ruler'],['dial','Cadran circulaire','Circular dial']]],'climate_controls');
       if (kind === 'cover') essentials.push(['variant', [['ruler','Réglette','Ruler'],['illustrated','Volet illustré','Illustrated cover']]]);
       if (kind === 'humidifier') essentials.push('light_entity');
-      if (kind === 'gauge') essentials.push('min','max','precision','unit','label','information');
-      if (kind === 'details') essentials.push('name','sections','precision');
+      if (kind === 'gauge') essentials.push('precision','unit','label');
+      if (kind === 'details') essentials.push('name','precision');
       if (kind === 'compact') essentials.push('compact_mode','controls');
       if (kind === 'square') essentials.push('square_mode');
       const extras = equipmentFields(kind, config);
       if (kind !== 'room') essentials.push(...extras);
       if (essentials.length) this._form(body,essentials,read,save,{entity:entityLabels[kind]?.[this._language]});
+      if (kind === 'gauge') {
+        this._gaugeBounds(body,read,save);
+        const readings = this._details(body,t('gaugeReadings'),'gauge-readings');
+        this._readingList(readings,'information',() => read().information ?? [],information => save({...read(),information}),true);
+      }
+      if (kind === 'details') this._readingSections(body,read,save);
       if (kind === 'room') this._roomMeasurements(body,read,save,measurements);
       if (dataView) this._component(body,'signature-data-editor');
       const usesButtons = !dataView && !['thermostat','cover','humidifier','gauge','details'].includes(kind) && (kind !== 'hue' || config.mode === 'animation');
@@ -687,7 +851,7 @@ class SignatureCardEditor extends HTMLElement {
       if (kind === 'thermostat' || kind === 'cover') this._nested(advanced,'mode_badge',kind,read,save,['state','tap_action']);
       if (kind === 'gauge') {
         this._nested(advanced,'badge',kind,read,save,['entity','name','color','tap_action']);
-        this._form(advanced,['sections'],read,save);
+        this._readingSections(advanced,read,save);
       }
       if (kind === 'compact') {
         const controls = this._details(advanced,t('controls'),'compact-controls');
@@ -718,6 +882,8 @@ class SignatureCardEditor extends HTMLElement {
     }
     this._refreshCustom();
     this._refreshConditions();
+    if (this._gaugeBoundsError) this._gaugeBoundsError.hidden = !this._gaugeBoundsDraft;
+    for (const {summary,title} of this._readingTitles) summary.textContent = title();
     for (const summary of this.shadowRoot.querySelectorAll('summary[data-row]')) {
       const row = asItem(list?.[Number(summary.dataset.row)] || this._draft);
       summary.textContent = itemTitle(row,this._hass,labels[modes ? 'newMode' : nav ? 'newLink' : activities ? 'newItem' : 'newSub'][this._language]);

@@ -115,6 +115,8 @@ light_entity: light.couloir_diffuseur_lumiere
 
 La jauge affiche une entité numérique sur un cadran en lecture seule. Par défaut, les bornes sont `0` et `100` et la valeur affiche au plus une décimale. L’unité vient du capteur ou de `unit`. `attribute` permet de lire un attribut numérique. Une valeur indisponible affiche un tiret et un cadran neutre. Une valeur hors échelle reste lisible et le cadran s’arrête à sa borne.
 
+Dans l’éditeur, **Mesures sous la jauge** permet d’ajouter jusqu’à trois mesures, de sélectionner leur capteur, de régler leur affichage et leur action, puis de les réordonner. La pastille se configure sous **Options avancées**.
+
 La pastille `badge` et les trois mesures au maximum de `information` sont facultatives. La pastille peut afficher l’état de son entité ou un texte personnalisé dans `name`. Configurez `badge.tap_action` pour ouvrir sa fiche avec `more-info`. Les mesures acceptent notamment `name`, `unit` et `precision`. Un `tap_action` configuré agit sur l’en-tête. Configurez `value_tap_action` pour le cadran et `information[].tap_action` pour une mesure. Une action `more-info` ouvre la fiche du capteur correspondant.
 
 ```yaml
@@ -155,7 +157,7 @@ sections:
 
 ### Détails
 
-Utilisez **Signature Détails** pour afficher des mesures, des états et des raccourcis dans des sections. Le champ `sections` utilise le même format que celui de la jauge. L’icône, sa couleur et la précision par défaut sont réglables dans l’éditeur. Les sections repliables démarrent fermées.
+Utilisez **Signature Détails** pour afficher des mesures, des états et des raccourcis dans des sections. Le champ `sections` utilise le même format que celui de la jauge. Dans l’éditeur, utilisez **Sections** pour créer, réordonner et supprimer des groupes et leurs lignes. Choisissez la disposition et donnez un titre à une section pour la rendre repliable. Chaque ligne a son propre sélecteur d’entité, son format et son action. L’icône, sa couleur et la précision par défaut sont également réglables. Les sections repliables démarrent fermées.
 
 ```yaml
 type: custom:signature-details

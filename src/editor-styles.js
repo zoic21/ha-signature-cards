@@ -57,6 +57,7 @@ export const editorStyles = `
   details > details:last-child { border-block-end: 0; }
   section > details:first-of-type { border-block-start: 1px solid var(--divider-color); }
   section > button { margin-block-start: 8px; }
+  .reading-error { margin: -4px 0 12px; color: var(--error-color); }
   .tools {
     display: flex;
     flex-wrap: wrap;
