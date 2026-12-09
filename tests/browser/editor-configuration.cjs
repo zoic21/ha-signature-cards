@@ -244,16 +244,22 @@ test('thermostat mode buttons can be added from the essential settings editor', 
     const edit = (form, fields) => {
       form.dispatchEvent(new CustomEvent('value-changed',{detail:{value:{...form.data,...fields}}}));
     };
+    const essentials = root.querySelector('ha-form');
+    const variant = essentials.schema.find(item => item.name === 'variant');
+    const variants = variant.selector.select.options.map(option => option.value);
+    const initialVariant = essentials.data.variant;
+    edit(essentials,{variant:'dial'});
     modes().open = true;
     edit(modes().querySelector('ha-form'),{mode_entity:'input_select.heating'});
     modes().querySelector(':scope > button').click();
     const button = modes().querySelector('details[data-key="mode_buttons0"]');
     edit(button.querySelector('ha-form'),{name:'Auto',state:'auto',tap_action:{action:'more-info'}});
-    return {config,rootGroupOpen:modes().open,buttonOpen:button.open};
+    return {config,initialVariant,variants,rootGroupOpen:modes().open,buttonOpen:button.open};
   });
   assert.deepEqual(result,{
-    config:{type:'custom:signature-thermostat',entity:'climate.lounge',name:'Salon',mode_entity:'input_select.heating',
+    config:{type:'custom:signature-thermostat',entity:'climate.lounge',name:'Salon',variant:'dial',mode_entity:'input_select.heating',
       mode_buttons:[{name:'Auto',state:'auto',tap_action:{action:'more-info'}}]},
+    initialVariant:'ruler',variants:['ruler','dial'],
     rootGroupOpen:true,buttonOpen:true,
   });
 });

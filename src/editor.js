@@ -43,7 +43,11 @@ function display(config, key) {
     case 'path': return config.tap_action?.action === 'navigate' ? config.tap_action.navigation_path : undefined;
     case 'temperature_entity': case 'humidity_entity': return roomMeasurementEntity(config,key);
     case 'show_state': return config.show_state ?? (roomMeasurementKey(config) ? true : undefined);
-    case 'variant': return config.variant ?? (cardKind(config) === 'header' ? 'page' : 'classic');
+    case 'variant': {
+      const kind = cardKind(config);
+      if (kind === 'thermostat') return config.variant === 'dial' ? 'dial' : 'ruler';
+      return config.variant ?? (kind === 'header' ? 'page' : 'classic');
+    }
     case 'media_layout': return config.media_layout ?? 'classic';
     case 'mode': return config.mode ?? 'light';
     case 'threshold_background': return config.background !== false;
@@ -638,6 +642,7 @@ class SignatureCardEditor extends HTMLElement {
       if (!activities && !nav && kind !== 'flow' && (kind !== 'header' || config.entity)) essentials.push('entity');
       if (kind === 'header') essentials.push('name');
       if (kind === 'thermostat' || kind === 'cover') essentials.push('automation_entity');
+      if (modes) essentials.push(['variant', [['ruler','Réglette','Ruler'],['dial','Cadran circulaire','Circular dial']]]);
       if (kind === 'humidifier') essentials.push('light_entity');
       if (kind === 'compact') essentials.push('compact_mode','controls');
       if (kind === 'square') essentials.push('square_mode');

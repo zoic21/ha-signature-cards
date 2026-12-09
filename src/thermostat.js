@@ -5,11 +5,16 @@ import { bindActions, createIcon, runAction } from './common.js';
 import { climateTarget, supportsSingleTarget } from './compact-controls.js';
 import { mountGraduatedRuler } from './graduated-ruler.js';
 import { mountModeBadge } from './mode-badge.js';
+import { mountThermostatDial } from './thermostat-dial.js';
 import { thermostatStyles } from './thermostat-styles.js';
 
 const views = new WeakMap();
 const unavailableStates = new Set(['unavailable', 'unknown']);
 const activeHeating = new Set(['heating', 'preheating']);
+const activityLabels = {
+  heating:['En chauffe','Heating'], cooling:['Refroidit','Cooling'], idle:['En veille','Idle'],
+  off:['Éteint','Off'], unavailable:['Indisponible','Unavailable'],
+};
 
 function mount(root, config) {
   const host = root.host;
@@ -26,12 +31,16 @@ function mount(root, config) {
   const icon = createIcon('mdi:radiator');
   node('span', 'icon', iconBox).append(icon);
   const updateModeBadge = mountModeBadge(row, iconBox, host, config);
-  const label = node('span', 'name', heading);
+  const dial = config.variant === 'dial' ? mountThermostatDial(card, stopEditing) : null;
+  card.toggleAttribute('data-dial', !!dial);
+  const words = dial ? node('span', 'dial-heading', heading) : heading;
+  const label = node('span', 'name', words);
+  const activity = dial ? node('span', 'dial-activity', words) : null;
 
   const controls = node('div', 'controls', card);
   const decrease = node('button', 'step', controls);
   decrease.append(createIcon('mdi:minus'));
-  const readings = node('div', 'readings', controls);
+  const readings = node('div', 'readings', dial?.face ?? controls);
   const output = node('output', 'setpoint', readings);
   const value = node('span', 'reading', output);
   const unitLabel = node('span', 'unit', output);
@@ -39,10 +48,10 @@ function mount(root, config) {
   const increase = node('button', 'step', controls);
   increase.append(createIcon('mdi:plus'));
 
-  const ruler = mountGraduatedRuler(card);
+  const ruler = dial ?? mountGraduatedRuler(card);
   const {scale, input} = ruler;
 
-  let hass, target, reported, unit, format, badge, pending, timer, draft;
+  let hass, target, reported, unit, format, formatSetpoint, badge, pending, timer, draft;
   const modes = (config.mode_buttons ?? []).flatMap(({name, state, tap_action:action}, index) => {
     const label = String(name ?? '').trim();
     const stateValue = String(state ?? '').trim();
@@ -67,16 +76,17 @@ function mount(root, config) {
   let unitLocale;
   function paint() {
     const shown = draft ?? pending ?? reported;
-    text(value, shown == null ? '—' : format(shown));
+    const reading = shown == null ? '—' : formatSetpoint(shown);
+    text(value, reading);
     text(unitLabel, shown == null ? '' : unit);
-    output.setAttribute('aria-label', shown == null ? '—' : `${format(shown)} ${unit}`);
+    output.setAttribute('aria-label', shown == null ? '—' : `${reading} ${unit}`);
     const busy = pending != null;
     decrease.disabled = !target || busy || target.down === target.value;
     increase.disabled = !target || busy || target.up === target.value;
     scale.hidden = !target || target.min === target.max;
     input.disabled = scale.hidden || busy;
     if (scale.hidden) return;
-    ruler.paint(shown, `${format(shown)} ${unit}`, draft != null);
+    ruler.paint(shown, `${reading} ${unit}`, draft != null);
   }
 
   function cancelPending() {
@@ -108,7 +118,7 @@ function mount(root, config) {
     paint();
   });
   input.addEventListener('change', () => send(input.valueAsNumber, input));
-  const stopEditing = () => { draft = undefined; paint(); };
+  function stopEditing() { draft = undefined; paint(); }
   input.addEventListener('blur', stopEditing);
   input.addEventListener('pointercancel', stopEditing);
 
@@ -121,8 +131,11 @@ function mount(root, config) {
     const french = language.startsWith('fr');
     const previousUnit = unit;
     unit = hass.config?.unit_system?.temperature || '°C';
-    if (!format || unitLocale !== language) {
+    if (!format || unitLocale !== language || unit !== previousUnit) {
       format = new Intl.NumberFormat(language, {maximumFractionDigits:2}).format;
+      formatSetpoint = dial && unit === '°C'
+        ? new Intl.NumberFormat(language, {minimumFractionDigits:1, maximumFractionDigits:2}).format
+        : format;
       unitLocale = language;
     }
     const old = target;
@@ -134,6 +147,7 @@ function mount(root, config) {
     } else if (old.value !== target.value) {
       cancelPending();
     }
+    if (dial && target) dial.setLabels(`${format(target.min)}°`, `${format(target.max)}°`);
     reported = available && supportsSingleTarget(entity) ? numericValue(attrs.temperature) : null;
 
     const name = String(config.name || attrs.friendly_name || id || 'Thermostat');
@@ -149,6 +163,7 @@ function mount(root, config) {
       : activeHeating.has(attrs.hvac_action) ? 'heating'
       : attrs.hvac_action === 'cooling' ? 'cooling' : 'idle';
     card.dataset.state = state;
+    if (activity) text(activity, activityLabels[available ? state : 'unavailable'][french ? 0 : 1]);
     if (typeof hass.themes?.darkMode === 'boolean') card.style.colorScheme = hass.themes.darkMode ? 'dark' : 'light';
     card.style.setProperty('--accent-override', resolveAccent(config.color, ''));
     icon.style.color = resolveAccent(config.icon_color, '');

@@ -5,8 +5,8 @@ const source = process.env.SIGNATURE_BUBBLE_SOURCE;
 const fixture = source && require(path.resolve(source, 'styles/test/browser.cjs')).fixture;
 const bundle = process.env.SIGNATURE_TEST_BUNDLE || path.resolve(__dirname, '../../dist/ha-signature-cards.js');
 
-async function dashboard(t) {
-  const page = await fixture(t, {prepare:null});
+async function dashboard(t, options) {
+  const page = await fixture(t, {prepare:null,...options});
   await page.setContent('<!doctype html><main></main>');
   await page.addScriptTag({path:bundle,type:'module'});
   await page.evaluate(() => {
@@ -308,6 +308,92 @@ test('thermostat and cover badges follow the reported mode and toggle independen
     await page.evaluate(template => window.templateResult(template, 'unknown'), template);
     assert.equal(await badge.isVisible(), false);
   }
+});
+
+test('circular thermostat stays half-width and shares the normal temperature and mode actions', {skip:!source}, async t => {
+  const page = await dashboard(t,{hasTouch:true});
+  const card = page.locator('signature-thermostat');
+  const slider = card.getByRole('slider');
+  const commands = () => page.evaluate(() => window.commands);
+  const report = (state, attributes) => page.evaluate(({state,attributes}) => {
+    const entity = 'climate.lounge';
+    const old = document.querySelector('signature-thermostat').hass.states[entity];
+    window.state(entity,state,{...old.attributes,...attributes});
+  }, {state,attributes});
+  await page.evaluate(() => {
+    window.mount({type:'custom:signature-thermostat',entity:'climate.lounge',name:'Chauffage',
+      variant:'dial',mode_badge:{state:'Auto',tap_action:{action:'call-service',service:'script.toggle_climate_mode'}}});
+    const thermostat = document.querySelector('signature-thermostat');
+    const cover = document.createElement('signature-cover');
+    cover.setConfig({type:'custom:signature-cover',entity:'cover.lounge'});
+    cover.hass = thermostat.hass;
+    document.querySelector('main').append(cover);
+    document.querySelector('main').style.cssText = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:8px';
+  });
+  assert.equal(await card.evaluate(el => el.getGridOptions().columns), 6);
+  for (const width of [216, 300, 370]) {
+    await page.locator('main').evaluate((main,width) => { main.style.width = width + 'px'; }, width);
+    const frame = await card.locator('ha-card').boundingBox();
+    const cover = await page.locator('signature-cover ha-card').boundingBox();
+    const dial = await card.locator('.dial-face').boundingBox();
+    assert.equal(frame.width,cover.width);
+    assert.ok(frame.height >= 185 && dial.x >= frame.x && dial.x + dial.width <= frame.x + frame.width,
+      JSON.stringify({width,frame,dial}));
+  }
+  assert.equal(await card.locator('.dial-activity').textContent(),'En chauffe');
+  assert.deepEqual(await card.locator('.dial-bounds span').allTextContents(),['15°','25°']);
+  assert.equal(await card.locator('.current').textContent(),'20,4°');
+  await card.getByRole('button',{name:'Automatique · Basculer le mode'}).click();
+  await card.getByRole('button',{name:'Chauffage',exact:true}).click();
+  assert.deepEqual(await commands(),[
+    {action:'call-service',service:'script.toggle_climate_mode'}, {action:'more-info'},
+  ]);
+  await page.evaluate(() => { window.commands.length = 0; });
+
+  const face = await card.locator('.dial-face').boundingBox();
+  const centerX = face.x + face.width / 2;
+  const centerY = face.y + face.height / 2;
+  await page.mouse.click(centerX, centerY);
+  assert.deepEqual(await commands(), []);
+  await page.mouse.move(centerX, face.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(face.x + face.width - 8, centerY, {steps:6});
+  assert.equal(await card.locator('output').textContent(), '23,5°C');
+  assert.deepEqual(await commands(), []);
+  await page.mouse.up();
+  assert.deepEqual(await commands(), [{
+    action:'perform-action',perform_action:'climate.set_temperature',target:{entity_id:'climate.lounge'},data:{temperature:23.5},
+  }]);
+  assert.equal(await slider.isDisabled(), true);
+  await report('heat',{temperature:23.5,hvac_action:'idle'});
+  assert.equal(await slider.isEnabled(), true);
+  await card.getByRole('button',{name:'Augmenter la consigne'}).click();
+  assert.equal((await commands()).at(-1).data.temperature,24);
+  assert.equal(await card.locator('output').textContent(),'24,0°C');
+  await report('heat',{temperature:24});
+
+  const arc = card.locator('.dial-hit');
+  await arc.evaluate(el => el.addEventListener('pointerdown', event => { window.dialPointer = event.pointerId; }, {once:true}));
+  await page.mouse.move(centerX, face.y + 8);
+  await page.mouse.down();
+  assert.equal(await card.locator('output').textContent(),'20,0°C');
+  await arc.evaluate(el => el.dispatchEvent(new PointerEvent('pointercancel',{pointerId:window.dialPointer})));
+  await page.mouse.up();
+  assert.equal((await commands()).length,2);
+  assert.equal(await card.locator('output').textContent(),'24,0°C');
+  await page.touchscreen.tap(face.x + 8, centerY);
+  const tapped = await commands();
+  assert.equal(tapped.length,3);
+  assert.equal(tapped.at(-1).data.temperature,16.5);
+  await report('heat',{temperature:16.5});
+  await slider.press('Home');
+  assert.equal((await commands()).at(-1).data.temperature,15);
+  await report('heat',{temperature:15});
+  assert.equal(await card.getByRole('button',{name:'Diminuer la consigne'}).isDisabled(),true);
+  await report('heat_cool',{supported_features:3,target_temp_low:18,target_temp_high:24});
+  assert.equal(await slider.isVisible(),false);
+  assert.equal(await card.locator('output').textContent(),'—');
+  assert.equal(await card.locator('.current').textContent(),'20,4°');
 });
 
 test('the cover ruler sends positions and the center stops a moving cover', {skip:!source}, async t => {
