@@ -76,3 +76,15 @@ test('equipment forms show controls used by the selected presentation', async ()
   assert.deepEqual(keys('panel',{entity:'media_player.tv'}),['media_layout']);
   assert.deepEqual(keys('panel',{entity:'media_player.tv',media_layout:'aligned'}),['media_layout','media_progress']);
 });
+
+test('only classic measurement panels offer the adaptive title size', async () => {
+  const {appearanceFields} = await import('../src/editor-options.js');
+  const config = {type:'custom:signature-panel',entity:'sensor.temperature',title:'Chambre principale'};
+  assert.ok(appearanceFields('panel',config).includes('title_size'));
+  for (const other of [{variant:'heading'},{variant:'strip'},{entity:'media_player.tv'}]) {
+    assert.ok(!appearanceFields('panel',{...config,...other}).includes('title_size'));
+  }
+  const large = editField(config,'title_size','large');
+  assert.deepEqual(large,{...config,title_size:'large'});
+  assert.deepEqual(editField(large,'title_size','standard'),config);
+});

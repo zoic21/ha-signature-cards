@@ -45,6 +45,8 @@ export const options = {
   secondary_swatch_attribute:field('Attribut de couleur du texte secondaire','Secondary color attribute'),
   secondary_swatch_empty_attribute:field('Attribut signalant l’absence de couleur','Attribute signaling that the color is absent'),
   title:field('Titre','Title'), title_detail:field('Texte à côté du titre','Text next to title'),
+  title_size:select('Taille du titre','Title size',[
+    ['standard','Standard','Standard'],['large','Grand adaptatif','Large adaptive']]),
   light_entity:field('Lumière (facultative)','Light (optional)',{entity:{filter:[{domain:'light'}]}}),
   mode_entity:source('Entité indiquant le mode actif','Entity indicating the active mode'),
   mode_state:template('État du mode calculé en Jinja (facultatif)','Mode state computed with Jinja (optional)'),
@@ -99,7 +101,8 @@ export function appearanceFields(kind, config) {
         return ['show_name','image_url','title','color','icon_color','icon_opacity','hover',...secondary,'hide'];
       }
       return ['show_name','show_state','state','image_url','hover','color','icon_color','icon_opacity','precision',
-        'color_thresholds','title','title_detail','metric_icon','muted',...secondary];
+        'color_thresholds','title',...(!['heading','strip'].includes(config.variant) ? ['title_size'] : []),
+        'title_detail','metric_icon','muted',...secondary];
     case 'header':
       return ['show_icon','color','icon_color','icon_opacity','header_buttons'];
     case 'hue':

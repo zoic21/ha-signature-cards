@@ -48,7 +48,7 @@ function display(config, key) {
     case 'mode': return config.mode ?? 'light';
     case 'threshold_background': return config.background !== false;
     case 'transition': return config.transition ?? 'smooth';
-    case 'header_buttons': return config[key] ?? 'standard';
+    case 'header_buttons': case 'title_size': return config[key] ?? 'standard';
     case 'control_layout': case 'sub_button_layout': return config[key] ?? 'inline';
     case 'art_align': case 'light_reading': return config[key] ?? 'default';
     case 'visibility_preset': return visibilityPreset(config.visibility);
@@ -116,6 +116,7 @@ export function editField(config, key, value) {
       break;
     }
     case 'threshold_background': assign(next,'background',value === false ? false : undefined); break;
+    case 'title_size': assign(next,key,value === 'large' ? value : undefined); break;
     case 'controls': assign(next,key,value === 'auto' ? undefined : value === 'none' ? false : value); break;
     case 'square_mode': assign(next, 'controls', value === 'measure' ? 'measure' : undefined); break;
     case 'visibility_preset':
