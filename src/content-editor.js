@@ -7,11 +7,19 @@ const views = {
   content:['Contenu','Content'], section:['Section','Section'], row:['Ligne','Row'],
   setpoint:['Consigne','Setpoint'], modes:['Modes','Modes'], mode:['Mode','Mode'],
   headerActions:['Appui sur l’en-tête','Header actions'], format:['Format de la valeur','Value format'],
+  backAppearance:['Retour à l’apparence','Back to appearance'],
   defaultPrecision:['Décimales par défaut','Default decimal places'], back:['Retour au contenu','Back to content'],
   inline:['Sur une ligne','Inline'], stacked:['En liste','List'], dial:['Cadran circulaire','Circular dial'],
   ruler:['Réglette','Ruler'], computed:['Calculé','Computed'],
   toggle:['Basculer','Toggle'], 'more-info':['Plus d’informations','More info'],
   navigate:['Navigation','Navigate'], 'perform-action':['Action personnalisée','Custom action'],
+};
+const icons = {
+  compact:'view-agenda-outline', thermostat:'thermostat', cover:'window-shutter', gauge:'gauge',
+  details:'format-list-bulleted', humidifier:'air-humidifier', square:'square-outline', room:'floor-plan',
+  panel:'view-dashboard-outline', activities:'play-circle-outline', header:'page-layout-header',
+  navigation:'navigation-outline', weather:'weather-partly-cloudy', wind_rose:'compass-outline',
+  flow:'transit-connection-variant', hue:'lightbulb-outline',
 };
 const layouts = ['layout',[['stacked',...views.stacked],['inline',...views.inline]]];
 const variants = ['variant',[['ruler',...views.ruler],['dial',...views.dial]]];
@@ -34,19 +42,18 @@ export class ContentEditor {
   get sections() { return this.config.sections ?? []; }
   get modes() { return this.config.mode_buttons ?? []; }
 
-  structure(kind) {
+  structureParts(kind) {
     const {page} = this.route;
     // Keep an active ha-form mounted while typing, including when HA echoes YAML.
-    const lists = page === 'content' ? [this.sections.map(group => group.items.length),this.modes.length,
+    const lists = page === 'content' ? [['details','gauge'].includes(kind) && this.sections.map(group => group.items.length),kind === 'thermostat' && this.modes.length,
       this.config.pin != null,this.config.reactions != null] : null;
-    return JSON.stringify(['content-editor',kind,this.host._language,this.route,lists]);
+    return [kind,this.host._language,this.route,lists];
   }
 
   open(route,focusKey,config) {
     this.route = route;
-    this.draft = undefined;
-    if (config) this.host._emit(config);
-    else this.host._render();
+    this.draft = this.host._rangeDraft = this.host._gaugeBoundsDraft = undefined;
+    if (!config || !this.host._emit(config)) this.host._render();
     const root = this.host.shadowRoot;
     const target = Array.from(root.querySelectorAll('[data-focus]')).find(el => el.dataset.focus === focusKey);
     (target ?? root.querySelector('.content-back, .content-tabs [aria-pressed="true"]'))?.focus();
@@ -61,13 +68,14 @@ export class ContentEditor {
 
   build(body,kind,label,itemTitle) {
     this.updates = [];
+    this.kind = kind;
     this.t = key => views[key]?.[this.host._language] ?? label(key);
     this.itemTitle = itemTitle;
     const {page} = this.route;
     body.className = 'content-editor';
     text(node('style','',body),contentEditorStyles);
     const heading = node('header','content-header',body);
-    heading.append(createIcon(kind === 'details' ? 'mdi:format-list-bulleted' : 'mdi:thermostat'));
+    heading.append(createIcon('mdi:'+icons[kind]));
     text(node('h2','',heading),'Signature ' + cards[kind][this.host._language]);
     const main = node('div','content-panel',body);
     if (page === 'appearance' || page === 'content') {
@@ -78,36 +86,58 @@ export class ContentEditor {
         tab.dataset.focus = target;
         tab.setAttribute('aria-pressed',String(page === target));
       }
-      if (page === 'appearance') {
-        const fields = kind === 'details' ? ['name','icon','color','precision','alert_badge']
-          : ['name','icon','color','icon_color','alert_badge'];
-        this.rootForm(main,fields,{precision:this.t('defaultPrecision')});
-      } else {
-        if (kind === 'details') this.detailsList(main);
-        else this.thermostatList(main);
-        if (kind === 'thermostat' || this.config.pin != null || this.config.reactions != null) {
+      if (page === 'appearance') this.appearance(main);
+      else {
+        this.overview(main);
+        const showPin = ['compact','header','panel','thermostat','cover','humidifier'].includes(kind) || this.config.pin != null;
+        const showReactions = ['header','navigation'].includes(kind) || this.config.reactions != null;
+        const showActions = !['details','navigation','activities'].includes(kind);
+        if (showActions || showPin || showReactions) {
           const links = node('div','content-list',main);
-          if (kind === 'thermostat') this.link(links,this.t('headerActions'),{page:'headerActions'});
-          if (kind === 'thermostat' || this.config.pin != null) this.link(links,this.t('pin'),{page:'pin'});
-          if (this.config.reactions != null) this.link(links,this.t('reactions'),{page:'reactions'});
+          if (showActions) {
+            const page = kind === 'thermostat' ? 'headerActions' : 'actions';
+            this.link(links,this.t(page),{page});
+          }
+          if (showPin) this.link(links,this.t('pin'),{page:'pin'});
+          if (showReactions) this.link(links,this.t('reactions'),{page:'reactions'});
         }
       }
       return;
     }
-    const back = this.host._button(main,this.t('back'),() => this.open({page:'content'},this.routeKey()));
+    const parentPage = this.route.from ?? 'content';
+    const back = this.host._button(main,parentPage === 'appearance' ? this.t('backAppearance') : this.t('back'),
+      () => this.open({page:parentPage},this.routeKey()));
     back.className = 'content-back';
     back.prepend(createIcon('mdi:arrow-left'));
     if (page === 'row' || page === 'mode') {
       this.bind(node('span','content-path',main),() => page === 'row' ? this.sectionName(this.route.section) : this.t('modes'));
     }
     this.bind(node('h3','content-title',main),() => this.pageTitle());
+    this.pageForm(main,page);
+  }
+
+  appearance(main) {
+    const fields = this.kind === 'details' ? ['name','icon','color','precision','alert_badge']
+      : ['name','icon','color','icon_color','alert_badge'];
+    this.rootForm(main,fields,{precision:this.t('defaultPrecision')});
+  }
+
+  overview(main) {
+    if (this.kind === 'details') this.detailsList(main);
+    else this.thermostatList(main);
+  }
+
+  pageForm(main,page) {
     switch (page) {
       case 'section': this.sectionForm(main); break;
       case 'row': this.rowForm(main); break;
       case 'mode': this.modeForm(main); break;
       case 'modes': this.rootForm(main,['mode_entity','mode_state']); break;
       case 'setpoint': this.rootForm(main,['entity',variants,'climate_controls'],{entity:'Thermostat'}); break;
-      case 'headerActions': this.rootForm(main,['tap_action','hold_action','double_tap_action']); break;
+      case 'actions': case 'headerActions':
+        this.rootForm(main,['tap_action','hold_action','double_tap_action',
+          ...(['panel','gauge'].includes(this.kind) ? ['value_tap_action'] : [])]);
+        break;
       case 'mode_badge': {
         this.rootForm(main,['automation_entity']);
         const read = () => this.config.mode_badge ?? {};
@@ -157,6 +187,7 @@ export class ContentEditor {
     const section = node('section','content-group',parent);
     const heading = node('div','content-group-heading',section);
     this.bind(node('h3','',heading),title);
+    if (!route) return node('div','content-list',section);
     const edit = node('button','content-edit-group',heading);
     edit.dataset.focus = this.routeKey(route);
     edit.append(createIcon('mdi:tune-variant'));
@@ -272,17 +303,18 @@ export class ContentEditor {
     this.controls(main,() => this.modes,index,write,'add-mode');
   }
 
-  controls(main,read,index,write,addKey) {
+  controls(main,read,index,write,addKey,positions = () => read().map((_,i) => i)) {
     const bar = node('div','content-tools',main);
     const change = direction => {
       const next = [...read()];
-      const [moved] = next.splice(index,1);
       const route = {...this.route};
       if (direction) {
-        next.splice(index+direction,0,moved);
-        if (route.page === 'section') route.section += direction;
-        else route.index += direction;
-      }
+        const indices = positions();
+        const dest = indices[indices.indexOf(index)+direction];
+        [next[index],next[dest]] = [next[dest],next[index]];
+        if (route.page === 'section') route.section = dest;
+        else route.index = dest;
+      } else next.splice(index,1);
       this.open({page:'content'},direction ? this.routeKey(route) : addKey,write(next));
     };
     const up = this.host._button(bar,this.t('up'),() => change(-1),{disabled:index === 0});
@@ -292,7 +324,9 @@ export class ContentEditor {
     this.updates.push(() => {
       const length = read().length;
       up.hidden = down.hidden = remove.hidden = index === length;
-      down.disabled = index >= length-1;
+      const indices = positions();
+      up.disabled = index === indices[0];
+      down.disabled = index === indices.at(-1);
       cancel.hidden = index !== length;
     });
   }

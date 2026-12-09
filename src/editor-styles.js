@@ -47,11 +47,6 @@ export const editorStyles = `
     flex: none;
     color: var(--secondary-text-color);
   }
-  .editor-options {
-    margin-block-start: 14px;
-    border-block-start: 1px solid var(--divider-color);
-  }
-  .editor-options > details > summary { font-weight: 600; }
   details[open] { padding-block-end: 8px; }
   details > details { margin-inline-start: 10px; }
   details > details:last-child { border-block-end: 0; }

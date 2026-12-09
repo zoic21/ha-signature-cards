@@ -24,8 +24,8 @@ test('editor keeps action-only buttons and migrated destinations in the dedicate
       form.dispatchEvent(new CustomEvent('value-changed',{detail:{value:form.data},bubbles:true,composed:true}));
     }
     editor.setConfig({type:'custom:signature-compact',entity:'light.test'});
-    root.querySelector('section > button').click();
-    const row = root.querySelector('details[data-key="sub_buttons0"]');
+    root.querySelector('[data-focus="add-item"]').click();
+    const row = root.querySelector('.content-panel');
     set(field('name',row),'name','Actions');
     set(field('tap_action',row),'tap_action',{action:'navigate',navigation_path:'#lights'});
     const button = config.sub_buttons[0];
@@ -37,12 +37,14 @@ test('editor keeps action-only buttons and migrated destinations in the dedicate
     editor = nav;
     editor.addEventListener('config-changed',e=>{config=e.detail.config;});
     root = editor.shadowRoot;
+    root.querySelector('[data-focus="item-0"]').click();
     const pathField = field('path');
     const usesViewPicker = !!pathField.schema.find(f=>f.name==='path').selector.navigation;
     const previousPath = pathField.data.path;
     set(field('path'),'path','#lights');
-    root.querySelector('section > button').click();
-    set(field('path',root.querySelector('[data-key="items1"]')),'path','#second');
+    root.querySelector('.content-back').click();
+    root.querySelector('[data-focus="add-item"]').click();
+    set(field('path'),'path','#second');
     return {button,previousPath,usesViewPicker,destinations:config.items};
   });
   assert.deepEqual(result,{
@@ -85,7 +87,8 @@ test('room editor changes the displayed measurement and can hide or clear it', {
       await Promise.resolve();
       return card.shadowRoot.querySelector('.metric .number')?.textContent ?? null;
     };
-    const commands = [...editor.shadowRoot.querySelectorAll('summary[data-row]')].map(el=>el.textContent);
+    const commands = [...editor.shadowRoot.querySelectorAll('[data-focus^="item-"] .content-label')].map(el=>el.textContent);
+    editor.shadowRoot.querySelector('[data-focus="measurements"]').click();
     const sameGroup = field('temperature_entity').closest('section') === field('show_state').closest('section');
     const essentials = !field('temperature_entity').closest('details') && !field('humidity_entity').closest('details');
     const initialPicker = field('temperature_entity').data.temperature_entity;
@@ -127,7 +130,8 @@ test('activity settings edit conditions and secondary text', {skip:!source}, asy
       const field = form(container,key);
       field.dispatchEvent(new CustomEvent('value-changed',{detail:{value:{...field.data,[key]:value}},bubbles:true}));
     };
-    const visibility = details('items0visibility');
+    editor.shadowRoot.querySelector('[data-focus="item-0"]').click();
+    const visibility = details('item-visibility');
     visibility.open = true;
     visibility.dispatchEvent(new Event('toggle'));
     await Promise.resolve();
@@ -136,7 +140,7 @@ test('activity settings edit conditions and secondary text', {skip:!source}, asy
     conditions.dispatchEvent(new CustomEvent('value-changed',{detail:{value:[
       original,{condition:'numeric_state',entity:'sensor.progress',above:0},
     ]},bubbles:true}));
-    set(details('items0'),'secondary_text','8 % · Fin 21:40');
+    set(details('item-appearance'),'secondary_text','8 % · Fin 21:40');
     return {initial,item:config.items[0]};
   });
   assert.deepEqual(result,{
@@ -167,10 +171,11 @@ test('sub-button titles stay short and numeric options replace formatting templa
       {entity,name:'CPU',type:'metric',show_state:true,show_name:false,precision:1,fixed_precision:true,numeric_only:true},
     ]};
     editor.setConfig({...migrated,sub_buttons:[{entity,name:'{% set value = states(entity) %}{{ value }}'}]});
-    const legacy = editor.shadowRoot.querySelector('summary[data-row]').textContent;
+    const legacy = editor.shadowRoot.querySelector('[data-focus="item-0"] .content-label').textContent;
     editor.setConfig(migrated);
-    const summary = editor.shadowRoot.querySelector('summary[data-row]').textContent;
-    const precision = [...editor.shadowRoot.querySelectorAll('details[data-key="sub_buttons0"] ha-form')]
+    const summary = editor.shadowRoot.querySelector('[data-focus="item-0"] .content-label').textContent;
+    editor.shadowRoot.querySelector('[data-focus="item-0"]').click();
+    const precision = [...editor.shadowRoot.querySelectorAll('ha-form')]
       .find(form=>form.schema.some(field=>field.name==='precision'));
     let config;
     editor.addEventListener('config-changed',event=>{config=event.detail.config;});
@@ -203,13 +208,11 @@ test('simplified editors show active settings for each presentation', {skip:!sou
     const open = config => {
       editor.setConfig(config);
       const root = editor.shadowRoot;
-      const forms = [...root.querySelectorAll('ha-form')];
-      return {
-        fields:forms.flatMap(form=>form.schema.map(field=>field.name)),
-        essentials:forms.filter(form=>!form.closest('details')).flatMap(form=>form.schema.map(field=>field.name)),
-        folded:[...root.querySelectorAll('.editor-options > details')].every(group=>!group.open),
-        sections:[...root.querySelectorAll('details')].map(section=>section.dataset.key),
-      };
+      const names = () => [...root.querySelectorAll('ha-form')].flatMap(form=>form.schema.map(field=>field.name));
+      const essentials = names();
+      const sections = [...root.querySelectorAll('[data-focus]')].map(el=>el.dataset.focus);
+      root.querySelector('[data-focus="appearance"]').click();
+      return {fields:[...essentials,...names()],essentials,sections,folded:!root.querySelector('details[open]')};
     };
     return {
       compact:open({type:'custom:signature-compact',entity:'sensor.temperature'}),
@@ -296,21 +299,19 @@ test('flow settings update sources and appearance independently', {skip:!source}
     }};
     editor.setConfig(config);
     editor.addEventListener('config-changed',event=>{config=event.detail.config;});
-    const data = editor.shadowRoot.querySelector('signature-data-editor:not([appearance])').shadowRoot;
-    const open = group => {
-      group.open = true;
-      group.dispatchEvent(new Event('toggle'));
-    };
+    const root = editor.shadowRoot;
+    root.querySelector('[data-focus="slot-1"]').click();
+    const data = root.querySelector('signature-data-editor').shadowRoot;
     const edit = (form, key, value) => {
       form.dispatchEvent(new CustomEvent('value-changed',{detail:{value:{...form.data,[key]:value}}}));
     };
-    const slot = data.querySelector('section > details');
-    open(slot);
-    edit(slot.querySelector(':scope > ha-form'),'primary_entity','sensor.new_grid');
-    const appearance = slot.querySelector(':scope > details');
-    open(appearance);
+    edit(data.querySelector('ha-form'),'primary_entity','sensor.new_grid');
+    const appearance = data.querySelector('details');
+    appearance.open = true;
     edit(appearance.querySelector('ha-form'),'name','Raccordement');
-    const cardAppearance = editor.shadowRoot.querySelector('signature-data-editor[appearance]').shadowRoot;
+    root.querySelector('.content-back').click();
+    root.querySelector('[data-focus="appearance"]').click();
+    const cardAppearance = root.querySelector('signature-data-editor').shadowRoot;
     edit(cardAppearance.querySelector('ha-form'),'height',400);
     return config;
   });
@@ -334,37 +335,38 @@ test('Gauge and Details visually edit measurements and nested sections without s
       editor.setConfig(config);
       editor.addEventListener('config-changed',e => { config=e.detail.config; emitted++; });
       const root = editor.shadowRoot;
-      const group = key => root.querySelector(`details[data-key="${key}"]`);
+      const open = key => root.querySelector('[data-focus="'+key+'"]').click();
       const field = (name, container=root) => [...container.querySelectorAll('ha-form')].find(f=>f.schema.some(s=>s.name===name));
       const change = (form, values) => {
         form.data = {...form.data,...values};
         form.dispatchEvent(new CustomEvent('value-changed',{detail:{value:form.data},bubbles:true,composed:true}));
       };
-      const click = (container,label) => [...container.querySelectorAll(':scope > button,:scope > .tools > button')].find(b=>b.title===label).click();
-      return {group,field,change,click,root,get config(){return config;},get emitted(){return emitted;}};
+      const tool = label => [...root.querySelectorAll('.content-tools button')].find(b=>!b.hidden && b.title===label).click();
+      return {open,field,change,tool,root,get config(){return config;},get emitted(){return emitted;}};
     };
     const gauge = run({type:'custom:signature-gauge',entity:'sensor.modulation',information:[
       {entity:'sensor.flow',name:'Départ',unknown_option:'conservée',tap_action:{action:'more-info'}},
       {entity:'sensor.return',name:'Retour'},
     ],badge:{entity:'binary_sensor.flame',tap_action:{action:'more-info'}}});
+    gauge.open('gaugeSource');
     const boundForm = gauge.field('min');
     gauge.change(boundForm,{min:120});
     const invalidWasLocal = gauge.emitted === 0 && !gauge.root.querySelector('[role=alert]').hidden;
     gauge.change(boundForm,{max:200});
     const bounds = [gauge.config.min,gauge.config.max];
-    const measurePanel = () => gauge.group('gauge-readings');
-    gauge.click(measurePanel(),'Ajouter une mesure');
-    const fresh = () => gauge.group('information-2');
-    const noObjectPicker = ![...measurePanel().querySelectorAll('ha-form')].some(form=>form.schema.some(field=>field.selector.object));
-    const nativeReadingPicker = !!gauge.field('entity',fresh()).schema.find(s=>s.name==='entity').selector.entity;
+    gauge.root.querySelector('.content-back').click();
+    gauge.open('add-reading');
+    const noObjectPicker = ![...gauge.root.querySelectorAll('ha-form')].some(form=>form.schema.some(field=>field.selector.object));
+    const nativeReadingPicker = !!gauge.field('entity').schema.find(s=>s.name==='entity').selector.entity;
     const beforeDraft = gauge.emitted;
-    gauge.change(gauge.field('name',fresh()),{name:'Cible'});
+    gauge.change(gauge.field('name'),{name:'Cible'});
     const draftWasLocal = gauge.emitted === beforeDraft && gauge.config.information.length === 2;
-    gauge.change(gauge.field('entity',fresh()),{entity:'sensor.target',tap_action:{action:'more-info'}});
-    const maxThree = ![...measurePanel().querySelectorAll(':scope > button')].some(b=>b.title==='Ajouter une mesure');
-    gauge.click(fresh(),'Monter');
+    gauge.change(gauge.field('entity'),{entity:'sensor.target',tap_action:{action:'more-info'}});
+    gauge.tool('Monter');
+    const maxThree = !gauge.root.querySelector('[data-focus="add-reading"]');
     const readings = gauge.config.information;
-    gauge.click(gauge.group('information-2'),'Supprimer');
+    gauge.open('reading-2');
+    gauge.tool('Supprimer');
     const gaugeCountAfterRemove = gauge.config.information.length;
     const badge = gauge.config.badge;
 
@@ -425,4 +427,36 @@ test('Gauge and Details visually edit measurements and nested sections without s
     ],
     cancelWasLocal:true,sameForm:true,focusedRow:'row-1-0',focusedSection:'section-0',defaultPrecision:1,removedOnlyRow:true,
   });
+});
+
+test('moving a room command skips measurements and leaving an incomplete activity discards its draft', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null,viewport:{width:320,height:700}});
+  const {outputFiles} = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
+  await page.addScriptTag({content:outputFiles[0].text});
+  const result = await page.evaluate(() => {
+    customElements.define('ha-form',class extends HTMLElement {});
+    const editor = document.createElement('signature-card-editor');
+    editor.hass = {language:'fr',states:{},connection:{}};
+    document.body.append(editor);
+    const root = editor.shadowRoot;
+    const open = key => root.querySelector('[data-focus="'+key+'"]').click();
+    let config,emitted=0;
+    editor.addEventListener('config-changed',e=>{config=e.detail.config;emitted++;editor.setConfig(structuredClone(config));});
+    editor.setConfig({type:'custom:signature-room',sub_buttons:[
+      {entity:'light.desk',custom_key:4},{entity:'sensor.temp',css_class:'room-temperature'},'switch.outlet',
+    ]});
+    open('item-2');
+    root.querySelector('.content-tools button[title="Monter"]').click();
+    const reordered = config.sub_buttons;
+    const focus = root.activeElement.dataset.focus;
+    const listNames = [...root.querySelectorAll('[data-focus^="item-"] .content-label')].map(el=>el.textContent);
+    editor.setConfig({type:'custom:signature-activities',items:[]});
+    open('add-item');
+    const form = root.querySelector('ha-form');
+    form.dispatchEvent(new CustomEvent('value-changed',{detail:{value:{name:'Imprimante'}}}));
+    root.querySelector('.content-back').click();
+    return {reordered,focus,listNames,emitted,leftovers:root.querySelectorAll('[data-focus^="item-"]').length};
+  });
+  assert.deepEqual(result,{reordered:['switch.outlet',{entity:'sensor.temp',css_class:'room-temperature'},
+    {entity:'light.desk',custom_key:4}],focus:'item-0',listNames:['switch.outlet','light.desk'],emitted:1,leftovers:0});
 });
