@@ -42,6 +42,27 @@ function mount(root, config) {
   const {scale, input} = ruler;
 
   let hass, target, reported, unit, format, badge, pending, timer, draft;
+  const modes = (config.mode_buttons ?? []).flatMap(({name, state, tap_action:action}, index) => {
+    const label = String(name ?? '').trim();
+    const stateValue = String(state ?? '').trim();
+    const actionName = typeof action === 'string' ? action : action?.action;
+    if (!label || !stateValue || !actionName || actionName === 'none') return [];
+    return [{ label, state:stateValue, action, index }];
+  });
+  const footer = modes.length ? node('div', 'mode-footer', card) : null;
+  const modeControls = footer && node('div', 'mode-controls', footer);
+  modeControls?.setAttribute('role', 'group');
+  const buttons = modes.map(({label, state, action, index}) => {
+    const button = node('button', 'mode-button', modeControls);
+    button.dataset.pinIndex = index + 1;
+    text(node('span', null, button), label);
+    button.addEventListener('click', () => {
+      if (button.disabled || button.getAttribute('aria-pressed') === 'true') return;
+      runAction(hass, host, id, action, button);
+    });
+    return {button, state};
+  });
+
   let unitLocale;
   function paint() {
     const shown = draft ?? pending ?? reported;
@@ -141,10 +162,20 @@ function mount(root, config) {
     }
 
     const auto = hass.states?.[config.automation_entity]?.state;
-    mode.hidden = auto !== 'on' && auto !== 'off';
+    mode.hidden = !!modeControls || (auto !== 'on' && auto !== 'off');
     mode.dataset.auto = auto === 'on' ? 'true' : 'false';
     text(mode, auto === 'on' ? 'A' : 'M');
     mode.setAttribute('aria-label', auto === 'on' ? (french ? 'Automatique' : 'Automatic') : (french ? 'Manuel' : 'Manual'));
+    if (modeControls) {
+      const source = hass.states?.[config.mode_entity || config.automation_entity || id];
+      const selected = String(config.mode_state ?? source?.state ?? '').trim();
+      const known = selected !== '' && !unavailableStates.has(selected);
+      modeControls.setAttribute('aria-label', french ? 'Mode du thermostat' : 'Thermostat mode');
+      for (const {button, state} of buttons) {
+        button.disabled = !available || !known;
+        button.setAttribute('aria-pressed', String(available && known && state === selected));
+      }
+    }
     badge?.remove();
     badge = makeAlertBadge(hass, config, ids);
     if (badge) iconBox.append(badge);

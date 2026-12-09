@@ -227,6 +227,37 @@ test('simplified editors show active settings for each presentation', {skip:!sou
   assert.ok(fields.humidifier.folded);
 });
 
+test('thermostat mode buttons can be added from the essential settings editor', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  const {outputFiles} = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
+  await page.addScriptTag({content:outputFiles[0].text});
+  const result = await page.evaluate(() => {
+    customElements.define('ha-form',class extends HTMLElement {});
+    const editor = customElements.get('signature-thermostat').getConfigElement();
+    editor.hass = {language:'fr',states:{},connection:{}};
+    document.body.append(editor);
+    let config = {type:'custom:signature-thermostat',entity:'climate.lounge',name:'Salon'};
+    editor.setConfig(config);
+    editor.addEventListener('config-changed',event=>{config=event.detail.config;});
+    const root = editor.shadowRoot;
+    const modes = () => root.querySelector('.editor-options > details[data-key="mode_buttons"]');
+    const edit = (form, fields) => {
+      form.dispatchEvent(new CustomEvent('value-changed',{detail:{value:{...form.data,...fields}}}));
+    };
+    modes().open = true;
+    edit(modes().querySelector('ha-form'),{mode_entity:'input_select.heating'});
+    modes().querySelector(':scope > button').click();
+    const button = modes().querySelector('details[data-key="mode_buttons0"]');
+    edit(button.querySelector('ha-form'),{name:'Auto',state:'auto',tap_action:{action:'more-info'}});
+    return {config,rootGroupOpen:modes().open,buttonOpen:button.open};
+  });
+  assert.deepEqual(result,{
+    config:{type:'custom:signature-thermostat',entity:'climate.lounge',name:'Salon',mode_entity:'input_select.heating',
+      mode_buttons:[{name:'Auto',state:'auto',tap_action:{action:'more-info'}}]},
+    rootGroupOpen:true,buttonOpen:true,
+  });
+});
+
 test('flow settings update sources and appearance independently', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
   const {outputFiles} = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
