@@ -41,7 +41,13 @@ button.identity:focus-visible { outline:2px solid var(--primary-color,#2196f3); 
   background:color-mix(in srgb,var(--badge-tone,var(--quiet)) 15%,var(--surface));
   font-size:var(--signature-caption-font-size,12px); font-weight:var(--signature-font-weight-semibold,600);
 }
-.gauge { width:min(100%,174px); margin-inline:auto; text-align:center; container-type:inline-size }
+.gauge-area { position:relative; width:min(100%,174px); margin-inline:auto }
+.gauge { text-align:center; container-type:inline-size }
+.measure-action {
+  position:absolute; inset:0; z-index:3; border:0; border-radius:8px;
+  padding:0; background:none; cursor:pointer;
+}
+.measure-action:focus-visible { outline:2px solid var(--primary-color,#2196f3) }
 .face { position:relative; isolation:isolate; aspect-ratio:1 }
 .reading { position:absolute; inset:23% 14%; display:grid; align-content:center; gap:4px; line-height:1.12 }
 .number { font-size:clamp(16px,19cqi,31px); font-weight:var(--signature-font-weight-semibold,600); overflow-wrap:anywhere; letter-spacing:-.04em }
@@ -57,12 +63,23 @@ button.identity:focus-visible { outline:2px solid var(--primary-color,#2196f3); 
   border-radius:var(--signature-icon-border-radius,11px);
   background:color-mix(in srgb,var(--ink) 5%,var(--surface));
 }
+.measurements > div { position:relative; min-width:0 }
 .measurement-name,.measurement-value { margin:0; line-height:1.2 }
 .measurement-value { margin-top:3px; font-size:14px; font-weight:var(--signature-font-weight-semibold,600); overflow-wrap:anywhere }
 .measurement-value .unit { font-size:.78em }
 `;
 
 const views = new WeakMap();
+
+function mountMeasureAction(parent, action) {
+  if (action && (action.action ?? action) !== 'none') return node('button', 'measure-action', parent);
+}
+
+function paintMeasureAction(button, hass, host, entity, action, label, reading) {
+  if (!button) return;
+  button.setAttribute('aria-label', [label, reading].filter(Boolean).join(' · '));
+  bindActions(button, hass, host, entity, {tap_action:action});
+}
 
 function mount(root, config) {
   const style = node('style');
@@ -79,7 +96,9 @@ function mount(root, config) {
   const name = node('span', 'name', identityText);
   const subtitle = node('span', 'subtitle', identityText);
   const badge = node('span', 'badge', heading);
-  const gauge = node('div', 'gauge', card);
+  const gaugeArea = node('div', 'gauge-area', card);
+  const gauge = node('div', 'gauge', gaugeArea);
+  const gaugeAction = mountMeasureAction(gaugeArea, config.value_tap_action);
   const face = node('div', 'face', gauge);
   const {paintDial} = mountDialScale(face);
   const reading = node('div', 'reading', face);
@@ -91,16 +110,17 @@ function mount(root, config) {
   const lower = node('span', null, bounds);
   const upper = node('span', null, bounds);
   const strip = node('dl', 'measurements', card);
-  const measurements = (config.information ?? []).map(() => {
+  const measurements = (config.information ?? []).map(item => {
     const cell = node('div', null, strip);
     const description = node('dt', 'measurement-name', cell);
     const row = node('dd', 'measurement-value', cell);
-    return {description, value:node('span', null, row), unit:node('span', 'unit', row)};
+    return {description, value:node('span', null, row), unit:node('span', 'unit', row),
+      action:mountMeasureAction(cell, item.tap_action)};
   });
   strip.hidden = !measurements.length;
   const sections = mountGaugeSections(card, config.sections ?? []);
   return {config, card, identity, icon, glyph, name, subtitle, badge, gauge, paintDial,
-    label, value, unit, lower, upper, measurements, sections};
+    label, value, unit, lower, upper, gaugeAction, measurements, sections};
 }
 
 function paintReading(target, hass, config, precision) {
@@ -145,6 +165,8 @@ export function renderGauge(root, config, hass, rawConfig) {
   view.paintDial(fraction || null);
   text(view.label, label);
   const unit = paintReading(view, hass, config, precision);
+  const caption = [view.value.textContent, unit].filter(Boolean).join(' ');
+  paintMeasureAction(view.gaugeAction, hass, root.host, config.entity, config.value_tap_action, label, caption);
   const boundUnit = config.unit ?? (config.attribute ? '' : state?.attributes.unit_of_measurement ?? '');
   const boundsFormat = new Intl.NumberFormat(hass.locale?.language || hass.language, {maximumFractionDigits:6});
   const bound = value => [boundsFormat.format(value), boundUnit].filter(Boolean).join(' ');
@@ -158,12 +180,15 @@ export function renderGauge(root, config, hass, rawConfig) {
     view.gauge.setAttribute('aria-valuemin', min);
     view.gauge.setAttribute('aria-valuemax', max);
     view.gauge.setAttribute('aria-valuenow', Math.max(min, Math.min(max, value)));
-    view.gauge.setAttribute('aria-valuetext', [view.value.textContent, unit].filter(Boolean).join(' '));
+    view.gauge.setAttribute('aria-valuetext', caption);
   }
   view.measurements.forEach((row, index) => {
     const item = config.information[index];
-    text(row.description, item.name || hass.states[item.entity]?.attributes.friendly_name || item.entity);
-    paintReading(row, hass, item, item.precision ?? precision);
+    const label = item.name || hass.states[item.entity]?.attributes.friendly_name || item.entity;
+    text(row.description, label);
+    const unit = paintReading(row, hass, item, item.precision ?? precision);
+    const caption = [row.value.textContent, unit].filter(Boolean).join(' ');
+    paintMeasureAction(row.action, hass, root.host, item.entity, item.tap_action, label, caption);
   });
   paintGaugeSections(view.sections, config, hass, root.host);
 }

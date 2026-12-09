@@ -681,7 +681,7 @@ class SignatureCardEditor extends HTMLElement {
 
       const advanced = this._details(groups,t('advanced'),'advanced','mdi:tune-variant');
       this._form(advanced,activities ? ['hide_empty','alert_badge'] : ['alert_badge'],read,save);
-      if (!activities && !nav) this._form(this._details(advanced,t('actions'),'actions'),kind === 'panel' ? [...actions,'value_tap_action'] : actions,read,save);
+      if (!activities && !nav) this._form(this._details(advanced,t('actions'),'actions'),['panel','gauge'].includes(kind) ? [...actions,'value_tap_action'] : actions,read,save);
       if (kind === 'thermostat' || kind === 'cover') this._nested(advanced,'mode_badge',kind,read,save,['state','tap_action']);
       if (kind === 'gauge') {
         this._nested(advanced,'badge',kind,read,save,['entity','name','color']);

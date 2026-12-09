@@ -115,7 +115,7 @@ light_entity: light.couloir_diffuseur_lumiere
 
 La jauge affiche une entité numérique sur un cadran en lecture seule. Par défaut, les bornes sont `0` et `100` et la valeur affiche au plus une décimale. L’unité vient du capteur ou de `unit`. `attribute` permet de lire un attribut numérique. Une valeur indisponible affiche un tiret et un cadran neutre. Une valeur hors échelle reste lisible et le cadran s’arrête à sa borne.
 
-La pastille `badge` et les trois mesures au maximum de `information` sont facultatives. La pastille peut afficher l’état de son entité ou un texte personnalisé dans `name`. Les mesures acceptent notamment `name`, `unit` et `precision`. Un `tap_action` configuré agit sur l’en-tête.
+La pastille `badge` et les trois mesures au maximum de `information` sont facultatives. La pastille peut afficher l’état de son entité ou un texte personnalisé dans `name`. Les mesures acceptent notamment `name`, `unit` et `precision`. Un `tap_action` configuré agit sur l’en-tête. Configurez `value_tap_action` pour le cadran et `information[].tap_action` pour une mesure. Une action `more-info` ouvre la fiche du capteur correspondant.
 
 ```yaml
 type: custom:signature-gauge

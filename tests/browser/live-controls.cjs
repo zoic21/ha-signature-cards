@@ -769,3 +769,34 @@ test('Gauge sections share the full-width card and keep details open during live
   ]);
   assert.equal(await host.locator('ha-card').evaluate(el => el.scrollWidth <= el.clientWidth),true);
 });
+
+test('Gauge actions open the meter and secondary entity dialogs independently', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  await page.setViewportSize({width:320,height:680});
+  await page.evaluate(() => {
+    const more = {action:'more-info'};
+    window.mount({type:'custom:signature-gauge',entity:'sensor.modulation',name:'Chaudière',label:'Modulation demandée',
+      value_tap_action:more,information:[
+        {entity:'sensor.flow',name:'Départ',tap_action:more},
+        {entity:'sensor.target',name:'Cible chauffage',tap_action:more},
+        {entity:'sensor.return',name:'Retour',tap_action:more},
+      ]});
+    window.state('sensor.modulation','28.3',{unit_of_measurement:'%'});
+    window.state('sensor.flow','55.5',{unit_of_measurement:'°C'});
+    window.state('sensor.target','55',{unit_of_measurement:'°C'});
+    window.state('sensor.return','49.5',{unit_of_measurement:'°C'});
+  });
+  const host = page.locator('signature-gauge');
+  const meter = host.getByRole('meter',{name:'Modulation demandée'});
+  assert.equal(await meter.getAttribute('aria-valuetext'),'28,3 %');
+  await host.getByRole('button',{name:'Modulation demandée · 28,3 %'}).click();
+  await host.getByRole('button',{name:'Départ · 55,5 °C'}).click();
+  await host.getByRole('button',{name:'Cible chauffage · 55 °C'}).press('Enter');
+  await host.getByRole('button',{name:'Retour · 49,5 °C'}).click();
+  await page.evaluate(() => window.state('sensor.modulation','unknown',{unit_of_measurement:'%'}));
+  await host.getByRole('button',{name:'Modulation demandée · —'}).click();
+  assert.deepEqual(await page.evaluate(() => window.actionTargets),[
+    'sensor.modulation','sensor.flow','sensor.target','sensor.return','sensor.modulation',
+  ]);
+  assert.equal(await page.evaluate(() => window.commands.every(action => action.action === 'more-info')),true);
+});
