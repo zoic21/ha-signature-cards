@@ -35,8 +35,8 @@ function mountLight(card, host, id) {
   const glyph = createIcon('mdi:lightbulb-outline');
   node('span', 'icon', heading).append(glyph);
   const title = node('span', 'name', heading);
+  const palette = node('div', 'palette', row);
   const updatePower = powerButton(row);
-  const palette = node('div', 'palette', section);
   palette.setAttribute('role', 'group');
   let hass, entity, lastColor = hexColor(colors[2][2]);
 

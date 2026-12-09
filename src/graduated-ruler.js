@@ -6,8 +6,9 @@ export function mountGraduatedRuler(card) {
   const scale = node('div', 'scale', card);
   const ticks = node('div', 'ticks', scale);
   ticks.setAttribute('aria-hidden', 'true');
+  const graduations = node('div', 'graduations', ticks);
   const marks = Array.from({length:intervals + 1}, (_, index) => {
-    const mark = node('span', 'mark', ticks);
+    const mark = node('span', 'mark', graduations);
     mark.style.setProperty('--mark', (index / intervals * 100) + '%');
     mark.toggleAttribute('data-major', index % (intervals / 2) === 0);
     return mark;
