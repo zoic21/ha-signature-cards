@@ -1,5 +1,5 @@
 export const graduatedTileStyles = `
-:host { display:block; min-width:0; container-type:inline-size }
+:host { display:block; min-width:0; height:100%; container-type:inline-size }
 * { box-sizing:border-box }
 :host([hidden]),[hidden] { display:none !important }
 ha-card {

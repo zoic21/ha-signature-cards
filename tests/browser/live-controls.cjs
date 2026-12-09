@@ -7,7 +7,7 @@ const bundle = process.env.SIGNATURE_TEST_BUNDLE || path.resolve(__dirname, '../
 
 async function dashboard(t) {
   const page = await fixture(t, {prepare:null});
-  await page.setContent('<main></main>');
+  await page.setContent('<!doctype html><main></main>');
   await page.addScriptTag({path:bundle,type:'module'});
   await page.evaluate(() => {
     let host;
@@ -159,6 +159,37 @@ test('a cancelled PIN restores the reported selection, volume and brightness wit
   await page.evaluate(()=>window.state('light.lounge','off',{supported_color_modes:['brightness']}));
   assert.equal(await control.inputValue(),'0');
   assert.equal(await page.locator('signature-hue .brightness output').textContent(),'0 %');
+});
+
+test('cover and thermostat fill the same Sections row and align their rulers', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  await page.evaluate(() => {
+    window.mount({type:'custom:signature-cover',entity:'cover.lounge',name:'Volet',subtitle:'Auto'});
+    const cover = document.querySelector('signature-cover');
+    const thermostat = document.createElement('signature-thermostat');
+    thermostat.setConfig({type:'custom:signature-thermostat',entity:'climate.lounge',name:'Chauffage · Auto'});
+    thermostat.hass = cover.hass;
+    const section = document.querySelector('main');
+    section.style.cssText = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:500px;'
+      + '--signature-name-font-size:17px;--signature-caption-font-size:14px';
+    for (const card of [cover,thermostat]) {
+      const cell = document.createElement('div');
+      const wrapper = document.createElement('hui-card');
+      wrapper.append(card);
+      cell.append(wrapper);
+      section.append(cell);
+    }
+  });
+
+  for (const width of [800,390]) {
+    await page.setViewportSize({width,height:600});
+    const [cover,thermostat] = await page.locator('main ha-card').evaluateAll(cards => cards.map(card => {
+      const {top,bottom} = card.getBoundingClientRect();
+      const rulerBottom = card.querySelector('.scale').getBoundingClientRect().bottom;
+      return {top,bottom,rulerBottom};
+    }));
+    assert.deepEqual(cover,thermostat,`at ${width}px`);
+  }
 });
 
 test('thermostat keeps the graduated control in sync with the setpoint and HA updates', {skip:!source}, async t => {
