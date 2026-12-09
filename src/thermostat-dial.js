@@ -1,4 +1,4 @@
-import { node, text } from './card-dom.js';
+import { node } from './card-dom.js';
 
 const sweep = 135;
 const intervals = 36;
@@ -9,8 +9,8 @@ const circle = radius => Array.from({length:intervals + 1}, (_, index) => {
 });
 const hitArea = `polygon(evenodd,${[...circle(50), ...circle(27.5)].join(',')})`;
 
-export function mountThermostatDial(card, stopEditing) {
-  const meter = node('div', 'dial-meter', card);
+export function mountThermostatDial(parent, stopEditing) {
+  const meter = node('div', 'dial-meter', parent);
   const face = node('div', 'dial-face', meter);
   const scale = node('div', 'scale dial-scale', face);
   const ticks = node('div', 'ticks dial-ticks', scale);
@@ -29,10 +29,8 @@ export function mountThermostatDial(card, stopEditing) {
   const hit = node('div', 'dial-hit', scale);
   hit.setAttribute('aria-hidden', 'true');
   hit.style.clipPath = hitArea;
-  const bounds = node('div', 'dial-bounds', meter);
-  bounds.setAttribute('aria-hidden', 'true');
-  const lower = node('span', null, bounds);
-  const upper = node('span', null, bounds);
+  // Keep the arc a touch click target beside the step buttons. Pointer events commit the change.
+  hit.addEventListener('click', event => event.stopPropagation());
 
   let drag;
   function endDrag() {
@@ -94,10 +92,6 @@ export function mountThermostatDial(card, stopEditing) {
       input.min = String(min);
       input.max = String(max);
       input.step = String(step);
-    },
-    setLabels(min, max) {
-      text(lower, min);
-      text(upper, max);
     },
     paint(value, caption, editing) {
       if (!editing) input.value = String(value);

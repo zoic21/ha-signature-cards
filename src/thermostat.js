@@ -28,19 +28,21 @@ function mount(root, config) {
   const icon = createIcon('mdi:radiator');
   node('span', 'icon', iconBox).append(icon);
   const updateModeBadge = mountModeBadge(row, iconBox, host, config);
-  const dial = config.variant === 'dial' ? mountThermostatDial(card, stopEditing) : null;
-  card.toggleAttribute('data-dial', !!dial);
+  const isDial = config.variant === 'dial';
+  const body = isDial ? node('div', 'dial-controls', card) : card;
+  const dial = isDial ? mountThermostatDial(body, stopEditing) : null;
+  card.toggleAttribute('data-dial', isDial);
   const label = node('span', 'name', heading);
 
-  const controls = node('div', 'controls', card);
-  const decrease = node('button', 'step', controls);
+  const controls = isDial ? body : node('div', 'controls', card);
+  const decrease = node('button', 'step decrease', controls);
   decrease.append(createIcon('mdi:minus'));
   const readings = node('div', 'readings', dial?.face ?? controls);
   const output = node('output', 'setpoint', readings);
   const value = node('span', 'reading', output);
   const unitLabel = node('span', 'unit', output);
   const current = node('span', 'current', readings);
-  const increase = node('button', 'step', controls);
+  const increase = node('button', 'step increase', controls);
   increase.append(createIcon('mdi:plus'));
 
   const ruler = dial ?? mountGraduatedRuler(card);
@@ -143,7 +145,6 @@ function mount(root, config) {
     } else if (old.value !== target.value) {
       cancelPending();
     }
-    if (dial && target) dial.setLabels(`${format(target.min)}°`, `${format(target.max)}°`);
     reported = available && supportsSingleTarget(entity) ? numericValue(attrs.temperature) : null;
 
     const name = String(config.name || attrs.friendly_name || id || 'Thermostat');

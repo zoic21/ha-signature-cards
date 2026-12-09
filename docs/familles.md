@@ -48,7 +48,7 @@ name: Séjour
 automation_entity: input_boolean.lab_lounge_auto
 ```
 
-Dans **Variante**, choisissez **Cadran circulaire** (`variant: dial`) pour régler la consigne en tournant le curseur ou avec les boutons − et +. Le cadran affiche la consigne au-dessus de la température actuelle et utilise les bornes du thermostat. Il garde la demi-largeur de la réglette et prend davantage de hauteur. La réglette reste la variante par défaut.
+Dans **Variante**, choisissez **Cadran circulaire** (`variant: dial`) pour régler la consigne en tournant le curseur ou avec les boutons − et +. Le cadran affiche la consigne au-dessus de la température actuelle. Les boutons se placent de part et d’autre du cadran quand la largeur le permet, et juste en dessous sur les cartes étroites. La réglette reste la variante par défaut.
 
 Activez **Commandes de climatisation** (`climate_controls: true`) pour afficher les modes **Off**, **Froid** et **Chaud** pris en charge par l’équipement, puis la ventilation par paliers. Les boutons − et + parcourent les vitesses déclarées par Home Assistant. La vitesse affichée suit l’état confirmé par l’entité et les boutons de ventilation sont désactivés à l’arrêt. Cette option est désactivée par défaut.
 
@@ -94,7 +94,7 @@ subtitle: Petit volet
 automation_entity: input_boolean.lab_lounge_cover_auto
 ```
 
-Dans **Variante**, choisissez **Volet illustré** (`variant: illustrated`) pour afficher les lames du volet à sa position actuelle. Faites glisser le volet dans l’illustration pour régler sa position lorsque l’équipement le permet. L’illustration occupe la même demi-largeur que la réglette et prend davantage de hauteur.
+Dans **Variante**, choisissez **Volet illustré** (`variant: illustrated`) pour afficher les lames du volet à sa position actuelle. Faites glisser le volet dans l’illustration pour régler sa position lorsque l’équipement le permet. Les flèches encadrent la position sous l’illustration.
 
 La carte occupe par défaut une demi-largeur dans une vue Sections.
 
