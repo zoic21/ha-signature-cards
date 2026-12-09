@@ -1,6 +1,6 @@
 import { node } from './card-dom.js';
-import { dialSweep as sweep, dialIntervals as intervals, mountDialScale } from './dial-scale.js';
-const clampAngle = angle => Math.max(-sweep, Math.min(sweep, angle));
+import { dialSweep, dialIntervals as intervals, mountDialScale } from './dial-scale.js';
+const clampAngle = (angle, sweep) => Math.max(-sweep, Math.min(sweep, angle));
 const circle = radius => Array.from({length:intervals + 1}, (_, index) => {
   const angle = 2 * Math.PI * index / intervals;
   return `${50 + radius * Math.cos(angle)}% ${50 + radius * Math.sin(angle)}%`;
@@ -34,11 +34,12 @@ export function mountThermostatDial(parent, stopEditing) {
     const y = event.clientY - rect.top - rect.height / 2;
     return {angle: Math.atan2(x, -y) * 180 / Math.PI, distance: Math.hypot(x, y) / (rect.width / 2)};
   }
-  function preview(angle) {
+  function preview() {
     const min = Number(input.min);
     const max = Number(input.max);
+    const {rotation, sweep} = drag;
     // Let the range input apply the thermostat's step and decimal precision.
-    input.valueAsNumber = min + (angle + sweep) / (2 * sweep) * (max - min);
+    input.valueAsNumber = min + (rotation + sweep) / (2 * sweep) * (max - min);
     input.dispatchEvent(new Event('input'));
   }
   hit.addEventListener('pointerdown', event => {
@@ -48,8 +49,9 @@ export function mountThermostatDial(parent, stopEditing) {
     if (distance < .55 || distance > 1.16) return;
     input.focus({preventScroll:true});
     hit.setPointerCapture(event.pointerId);
-    drag = {id:event.pointerId, angle, rotation:clampAngle(angle)};
-    preview(drag.rotation);
+    const sweep = Number.parseFloat(getComputedStyle(face).getPropertyValue('--dial-sweep')) || dialSweep;
+    drag = {id:event.pointerId, angle, sweep, rotation:clampAngle(angle, sweep)};
+    preview();
   });
   hit.addEventListener('pointermove', event => {
     if (input.disabled || drag?.id !== event.pointerId) return;
@@ -57,9 +59,9 @@ export function mountThermostatDial(parent, stopEditing) {
     if (distance < .35) return;
     // Unwrap the angle across the bottom so dragging past an end cannot jump to the other.
     const delta = (angle - drag.angle + 540) % 360 - 180;
-    drag.rotation = clampAngle(drag.rotation + delta);
+    drag.rotation = clampAngle(drag.rotation + delta, drag.sweep);
     drag.angle = angle;
-    preview(drag.rotation);
+    preview();
   });
   hit.addEventListener('pointerup', event => {
     if (drag?.id !== event.pointerId) return;
@@ -88,7 +90,7 @@ export function mountThermostatDial(parent, stopEditing) {
       const min = Number(input.min);
       const max = Number(input.max);
       const fraction = Math.max(0, Math.min(1, (value - min) / (max - min)));
-      scale.style.setProperty('--dial-angle', ((2 * fraction - 1) * sweep) + 'deg');
+      orbit.style.setProperty('--dial-rotation', String(2 * fraction - 1));
       paintDial(fraction);
       input.setAttribute('aria-valuetext', caption);
     },

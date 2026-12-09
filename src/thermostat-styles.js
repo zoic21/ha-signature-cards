@@ -85,12 +85,14 @@ ha-card[data-dial] {
 [data-dial] .icon { width:30px; height:30px; --mdc-icon-size:16px }
 [data-dial] .mode-toggle { width:44px; height:44px }
 .dial-controls {
-  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-areas:"dial dial" "decrease increase";
-  align-items:center; width:min(100%,100px); margin:3px auto 0;
+  --dial-sweep:112deg;
+  --step-offset:14px;
+  display:grid; grid-template-columns:minmax(0,1fr); grid-template-areas:"dial"; align-items:end;
+  width:min(100%,160px); margin:3px auto 0; padding-bottom:var(--step-offset);
 }
-.dial-meter { grid-area:dial; min-width:0 }
-.dial-controls .decrease { grid-area:decrease; justify-self:end }
-.dial-controls .increase { grid-area:increase; justify-self:start }
+.dial-meter { grid-area:dial; justify-self:center; width:min(100%,130px) }
+.dial-controls .decrease { grid-area:dial; justify-self:start }
+.dial-controls .increase { grid-area:dial; justify-self:end }
 .dial-face { position:relative; isolation:isolate; aspect-ratio:1 }
 .dial-face .readings {
   position:absolute; inset:14%; align-content:center; justify-items:center; gap:3px;
@@ -111,7 +113,8 @@ ha-card[data-dial] {
   box-shadow:0 0 0 3px var(--surface),0 2px 6px rgb(0 0 0 / 19%);
 }
 [data-dial] .step {
-  position:relative; isolation:isolate; width:min(100%,44px); --mdc-icon-size:16px;
+  position:relative; isolation:isolate; width:min(50%,44px); --mdc-icon-size:16px;
+  transform:translateY(var(--step-offset));
 }
 [data-dial] .step::before {
   content:""; position:absolute; inset:6px 4px; z-index:-1;
@@ -122,10 +125,18 @@ ha-card[data-dial] {
 [data-dial] .step ha-icon { transform:none }
 @container (min-width:210px) {
   .dial-controls {
+    --dial-sweep:initial;
+    --step-offset:0px;
     width:min(100%,208px); grid-template-columns:44px minmax(0,1fr) 44px;
-    grid-template-areas:"decrease dial increase";
+    grid-template-areas:"decrease dial increase"; align-items:center;
   }
+  .dial-controls .decrease { grid-area:decrease }
+  .dial-controls .increase { grid-area:increase }
+  [data-dial] .step { width:100% }
   .dial-face .setpoint { font-size:25px }
+}
+@container (max-width:130px) {
+  .dial-controls { --step-offset:24px }
 }
 @container (max-width:120px) {
   ha-card[data-dial] { padding-inline:6px }
