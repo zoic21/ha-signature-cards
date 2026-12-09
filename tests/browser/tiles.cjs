@@ -180,6 +180,13 @@ test('Room headers follow their container and keep their controls when resized',
   await page.goto('https://rooms.example.invalid/');
   await page.addScriptTag({path:path.resolve(__dirname,'../../dist/ha-signature-cards.js')});
   const result = await page.evaluate(async () => {
+    // Home Assistant's ha-card animates all properties. A plain test element misses layout transitions.
+    customElements.define('ha-card',class extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({mode:'open'}).innerHTML = '<style>:host {transition:all .3s ease-out}</style><slot></slot>';
+      }
+    });
     const panel = document.createElement('signature-panel');
     const config = {type:'custom:signature-panel',variant:'room_header',title_size:'large',
       title:'Chambre principale',entity:'sensor.temp',illustration:{image:'/local/room.png'},
@@ -201,7 +208,12 @@ test('Room headers follow their container and keep their controls when resized',
         stacked:readings.top >= title.bottom && art.left >= title.right,
         height:box('ha-card').height,overflow:root.querySelector('ha-card').scrollWidth > width};
     }
-    const layout = [390,599,600,1024,320].map(measure);
+    // Sections can start with one column until its ResizeObserver reports the available width.
+    const layout = [];
+    for (const width of [390,599,600,1024,320]) {
+      await new Promise(requestAnimationFrame);
+      layout.push(measure(width));
+    }
     const actions = [];
     panel.addEventListener('hass-action',event => actions.push(event.detail.config.tap_action));
     panel.style.width = '900px';
@@ -214,7 +226,7 @@ test('Room headers follow their container and keep their controls when resized',
   assert.deepEqual(result.layout.map(size=>size.inline),[false,false,true,true,false]);
   assert.deepEqual(result.layout.map(size=>size.stacked),[true,true,false,false,true]);
   assert.ok(result.layout.every(size=>!size.overflow));
-  assert.ok(result.layout[2].height < result.layout[0].height);
+  assert.deepEqual(result.layout.map(size=>size.height),[118,118,76,76,118]);
   assert.ok(result.classic.stacked);
   assert.deepEqual(result.actions,[{action:'more-info'},{action:'navigate',navigation_path:'#scenarios'}]);
 });

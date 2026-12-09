@@ -152,6 +152,7 @@ progress::-webkit-progress-value {background:var(--accent);border-radius:inherit
   & .commands .command .glyph {width:18px;height:18px}
   & .commands .command .caption {font-size:var(--signature-legend-font-size,11px);line-height:16px}
 }
+.panel.room-banner {transition-property:background-color,border-color,box-shadow,color}
 @container(min-width:600px) {
   .panel.room-banner {
     --art:min(var(--signature-illustration-size,80px),56px);
