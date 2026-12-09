@@ -1,4 +1,5 @@
 import {setFormValues, renderedFormValues} from './form-values.js';
+import {editorStyles} from './editor-styles.js';
 const words = {
   en: {
     enabled: 'Enable reactions', rule_enabled: 'Enable rule', users: 'Home Assistant accounts (empty for everyone)',
@@ -124,7 +125,7 @@ class SignatureReactionsEditor extends HTMLElement {
 
   _build() {
     const style = document.createElement('style');
-    style.textContent = ':host{display:block}details{margin:8px 0;padding:8px;border:1px solid var(--divider-color,#888);border-radius:8px}summary{cursor:pointer;min-height:32px;line-height:32px}button{cursor:pointer;font:inherit;color:var(--primary-text-color);background:var(--secondary-background-color);border:1px solid var(--divider-color,#888);border-radius:8px;padding:4px 12px;min-height:40px}button:disabled{opacity:.5}.actions{display:flex;flex-wrap:wrap;gap:4px;margin-block:8px}';
+    style.textContent = editorStyles;
     this._global = createForm(patch=>this._emit(patchReactionOptions(this._value,patch)));
     this._list = document.createElement('div');
     this._add = document.createElement('button');
@@ -148,7 +149,7 @@ class SignatureReactionsEditor extends HTMLElement {
       this._updateRules(list);
     });
     const actions = document.createElement('div');
-    actions.className = 'actions';
+    actions.className = 'tools';
     for (const key of ['up','down','remove']) {
       const button = document.createElement('button');
       button.type = 'button';

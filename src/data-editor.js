@@ -1,5 +1,6 @@
 import {cardKind} from './cards.js';
 import {setFormValues} from './form-values.js';
+import {editorStyles} from './editor-styles.js';
 // Fields are projected from the raw Lovelace config. Only edited fields are written back.
 const same = (left, right) => left === right || JSON.stringify(left) === JSON.stringify(right);
 const object = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
@@ -21,11 +22,15 @@ const slots = [
 ];
 const slotFields = [
   field('enabled','Afficher cet emplacement','Show this slot',toggle,{kind:'slot_enabled'}),
-  field('name','Nom','Name'), field('icon','Icône','Icon',{icon:{}}), field('color','Couleur','Color'),
   field('primary_entity','Entité principale','Primary entity',entity,{key:'primary',kind:'entity_src'}),
-  field('primary_text','Valeur principale en texte ou modèle','Primary text or template',textField,{key:'primary',kind:'text_src'}),
-  field('primary_unit','Unité principale','Primary unit'), field('primary_precision','Décimales de la valeur principale','Primary decimals',num(0,6)),
   field('secondary_entity','Entité secondaire','Secondary entity',entity,{key:'secondary',kind:'entity_src'}),
+];
+const slotAppearance = [
+  field('name','Nom','Name'), field('icon','Icône','Icon',{icon:{}}), field('color','Couleur','Color'),
+  field('primary_unit','Unité principale','Primary unit'), field('primary_precision','Décimales de la valeur principale','Primary decimals',num(0,6)),
+];
+const slotAdvanced = [
+  field('primary_text','Valeur principale en texte ou modèle','Primary text or template',textField,{key:'primary',kind:'text_src'}),
   field('secondary_text','Valeur secondaire en texte ou modèle','Secondary text or template',textField,{key:'secondary',kind:'text_src'}),
   field('invert_flow','Inverser le sens du flux','Reverse flow direction',toggle,{fallback:false}),
   field('animate','Animer les reflets','Animate reflections',toggle,{fallback:true}),
@@ -37,8 +42,9 @@ const slotFields = [
 export function dataSections(layout) {
   switch (layout) {
     case 'flow': return [
-      section('main','','',root,[field('height','Hauteur à trois rangées (px)','Three-row height (px)',num(280,600))]),
-      ...slots.map(([fr,en],i) => section('slot'+(i+1), (i+1)+' · '+fr,(i+1)+' · '+en,['slots',String(i+1)],slotFields)),
+      section('appearance','','',root,[field('height','Hauteur à trois rangées (px)','Three-row height (px)',num(280,600))]),
+      ...slots.map(([fr,en],i) => section('slot'+(i+1), (i+1)+' · '+fr,(i+1)+' · '+en,['slots',String(i+1)],
+        [...slotFields,...slotAppearance,...slotAdvanced])),
     ];
     case 'weather': return [
       section('main','','',root,[
@@ -47,10 +53,12 @@ export function dataSections(layout) {
           ['ranges','Plages de température','Temperature ranges'],['summary','Synthèse','Summary']]),{fallback:'strip'}),
         field('forecast_type','Période','Forecast type',choice([
           ['auto','Automatique','Automatic'],['daily','Jours','Daily'],['hourly','Heures','Hourly'],['twice_daily','Jour et nuit','Day and night']]),{auto:'auto'}),
+        field('message_entity','Entité du message (facultatif)','Message entity (optional)',{entity:{domain:['input_text','text','sensor']}},{when:cfg=>(cfg.presentation ?? 'strip') === 'strip'}),
+      ]),
+      section('appearance','','',root,[
         field('count','Nombre de prévisions','Number of forecasts',num(1,12)),
         field('precision','Décimales des prévisions','Forecast decimals',num(0,1)),
         field('strip_height','Hauteur du bandeau (px)','Strip height (px)',num(40,140),{when:cfg=>(cfg.presentation ?? 'strip') === 'strip'}),
-        field('message_entity','Entité du message (facultatif)','Message entity (optional)',{entity:{domain:['input_text','text','sensor']}},{when:cfg=>(cfg.presentation ?? 'strip') === 'strip'}),
         field('show_current','Conditions actuelles','Current conditions',choice([
           ['auto','Automatique','Automatic'],['yes','Afficher','Show'],['no','Masquer','Hide']]),{kind:'tri',when:cfg=>(cfg.presentation ?? 'strip') !== 'strip'}),
         field('show_details','Afficher le détail sélectionné','Show selected forecast detail',toggle,{fallback:true,when:cfg=>(cfg.presentation ?? 'strip') !== 'strip'}),
@@ -60,6 +68,8 @@ export function dataSections(layout) {
       section('main','','',root,[
         field('speed_entity','Entité de vitesse du vent','Wind speed entity',entity),
         field('hours','Période initiale','Initial period',choice([['1','1 heure','1 hour'],['24','1 jour','1 day'],['168','1 semaine','1 week']]),{kind:'numeric_choice',fallback:24}),
+      ]),
+      section('appearance','','',root,[
         field('show_period_buttons','Afficher les boutons de période','Show period buttons',toggle,{fallback:true}),
         field('max_size','Diamètre maximal (px)','Maximum diameter (px)',num(120,720)),
       ]),
@@ -130,8 +140,6 @@ export function patchDataSection(config, sec, detail) {
   return same(config, updated) ? config : updated;
 }
 
-const style = ':host { display:block } details { margin:6px 0; border:1px solid var(--divider-color); border-radius:12px; padding:0 12px } summary { min-height:42px; display:list-item; align-content:center; cursor:pointer; font:inherit } ha-form { display:block; margin:4px 0 10px } summary:focus-visible { outline:2px solid var(--primary-color) }';
-
 function schemaFor(spec, language) {
   let selector = spec.selector;
   if (selector.choices) selector = {select:{mode:'dropdown',multiple:selector.multiple,
@@ -156,24 +164,44 @@ class SignatureDataEditor extends HTMLElement {
     if (this.layout !== layout || this.language !== language) {
       this.layout=layout; this.language=language;
       this.groups=[];
-      const css=document.createElement('style');css.textContent=style;
+      const css=document.createElement('style');css.textContent=editorStyles;
       this.shadowRoot.replaceChildren(css);
-      for (const sec of dataSections(layout)) this.addSection(sec);
+      const appearance = this.hasAttribute('appearance');
+      const sections = dataSections(layout).filter(sec => (sec.id === 'appearance') === appearance);
+      if (layout === 'flow' && !appearance) {
+        const group = document.createElement('section');
+        const heading = document.createElement('h3');
+        heading.textContent = language === 'fr' ? 'Emplacements' : 'Slots';
+        group.append(heading);
+        this.shadowRoot.append(group);
+        for (const sec of sections) {
+          const row = this.addDetails(group,sec[language]);
+          this.addForm({...sec,fields:slotFields},row);
+          const colors = this.addDetails(row,language === 'fr' ? 'Apparence' : 'Appearance');
+          this.addForm({...sec,fields:slotAppearance},colors);
+          const advanced = this.addDetails(row,language === 'fr' ? 'Options avancées' : 'Advanced options');
+          this.addForm({...sec,fields:slotAdvanced},advanced);
+        }
+      } else {
+        for (const sec of sections) this.addForm(sec,this.shadowRoot);
+      }
     }
     for (const view of this.groups) this.refreshSection(view);
   }
 
-  addSection(sec) {
-    let parent=this.shadowRoot;
-    const view={sec};
-    if (sec.id !== 'main') {
-      parent=document.createElement('details');
-      const summary=document.createElement('summary');summary.textContent=sec[this.language];
-      parent.append(summary);this.shadowRoot.append(parent);
-      parent.addEventListener('toggle',()=>this.refreshSection(view));
-      view.details=parent;
-    }
-    view.parent=parent;
+  addDetails(parent,title) {
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = title;
+    details.append(summary);
+    parent.append(details);
+    return details;
+  }
+
+  addForm(sec,parent) {
+    const details = parent.localName === 'details' ? parent : undefined;
+    const view = {sec,parent,details};
+    details?.addEventListener('toggle',() => this.refreshSection(view));
     this.groups.push(view);
   }
 

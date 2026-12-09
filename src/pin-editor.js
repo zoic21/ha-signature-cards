@@ -1,4 +1,5 @@
 import {setFormValues, renderedFormValues} from './form-values.js';
+import {editorStyles} from './editor-styles.js';
 import { hashPin } from './pin-hash.js';
 
 const labels = {
@@ -84,7 +85,23 @@ class SignaturePinEditor extends HTMLElement {
     const controls = document.createElement('div');
     controls.append(label, save, status);
     const style = document.createElement('style');
-    style.textContent = ':host{display:block}div{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}div[hidden]{display:none}label{display:grid;gap:4px}input,button{box-sizing:border-box;min-height:44px;border:1px solid var(--divider-color,#888);border-radius:8px;padding:4px 12px;color:var(--primary-text-color);background:var(--secondary-background-color);font:inherit}input{width:100%}button{cursor:pointer}button:disabled{opacity:.55}span[role=status]{grid-column:1/-1;color:var(--secondary-text-color);font-size:.875em}';
+    style.textContent = editorStyles + `
+      div { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+      div[hidden] { display: none; }
+      label { display: grid; flex: 1 1 140px; min-width: 0; gap: 4px; }
+      input {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 44px;
+        padding: 4px 12px;
+        border: 1px solid var(--divider-color);
+        border-radius: 9px;
+        color: var(--primary-text-color);
+        background: var(--secondary-background-color);
+        font: inherit;
+      }
+      span[role=status] { flex-basis: 100%; color: var(--secondary-text-color); font-size: .875em; }
+    `;
     this.shadowRoot.append(style, form, controls);
     Object.assign(this, { _controls: controls, _input: input, _inputLabel: text, _save: save, _status: status });
   }

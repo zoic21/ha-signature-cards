@@ -9,7 +9,7 @@ async function validateEditor(page, base, photo) {
     if(existing && existing.title!==marker) throw Error('A different dashboard already uses the fixture path');
     if(!existing) await hass.callWS({type:'lovelace/dashboards/create',url_path:dashboard,title:marker,mode:'storage',show_in_sidebar:false});
     const config={type:'custom:signature-flow',entity:'light.qa_hue',name:marker,
-      qa_retained:{list:['unchanged']},tap_action:{action:'more-info'}};
+      qa_retained:{list:['unchanged']},tap_action:{action:'more-info'},pin:{enabled:false},reactions:{enabled:false}};
     await hass.callWS({type:'lovelace/config/save',url_path:dashboard,
       config:{title:marker,views:[{title:'QA',path:'cards',cards:[config]}]}});
   },{dashboard,marker});
@@ -30,9 +30,11 @@ async function validateEditor(page, base, photo) {
     const group=summary.locator('..');
     const toggle=group.getByRole('switch').first();
     if(await toggle.getAttribute('aria-checked')==='false') await toggle.press('Space');
+    await group.getByText(/^(Apparence|Appearance)$/).click();
     const name=group.getByRole('textbox',{name:/^(Nom|Name)$/}).first();
     await name.fill('QA slot '+n);await name.press('Tab');await summary.click();
   }
+  await editor.locator('details[data-key="advanced"] > summary').click();
   await editor.locator('details[data-key="pin"] > summary').click();
   const pinEditor=editor.locator('signature-pin-editor');
   const toggle=pinEditor.getByRole('switch').first();

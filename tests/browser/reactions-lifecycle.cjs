@@ -154,7 +154,7 @@ test('the card picker opens and saves the dedicated editors', {skip:!source}, as
       editor.addEventListener('config-changed',event => { config = event.detail.config; });
       const forms = [...editor.shadowRoot.querySelectorAll('ha-form')];
       const fields = forms.flatMap(form => form.schema.map(field => field.name));
-      const form = forms.find(form => form.schema.some(field => field.name === 'name'));
+      const form = forms.find(form => !form.closest('section') && form.schema.some(field => field.name === 'name'));
       form.dispatchEvent(new CustomEvent('value-changed',
         {detail:{value:{...form.data,name:'Renamed'}},bubbles:true,composed:true}));
       for (const option of ['pin','reactions']) {
