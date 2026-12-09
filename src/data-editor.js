@@ -166,48 +166,27 @@ class SignatureDataEditor extends HTMLElement {
       this.groups=[];
       const css=document.createElement('style');css.textContent=editorStyles;
       this.shadowRoot.replaceChildren(css);
-      const appearance = this.hasAttribute('appearance');
-      const sections = dataSections(layout).filter(sec => (sec.id === 'appearance') === appearance);
-      if (layout === 'flow' && !appearance) {
-        const group = document.createElement('section');
-        const heading = document.createElement('h3');
-        heading.textContent = language === 'fr' ? 'Emplacements' : 'Slots';
-        group.append(heading);
-        this.shadowRoot.append(group);
-        for (const sec of sections) {
-          const row = this.addDetails(group,sec[language]);
-          this.addForm({...sec,fields:slotFields},row);
-          const colors = this.addDetails(row,language === 'fr' ? 'Apparence' : 'Appearance');
-          this.addForm({...sec,fields:slotAppearance},colors);
-          const advanced = this.addDetails(row,language === 'fr' ? 'Options avancées' : 'Advanced options');
-          this.addForm({...sec,fields:slotAdvanced},advanced);
+      const selected = this.getAttribute('section') ?? 'main';
+      const sec = dataSections(layout).find(entry => entry.id === selected);
+      if (sec && layout === 'flow' && selected !== 'appearance') {
+        const sources = document.createElement('section');
+        this.shadowRoot.append(sources);
+        this.groups.push({sec:{...sec,fields:slotFields},parent:sources});
+        for (const [heading,fields] of [[['Apparence','Appearance'],slotAppearance],[['Flux et actions','Flow and actions'],slotAdvanced]]) {
+          const group = document.createElement('details');
+          const summary = document.createElement('summary');
+          summary.textContent = heading[language === 'fr' ? 0 : 1];
+          group.append(summary);
+          this.shadowRoot.append(group);
+          this.groups.push({sec:{...sec,fields},parent:group});
         }
-      } else {
-        for (const sec of sections) this.addForm(sec,this.shadowRoot);
-      }
+      } else if (sec) this.groups.push({sec,parent:this.shadowRoot});
     }
     for (const view of this.groups) this.refreshSection(view);
   }
 
-  addDetails(parent,title) {
-    const details = document.createElement('details');
-    const summary = document.createElement('summary');
-    summary.textContent = title;
-    details.append(summary);
-    parent.append(details);
-    return details;
-  }
-
-  addForm(sec,parent) {
-    const details = parent.localName === 'details' ? parent : undefined;
-    const view = {sec,parent,details};
-    details?.addEventListener('toggle',() => this.refreshSection(view));
-    this.groups.push(view);
-  }
-
   refreshSection(view) {
-    const {sec,parent,details} = view;
-    if (details && !details.open) return;
+    const {sec,parent} = view;
     if (!view.form) {
       const form=document.createElement('ha-form');
       form.computeLabel=schema=>schema.label;

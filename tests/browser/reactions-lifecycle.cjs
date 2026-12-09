@@ -153,30 +153,25 @@ test('the card picker opens and saves the dedicated editors', {skip:!source}, as
       let config;
       editor.addEventListener('config-changed',event => { config = event.detail.config; });
       const root = editor.shadowRoot;
-      const contentEditor = root.querySelector('.content-tabs') != null;
       const openPage = key => root.querySelector('[data-focus="'+key+'"]').click();
-      if (contentEditor) openPage('appearance');
-      const forms = [...editor.shadowRoot.querySelectorAll('ha-form')];
-      const fields = forms.flatMap(form => form.schema.map(field => field.name));
-      const form = forms.find(form => !form.closest('section') && form.schema.some(field => field.name === 'name'));
+      const fieldsHere = () => [...root.querySelectorAll('ha-form')].flatMap(form=>form.schema.map(f=>f.name));
+      const fields = fieldsHere();
+      if (entry.type !== 'signature-header') openPage('appearance');
+      const form = [...root.querySelectorAll('ha-form')].find(form => form.schema.some(field => field.name === 'name'));
       form.dispatchEvent(new CustomEvent('value-changed',
         {detail:{value:{...form.data,name:'Renamed'}},bubbles:true,composed:true}));
-      if (contentEditor) {
-        openPage('content');
-        if (entry.type === 'signature-thermostat') {
-          openPage('mode_badge');
-          for (const f of root.querySelectorAll('ha-form')) fields.push(...f.schema.map(field=>field.name));
-          root.querySelector('.content-back').click();
-        }
+      openPage('appearance');
+      fields.push(...fieldsHere());
+      openPage('content');
+      if (entry.type === 'signature-thermostat' || entry.type === 'signature-cover') {
+        openPage('mode_badge');
+        fields.push(...fieldsHere());
+        root.querySelector('.content-back').click();
       }
       for (const option of ['pin','reactions']) {
-        if (contentEditor) openPage(option);
-        else {
-          const group=root.querySelector('details[data-key="'+option+'"]');
-          group.open=true;group.dispatchEvent(new Event('toggle'));
-        }
-        if(!root.querySelector('signature-'+option+'-editor'))throw Error('Missing '+option);
-        if (contentEditor) root.querySelector('.content-back').click();
+        openPage(option);
+        if (!root.querySelector('signature-'+option+'-editor')) throw Error('Missing '+option);
+        root.querySelector('.content-back').click();
       }
       cards.push({
         type:entry.type, name:entry.name, rendered, fields,
@@ -224,9 +219,9 @@ test('native form edits survive when Home Assistant changes its data before send
       form.dispatchEvent(new CustomEvent('value-changed', {detail:{value:form.data},bubbles:true,composed:true}));
     };
     const open = key => {
-      const row = editor.shadowRoot.querySelector('details[data-key="'+key+'"]');
-      row.open = true; row.dispatchEvent(new Event('toggle'));
-      return row.querySelector('signature-'+key+'-editor').shadowRoot;
+      editor.shadowRoot.querySelector('.content-back')?.click();
+      editor.shadowRoot.querySelector('[data-focus="'+key+'"]').click();
+      return editor.shadowRoot.querySelector('signature-'+key+'-editor').shadowRoot;
     };
     const pin = open('pin');
     nativeEdit(pin.querySelector('ha-form'), data => {data.enabled = true;});

@@ -20,29 +20,27 @@ async function validateEditor(page, base, photo) {
   for (const name of [/^(Famille|Family)/,/^(Préréglage|Preset)/]) {
     assert.equal(await editor.getByRole('button',{name}).count(),0);
   }
-  const fields=editor.locator('signature-data-editor');
-  const sections=fields.locator('details');
-  const slots=await sections.locator('summary').allTextContents();
-  assert.equal(slots.filter(text=>/^[1-6] ·/.test(text)).length,6);
+  const open = key => editor.locator('[data-focus="'+key+'"]').click();
+  const back = () => editor.locator('.content-back').click();
+  assert.equal(await editor.locator('[data-focus^="slot-"]').count(),6);
   for (const n of [1,2,3,4,5,6]){
-    const summary=fields.locator('summary').filter({hasText:new RegExp('^'+n+' ·')});
-    await summary.click();
-    const group=summary.locator('..');
+    await open('slot-'+n);
+    const group = editor.locator('signature-data-editor');
     const toggle=group.getByRole('switch').first();
     if(await toggle.getAttribute('aria-checked')==='false') await toggle.press('Space');
     await group.getByText(/^(Apparence|Appearance)$/).click();
     const name=group.getByRole('textbox',{name:/^(Nom|Name)$/}).first();
-    await name.fill('QA slot '+n);await name.press('Tab');await summary.click();
+    await name.fill('QA slot '+n);await name.press('Tab');await back();
   }
-  await editor.locator('details[data-key="advanced"] > summary').click();
-  await editor.locator('details[data-key="pin"] > summary').click();
+  await open('pin');
   const pinEditor=editor.locator('signature-pin-editor');
   const toggle=pinEditor.getByRole('switch').first();
   if(!(await pinEditor.locator('input[type="password"]').isVisible())) await toggle.press('Space');
   const temporary=String(crypto.randomInt(100000,1000000));
   await pinEditor.locator('input[type="password"]').fill(temporary);
   await pinEditor.getByRole('button',{name:/Enregistrer le code|Save PIN/}).click();
-  await editor.locator('details[data-key="reactions"] > summary').click();
+  await back();
+  await open('reactions');
   const reactions=editor.locator('signature-reactions-editor');
   const add=reactions.getByRole('button',{name:/Ajouter une règle|Add a rule/});
   if(!(await add.isVisible())) await reactions.getByRole('switch').first().press('Space');

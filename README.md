@@ -81,9 +81,11 @@ Les sources par défaut sont `sensor.alert_manager_main_active` et `sensor.alert
 | `compact.range` | Curseur pour un helper `input_text`, `input_number` ou `number`. Configurer `entity`, `min`, `max`, `step`, et éventuellement `unit` et `label`. Pour un helper texte, `end_value` ajoute un dernier cran nommé après le maximum numérique. |
 | `header.sub_buttons[].feedback_entity` | Lorsque l’état de cette entité contient un horodatage récent, le bouton porte l’attribut CSS `data-feedback` pendant `feedback_seconds` secondes (3 par défaut). |
 
-### Configuration visuelle améliorée en 3.1
+### Configuration visuelle
 
-Les sous-boutons gardent un titre court dans l’éditeur, même si leur libellé est un modèle Jinja. Pour une mesure, sélectionnez l’entité puis **Afficher l’état**. Les options de décimales, zéros finaux et remplacement des valeurs indisponibles se trouvent dans **Apparence** du sous-bouton.
+Les 16 cartes proposent les onglets **Contenu** et **Apparence**. Ouvrez un élément dans **Contenu** pour régler ses données, ses conditions ou ses actions.
+
+Les sous-boutons gardent un titre court dans l’éditeur, même si leur libellé est un modèle Jinja. Pour une mesure, sélectionnez l’entité puis **Afficher l’état**. Les options de décimales, zéros finaux et remplacement des valeurs indisponibles se trouvent dans **Format de la valeur** du sous-bouton.
 
 Les formulaires de Signature Compact donnent accès aux bornes du curseur, au remplissage proportionnel et aux actions de l’icône. Compact, Carré, Panneau et En-tête disposent aussi de réglages de disposition et d’apparence qui peuvent remplacer des styles locaux. Les scènes Signature Hue peuvent lire la sélection courante depuis une entité et vérifier l’état de la lumière associée.
 

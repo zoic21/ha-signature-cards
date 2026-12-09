@@ -21,7 +21,7 @@ Pour convertir une carte Signature 1.x, repérez son ancien `layout`. Si elle co
 | Signature Flux | `custom:signature-flow` | `flow` |
 | Signature Hue | `custom:signature-hue` | `preset: hue` |
 
-L’éditeur permet d’ajouter et d’ordonner les activités, les destinations de navigation et les sous-boutons. Pour ouvrir une vue ou une popup depuis un sous-bouton, donnez-lui un nom ou une icône et configurez son appui. L’entité est facultative. Pour modifier un ensemble avancé, comme une planche d’illustrations, ouvrez **Afficher l’éditeur de code** sur la même carte.
+Les 16 éditeurs s’ouvrent sur **Contenu**. Touchez une activité, une destination, un sous-bouton, une mesure ou un emplacement de flux pour modifier ses réglages. **Apparence** regroupe les réglages visuels de la carte. Pour ouvrir une vue ou une popup depuis un sous-bouton, donnez-lui un nom ou une icône et configurez son appui. L’entité est facultative. Pour modifier un ensemble avancé, comme une planche d’illustrations, ouvrez **Afficher l’éditeur de code** sur la même carte.
 
 ## Tuiles et équipements
 
@@ -52,7 +52,7 @@ Dans **Contenu**, ouvrez **Consigne** et choisissez **Cadran circulaire** (`vari
 
 Activez **Commandes de climatisation** (`climate_controls: true`) pour afficher les modes **Off**, **Froid** et **Chaud** pris en charge par l’équipement, puis la ventilation par paliers. Les boutons − et + parcourent les vitesses déclarées par Home Assistant. La vitesse affichée suit l’état confirmé par l’entité et les boutons de ventilation sont désactivés à l’arrêt. Cette option est désactivée par défaut.
 
-Sur Thermostat, ouvrez **Contenu → Badge Auto / Manuel**. Sur Volet, ouvrez **Options avancées → Badge Auto / Manuel** pour ajouter une action à l’icône et au badge. Le badge lit l’entité `automation_entity` par défaut. Le champ `mode_badge.state` accepte aussi un état calculé en Jinja, par exemple `Auto` ou `Manuel`. Le champ `mode_badge.tap_action` configure l’appui.
+Sur Thermostat et Volet, ouvrez **Contenu → Badge Auto / Manuel** pour ajouter une action à l’icône et au badge. Le badge lit l’entité `automation_entity` par défaut. Le champ `mode_badge.state` accepte aussi un état calculé en Jinja, par exemple `Auto` ou `Manuel`. Le champ `mode_badge.tap_action` configure l’appui.
 
 Sous **Modes**, choisissez **Ajouter un mode**. Le bouton de réglage à côté du titre **Modes** permet de choisir la source du mode actif. Indiquez son nom, la valeur qui le marque comme actif et l’action à exécuter. Les boutons s’affichent sous la réglette. Pour afficher aussi le badge A/M, renseignez `mode_badge` explicitement. La carte met en évidence le mode confirmé par Home Assistant. Appuyer sur le mode déjà actif conserve l’état courant.
 
@@ -115,7 +115,7 @@ light_entity: light.couloir_diffuseur_lumiere
 
 La jauge affiche une entité numérique sur un cadran en lecture seule. Par défaut, les bornes sont `0` et `100` et la valeur affiche au plus une décimale. L’unité vient du capteur ou de `unit`. `attribute` permet de lire un attribut numérique. Une valeur indisponible affiche un tiret et un cadran neutre. Une valeur hors échelle reste lisible et le cadran s’arrête à sa borne.
 
-Dans l’éditeur, **Mesures sous la jauge** permet d’ajouter jusqu’à trois mesures, de sélectionner leur capteur, de régler leur affichage et leur action, puis de les réordonner. La pastille se configure sous **Options avancées**.
+Dans l’éditeur, **Mesures sous la jauge** permet d’ajouter jusqu’à trois mesures, de sélectionner leur capteur, de régler leur affichage et leur action, puis de les réordonner. Ouvrez **Pastille d’état** dans **Contenu** pour régler son entité et son action.
 
 La pastille `badge` et les trois mesures au maximum de `information` sont facultatives. La pastille peut afficher l’état de son entité ou un texte personnalisé dans `name`. Configurez `badge.tap_action` pour ouvrir sa fiche avec `more-info`. Les mesures acceptent notamment `name`, `unit` et `precision`. Un `tap_action` configuré agit sur l’en-tête. Configurez `value_tap_action` pour le cadran et `information[].tap_action` pour une mesure. Une action `more-info` ouvre la fiche du capteur correspondant.
 
@@ -181,7 +181,7 @@ sections:
 
 ### Carré
 
-Une tuile Carré présente une mesure, son unité et une ligne secondaire facultative. Dans **Apparence**, choisissez son **Entité secondaire**, ou renseignez **Texte secondaire personnalisé** pour afficher un libellé. `controls: measure` réserve les coins de droite aux deux premiers sous-boutons. `auto_height: true` laisse la hauteur suivre le contenu. Pour réutiliser une illustration, renseignez `image` ou donnez à `illustration` un fichier, un nombre de lignes et de colonnes et un index à partir de zéro. [Exemples d’illustrations et de seuils de couleur](cartes.md)
+Une tuile Carré présente une mesure, son unité et une ligne secondaire facultative. Dans **Apparence → Valeurs et libellés**, choisissez son **Entité secondaire**, ou renseignez **Texte secondaire personnalisé** pour afficher un libellé. `controls: measure` réserve les coins de droite aux deux premiers sous-boutons. `auto_height: true` laisse la hauteur suivre le contenu. Pour réutiliser une illustration, renseignez `image` ou donnez à `illustration` un fichier, un nombre de lignes et de colonnes et un index à partir de zéro. [Exemples d’illustrations et de seuils de couleur](cartes.md)
 
 ```yaml
 type: custom:signature-square
@@ -214,7 +214,7 @@ sub_buttons:
 
 ### Panneau
 
-Dans un panneau classique de mesures, ouvrez **Apparence → Taille du titre**. Le réglage **Grand adaptatif** (`title_size: large`) agrandit le titre de 18 à 24 px selon la largeur de la carte. Un titre long peut prendre deux lignes. **Standard** conserve la taille habituelle.
+Dans un panneau classique de mesures, ouvrez **Apparence → Valeurs et libellés → Taille du titre**. Le réglage **Grand adaptatif** (`title_size: large`) agrandit le titre de 18 à 24 px selon la largeur de la carte. Un titre long peut prendre deux lignes. **Standard** conserve la taille habituelle.
 
 Pour plusieurs mesures, configurez l’entité principale et jusqu’à deux entrées supplémentaires dans `information`. Chaque entrée accepte par exemple `entity`, `name`, `unit` ou `tap_action`. Appliquez `precision: 1` à la carte ou à une entrée pour limiter les décimales de l’état numérique de son entité. `show_state: false` masque la mesure principale. Le style par défaut est **Classique** (`classic`). Sélectionnez **Bandeau** (`strip`) pour la présentation en bandeau. Une mesure peut aussi lire les variations cumulées du jour via `statistics.statistic_ids` et soustraire des compteurs via `subtract_statistic_ids`. Utilisez des compteurs que Recorder suit dans une même unité.
 
