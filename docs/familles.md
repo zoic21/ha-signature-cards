@@ -153,6 +153,30 @@ sections:
         name: Démarrages
 ```
 
+### Détails
+
+Utilisez **Signature Détails** pour afficher des mesures, des états et des raccourcis dans des sections. Le champ `sections` utilise le même format que celui de la jauge. L’icône, sa couleur et la précision par défaut sont réglables dans l’éditeur. Les sections repliables démarrent fermées.
+
+```yaml
+type: custom:signature-details
+name: Circuit & eau chaude
+icon: mdi:water-thermometer
+color: blue
+sections:
+  - layout: inline
+    items:
+      - entity: sensor.lab_boiler_pressure
+        name: Pression
+        precision: 2
+        tap_action:
+          action: more-info
+  - name: Compteurs et diagnostic
+    collapsible: true
+    items:
+      - entity: sensor.lab_boiler_starts
+        name: Démarrages
+```
+
 ### Carré
 
 Une tuile Carré présente une mesure, son unité et une ligne secondaire facultative. Dans **Apparence**, choisissez son **Entité secondaire**, ou renseignez **Texte secondaire personnalisé** pour afficher un libellé. `controls: measure` réserve les coins de droite aux deux premiers sous-boutons. `auto_height: true` laisse la hauteur suivre le contenu. Pour réutiliser une illustration, renseignez `image` ou donnez à `illustration` un fichier, un nombre de lignes et de colonnes et un index à partir de zéro. [Exemples d’illustrations et de seuils de couleur](cartes.md)

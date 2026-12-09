@@ -645,13 +645,14 @@ class SignatureCardEditor extends HTMLElement {
       this.shadowRoot.replaceChildren(style,body);
       const t = key => labels[key][this._language];
       const essentials = [];
-      if (!activities && !nav && kind !== 'flow' && (kind !== 'header' || config.entity)) essentials.push('entity');
+      if (!activities && !nav && !['flow','details'].includes(kind) && (kind !== 'header' || config.entity)) essentials.push('entity');
       if (kind === 'header') essentials.push('name');
       if (kind === 'thermostat' || kind === 'cover') essentials.push('automation_entity');
       if (modes) essentials.push(['variant', [['ruler','Réglette','Ruler'],['dial','Cadran circulaire','Circular dial']]],'climate_controls');
       if (kind === 'cover') essentials.push(['variant', [['ruler','Réglette','Ruler'],['illustrated','Volet illustré','Illustrated cover']]]);
       if (kind === 'humidifier') essentials.push('light_entity');
       if (kind === 'gauge') essentials.push('min','max','precision','unit','label','information');
+      if (kind === 'details') essentials.push('name','sections','precision');
       if (kind === 'compact') essentials.push('compact_mode','controls');
       if (kind === 'square') essentials.push('square_mode');
       const extras = equipmentFields(kind, config);
@@ -659,7 +660,7 @@ class SignatureCardEditor extends HTMLElement {
       if (essentials.length) this._form(body,essentials,read,save,{entity:entityLabels[kind]?.[this._language]});
       if (kind === 'room') this._roomMeasurements(body,read,save,measurements);
       if (dataView) this._component(body,'signature-data-editor');
-      const usesButtons = !dataView && !['thermostat','cover','humidifier','gauge'].includes(kind) && (kind !== 'hue' || config.mode === 'animation');
+      const usesButtons = !dataView && !['thermostat','cover','humidifier','gauge','details'].includes(kind) && (kind !== 'hue' || config.mode === 'animation');
       if (usesButtons) this._list(body,listKey,measurements);
 
       const groups = document.createElement('div');
@@ -667,13 +668,14 @@ class SignatureCardEditor extends HTMLElement {
       body.append(groups);
       if (modes) this._list(groups,listKey,measurements);
       const appearance = this._details(groups,t('appearance'),'appearance','mdi:palette-outline');
-      const identity = kind === 'header' ? [] : ['name'];
+      const identity = ['header','details'].includes(kind) ? [] : ['name'];
       if (!dataView && !activities && !nav && !(kind === 'hue' && config.mode === 'scene')) identity.push('icon');
       if (kind === 'cover') identity.push('subtitle');
       const displayFields = [...identity,...fields.filter(name => name !== 'color_thresholds')];
       if (kind === 'room') displayFields.push(...extras);
       if (kind === 'compact') displayFields.push('value_style');
       if (kind === 'gauge') displayFields.push('subtitle','color','attribute');
+      if (kind === 'details') displayFields.push('color');
       if (kind === 'square') displayFields.push('auto_height');
       this._form(appearance,displayFields,read,save,{name:this._language ? 'Display name (optional)' : 'Nom affiché (facultatif)'});
       if (fields.includes('color_thresholds')) this._thresholds(appearance,kind,read,save);
@@ -681,7 +683,7 @@ class SignatureCardEditor extends HTMLElement {
 
       const advanced = this._details(groups,t('advanced'),'advanced','mdi:tune-variant');
       this._form(advanced,activities ? ['hide_empty','alert_badge'] : ['alert_badge'],read,save);
-      if (!activities && !nav) this._form(this._details(advanced,t('actions'),'actions'),['panel','gauge'].includes(kind) ? [...actions,'value_tap_action'] : actions,read,save);
+      if (!activities && !nav && kind !== 'details') this._form(this._details(advanced,t('actions'),'actions'),['panel','gauge'].includes(kind) ? [...actions,'value_tap_action'] : actions,read,save);
       if (kind === 'thermostat' || kind === 'cover') this._nested(advanced,'mode_badge',kind,read,save,['state','tap_action']);
       if (kind === 'gauge') {
         this._nested(advanced,'badge',kind,read,save,['entity','name','color']);

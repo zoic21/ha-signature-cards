@@ -3,6 +3,7 @@ export const cards = {
   thermostat: ['Thermostat', 'Thermostat', 'Consigne graduée et température de la pièce.', 'Graduated setpoint and room temperature.'],
   cover: ['Volet', 'Cover', 'Position graduée et commandes d’ouverture du volet.', 'Graduated position and cover controls.'],
   gauge: ['Jauge', 'Gauge', 'Mesure en lecture seule sur un cadran gradué.', 'Read-only measurement on a graduated dial.'],
+  details: ['Détails', 'Details', 'Mesures et états en sections, avec des détails repliables.', 'Readings and states in sections, with collapsible details.'],
   humidifier: ['Humidificateur', 'Humidifier', 'Consigne graduée et lumière multicolore facultative.', 'Graduated humidity setpoint and optional multicolor light.'],
   square: ['Carré', 'Square', 'Tuile de grille pour une mesure ou un état.', 'Grid tile for a measurement or state.'],
   room: ['Pièce', 'Room', 'Mesures et commandes d’une pièce.', 'Room measurements and controls.'],
@@ -36,6 +37,10 @@ export function stubConfig(kind, hass, entities = [], fallback = []) {
       const reading = states[id]?.state;
       return typeof reading === 'string' && reading.trim() && Number.isFinite(Number(reading));
     }) ?? domain('sensor') ?? ids[0]);
+    case 'details': {
+      const entity = domain('sensor') ?? ids[0];
+      return entity ? {sections:[{items:[{entity}]}]} : {};
+    }
     case 'square':
     case 'panel': return withEntity(domain('sensor') ?? ids[0]);
     case 'room': return {...withEntity(byClass('temperature'), 'temperature_entity'), ...withEntity(byClass('humidity'), 'humidity_entity')};
@@ -90,11 +95,12 @@ export function validateConfig(config, expectedKind = cardKind(config)) {
       throw Error('Signature Cards: a gauge accepts up to three secondary readings with an entity.');
     }
     if (badge?.entity && !entityId(badge.entity)) throw Error('Signature Cards: invalid gauge badge entity.');
-    if (config.sections != null && (!Array.isArray(config.sections) || config.sections.some(section =>
-      !Array.isArray(section?.items) || (section.collapsible && !section.name) || section.items.some(item =>
-        !(item?.entity ? entityId(item.entity) : item?.name && item.tap_action))))) {
-      throw Error('Signature Cards: gauge sections require reading entities or named actions.');
-    }
+  }
+  if (['gauge','details'].includes(kind) && config.sections != null
+      && (!Array.isArray(config.sections) || config.sections.some(section =>
+        !Array.isArray(section?.items) || (section.collapsible && !section.name) || section.items.some(item =>
+          !(item?.entity ? entityId(item.entity) : item?.name && item.tap_action))))) {
+    throw Error('Signature Cards: sections require reading entities or named actions.');
   }
   if (config.range) {
     const {entity, min, max, step = 1, end_value} = config.range;
@@ -115,7 +121,7 @@ export function gridOptions(kind, config = {}) {
     return {columns:6, rows:2, min_columns:3, min_rows:2};
   }
   if (['thermostat','cover'].includes(kind)) return {columns:6, rows:'auto', min_columns:4, min_rows:1};
-  if (kind === 'gauge') return {columns:12, rows:'auto', min_columns:4, min_rows:1};
+  if (['gauge','details'].includes(kind)) return {columns:12, rows:'auto', min_columns:4, min_rows:1};
   if (kind === 'room') return {columns:6, rows:'auto', min_columns:3, min_rows:1};
   const compact = kind === 'compact' && !(config.commands_only || config.range || config.multiline || config.control_layout === 'stacked' || config.sub_button_layout === 'below'
     || (Array.isArray(config.sub_buttons) && config.sub_buttons.some(item => /^bottom-/.test(item?.group_name ?? ''))));

@@ -3,25 +3,10 @@ import { node, text } from './card-dom.js';
 import { bindActions, createIcon, formatState, makeAlertBadge } from './common.js';
 import { dialScaleStyles, mountDialScale } from './dial-scale.js';
 import { stateParts } from './value.js';
-import { gaugeSectionStyles, mountGaugeSections, paintGaugeSections } from './gauge-sections.js';
+import { readingCardStyles, mountReadingSections, paintReadingSections } from './reading-sections.js';
 
-const styles = dialScaleStyles + gaugeSectionStyles + `
-:host { display:block; min-width:0 }
-* { box-sizing:border-box }
-:host([hidden]),[hidden] { display:none !important }
-ha-card {
-  --surface:var(--signature-card-background,var(--ha-card-background,var(--card-background-color,#fff)));
-  --ink:var(--primary-text-color,#202124);
-  --quiet:var(--secondary-text-color,#59595d);
-  --dial-tick:color-mix(in srgb,var(--ink) 28%,var(--surface));
-  display:grid; gap:9px; min-width:0; padding:13px;
-  color:var(--ink); background:var(--surface);
-  border:1px solid var(--signature-card-border-color,color-mix(in srgb,var(--ink) 5%,transparent));
-  border-radius:var(--signature-card-border-radius,22px);
-  box-shadow:var(--signature-card-box-shadow,var(--ha-card-box-shadow,0 2px 10px rgb(0 0 0 / 6%)));
-  font-family:var(--signature-font-family,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif);
-  font-variant-numeric:tabular-nums;
-}
+const styles = dialScaleStyles + readingCardStyles + `
+ha-card { --dial-tick:color-mix(in srgb,var(--ink) 28%,var(--surface)) }
 .heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px }
 .identity { display:flex; align-items:center; min-width:0; gap:8px; flex:1 1 112px }
 button.identity {
@@ -118,7 +103,7 @@ function mount(root, config) {
       action:mountMeasureAction(cell, item.tap_action)};
   });
   strip.hidden = !measurements.length;
-  const sections = mountGaugeSections(card, config.sections ?? []);
+  const sections = mountReadingSections(card, config.sections ?? []);
   return {config, card, identity, icon, glyph, name, subtitle, badge, gauge, paintDial,
     label, value, unit, lower, upper, gaugeAction, measurements, sections};
 }
@@ -190,5 +175,5 @@ export function renderGauge(root, config, hass, rawConfig) {
     const caption = [row.value.textContent, unit].filter(Boolean).join(' ');
     paintMeasureAction(row.action, hass, root.host, item.entity, item.tap_action, label, caption);
   });
-  paintGaugeSections(view.sections, config, hass, root.host);
+  paintReadingSections(view.sections, config, hass, root.host);
 }

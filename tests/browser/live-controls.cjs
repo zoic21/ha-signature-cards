@@ -800,3 +800,30 @@ test('Gauge actions open the meter and secondary entity dialogs independently', 
   ]);
   assert.equal(await page.evaluate(() => window.commands.every(action => action.action === 'more-info')),true);
 });
+
+test('Details renders shared sections independently of a gauge and opens each reading entity', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  await page.setViewportSize({width:320,height:680});
+  await page.evaluate(() => {
+    window.mount({type:'custom:signature-details',name:'Circuit & eau chaude',sections:[
+      {layout:'inline',items:[{entity:'sensor.pressure',name:'Pression',precision:2,tap_action:{action:'more-info'}}]},
+      {name:'Compteurs et diagnostic',collapsible:true,items:[{entity:'sensor.starts',name:'Démarrages'}]},
+    ]});
+    window.state('sensor.pressure','1.256',{unit_of_measurement:'bar'});
+    window.state('sensor.starts','0',{});
+  });
+  const host = page.locator('signature-details');
+  assert.equal(await host.evaluate(card => card.getGridOptions().columns),12);
+  await host.getByRole('heading',{name:'Circuit & eau chaude'}).waitFor();
+  assert.equal(await host.getByRole('meter').count(),0);
+  await host.getByRole('button',{name:'Pression 1,26 bar'}).click();
+  assert.deepEqual(await page.evaluate(() => window.actionTargets),['sensor.pressure']);
+  const fold = host.locator('details');
+  const starts = fold.locator('.reading-state');
+  assert.equal(await starts.isVisible(),false);
+  await fold.locator('summary').press('Enter');
+  assert.equal(await starts.textContent(),'0');
+  await page.evaluate(() => window.state('sensor.starts','unavailable',{}));
+  assert.equal(await starts.textContent(),'—');
+  assert.equal(await starts.isVisible(),true);
+});

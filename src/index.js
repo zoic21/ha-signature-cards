@@ -4,6 +4,7 @@ import { renderThermostat, disposeThermostat } from "./thermostat.js";
 import { renderCover, disposeCover } from "./cover.js";
 import { renderHumidifier, disposeHumidifier } from "./humidifier.js";
 import { renderGauge } from "./gauge.js";
+import { renderDetails } from "./details.js";
 import { renderSquare } from "./square.js";
 import { renderActivities, disposeActivities } from "./activities.js";
 import { collectEntityIds, alertSourceIds, retainTemplateEntities } from "./alerts.js";
@@ -20,7 +21,7 @@ import { installPin, disposePin } from "./pin.js";
 import { updateReactions, disposeReactions } from "./reactions.js";
 import { cards, cardTag, stubConfig, validateConfig, gridOptions } from "./cards.js";
 
-const renderers = {compact:renderCompact, square:renderSquare, thermostat:renderThermostat, cover:renderCover, humidifier:renderHumidifier, gauge:renderGauge, activities:renderActivities,
+const renderers = {compact:renderCompact, square:renderSquare, thermostat:renderThermostat, cover:renderCover, humidifier:renderHumidifier, gauge:renderGauge, details:renderDetails, activities:renderActivities,
   room:renderRoom, panel:renderPanel, header:renderHeader, navigation:renderNavigation,
   weather:renderWeather, wind_rose:renderWindRose, flow:renderFlow,
   hue:renderHue};
@@ -100,6 +101,7 @@ class SignatureCard extends HTMLElement {
       return size + (this._config?.mode_buttons?.length ? 1 : 0);
     }
     if (kind === 'gauge') return 4 + (this._config?.sections?.length ?? 0);
+    if (kind === 'details') return 1 + (this._config?.sections?.length ?? 0);
     if (kind === 'cover') return this._config?.variant === 'illustrated' ? 4 : 2;
     return ({square:2,room:2,panel:3,wind_rose:4,flow:5})[kind] ?? 1;
   }
