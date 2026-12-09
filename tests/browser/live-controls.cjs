@@ -851,3 +851,33 @@ test('Gauge badge opens its own entity history through more-info in both burner 
   assert.deepEqual(await page.evaluate(() => window.actionTargets),['binary_sensor.flame','binary_sensor.flame']);
   assert.deepEqual(await page.evaluate(() => window.commands),[{action:'more-info'},{action:'more-info'}]);
 });
+
+test('Details centers inline rows between dividers and aligns touch targets with readings', {skip:!source}, async t => {
+  const page = await dashboard(t,{hasTouch:true});
+  await page.evaluate(() => {
+    window.mount({type:'custom:signature-details',name:'Circuit & eau chaude',sections:[
+      {layout:'inline',items:[
+        {entity:'sensor.pump',state:'Pompe active',color:'green',tap_action:{action:'more-info'}},
+        {entity:'sensor.pressure',name:'Pression',precision:2},
+      ]},
+      {name:'Eau chaude',items:[{entity:'sensor.water',name:'Température ballon'}]},
+    ]});
+    window.state('sensor.pressure','1.27',{unit_of_measurement:'bar'});
+  });
+  const host = page.locator('signature-details');
+  for (const width of [320,525]) {
+    await page.setViewportSize({width,height:680});
+    const layout = await host.evaluate(el => {
+      const row = el.shadowRoot.querySelector('.section-inline');
+      const top = row.getBoundingClientRect().top + row.clientTop;
+      const bottom = row.nextElementSibling.getBoundingClientRect().top;
+      const centers = [...row.querySelectorAll('.section-reading')].map(reading => {
+        const bounds = reading.getBoundingClientRect();
+        return (bounds.top + bounds.bottom) / 2;
+      });
+      return {middle:(top + bottom) / 2,centers};
+    });
+    assert.equal(layout.centers.length,2);
+    assert.ok(layout.centers.every(center => Math.abs(center - layout.middle) < 1),JSON.stringify({width,...layout}));
+  }
+});

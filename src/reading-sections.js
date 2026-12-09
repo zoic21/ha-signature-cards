@@ -11,7 +11,8 @@ ha-card {
   --surface:var(--signature-card-background,var(--ha-card-background,var(--card-background-color,#fff)));
   --ink:var(--primary-text-color,#202124);
   --quiet:var(--secondary-text-color,#59595d);
-  display:grid; gap:9px; min-width:0; padding:13px;
+  --reading-section-gap:9px;
+  display:grid; gap:var(--reading-section-gap); min-width:0; padding:13px;
   color:var(--ink); background:var(--surface);
   border:1px solid var(--signature-card-border-color,color-mix(in srgb,var(--ink) 5%,transparent));
   border-radius:var(--signature-card-border-radius,22px);
@@ -20,6 +21,8 @@ ha-card {
   font-variant-numeric:tabular-nums;
 }
 .reading-section { min-width:0; border-top:1px solid color-mix(in srgb,var(--ink) 10%,var(--surface)) }
+.reading-section:not(:last-child) { padding-block-end:var(--reading-section-gap) }
+.reading-section.section-inline { padding-block:calc(var(--reading-section-gap) / 2) }
 .section-title { margin:8px 0 2px; color:var(--ink); font-size:13px; font-weight:var(--signature-font-weight-semibold,600) }
 .section-summary { display:flex; align-items:center; justify-content:space-between; gap:6px; min-height:36px; margin:0; cursor:pointer; list-style:none }
 .section-summary::-webkit-details-marker { display:none }
@@ -28,13 +31,13 @@ details[open] .section-summary ha-icon { transform:rotate(90deg) }
 .section-items { display:grid; gap:1px; min-width:0; padding-top:5px }
 .section-title + .section-items { padding-top:0 }
 details .section-items { padding:0 0 4px }
-.section-inline .section-items { display:flex; flex-wrap:wrap; align-items:start; justify-content:space-between; gap:0 12px }
+.section-inline .section-items { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:2px 12px; padding:0 }
 .section-reading {
   display:flex; align-items:baseline; gap:3px 8px; justify-content:space-between; min-width:0;
   width:100%; min-height:22px; background:none; border:0; padding:2px 0;
   color:var(--ink); font:inherit; font-size:var(--signature-caption-font-size,12px); line-height:1.35; text-align:start;
 }
-.section-inline .section-reading { width:auto; flex-wrap:wrap; justify-content:flex-start; column-gap:5px }
+.section-inline .section-reading { width:auto; flex-wrap:wrap; align-items:center; justify-content:flex-start; column-gap:5px }
 .section-reading .reading-name { color:var(--quiet); min-width:0; overflow-wrap:anywhere }
 .section-reading .reading-state { font-weight:var(--signature-font-weight-semibold,600); text-align:end; overflow-wrap:anywhere }
 .section-reading:has(.reading-dot:not([hidden])) { justify-content:flex-start }
@@ -50,8 +53,10 @@ details .section-items { padding:0 0 4px }
 `;
 
 export function mountReadingSections(card, sections) {
+  if (!sections.length) return [];
+  const container = node('div', 'reading-sections', card);
   return sections.map(section => {
-    const group = node(section.collapsible ? 'details' : 'section', 'reading-section', card);
+    const group = node(section.collapsible ? 'details' : 'section', 'reading-section', container);
     group.classList.toggle('section-inline', section.layout === 'inline');
     const heading = node(section.collapsible ? 'summary' : 'h3', 'section-title', group);
     const title = node('span', null, heading);
