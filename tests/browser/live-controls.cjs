@@ -340,7 +340,7 @@ test('circular thermostat stays half-width and shares the normal temperature and
     assert.ok(frame.height >= 185 && dial.x >= frame.x && dial.x + dial.width <= frame.x + frame.width,
       JSON.stringify({width,frame,dial}));
   }
-  assert.equal(await card.locator('.dial-activity').textContent(),'En chauffe');
+  assert.equal((await card.locator('.heading').textContent()).trim(),'AChauffage');
   assert.deepEqual(await card.locator('.dial-bounds span').allTextContents(),['15°','25°']);
   assert.equal(await card.locator('.current').textContent(),'20,4°');
   await card.getByRole('button',{name:'Automatique · Basculer le mode'}).click();
@@ -367,6 +367,7 @@ test('circular thermostat stays half-width and shares the normal temperature and
   assert.equal(await slider.isDisabled(), true);
   await report('heat',{temperature:23.5,hvac_action:'idle'});
   assert.equal(await slider.isEnabled(), true);
+  assert.equal((await card.locator('.heading').textContent()).trim(),'AChauffage');
   await card.getByRole('button',{name:'Augmenter la consigne'}).click();
   assert.equal((await commands()).at(-1).data.temperature,24);
   assert.equal(await card.locator('output').textContent(),'24,0°C');

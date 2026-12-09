@@ -11,10 +11,6 @@ import { thermostatStyles } from './thermostat-styles.js';
 const views = new WeakMap();
 const unavailableStates = new Set(['unavailable', 'unknown']);
 const activeHeating = new Set(['heating', 'preheating']);
-const activityLabels = {
-  heating:['En chauffe','Heating'], cooling:['Refroidit','Cooling'], idle:['En veille','Idle'],
-  off:['Éteint','Off'], unavailable:['Indisponible','Unavailable'],
-};
 
 function mount(root, config) {
   const host = root.host;
@@ -33,9 +29,7 @@ function mount(root, config) {
   const updateModeBadge = mountModeBadge(row, iconBox, host, config);
   const dial = config.variant === 'dial' ? mountThermostatDial(card, stopEditing) : null;
   card.toggleAttribute('data-dial', !!dial);
-  const words = dial ? node('span', 'dial-heading', heading) : heading;
-  const label = node('span', 'name', words);
-  const activity = dial ? node('span', 'dial-activity', words) : null;
+  const label = node('span', 'name', heading);
 
   const controls = node('div', 'controls', card);
   const decrease = node('button', 'step', controls);
@@ -163,7 +157,6 @@ function mount(root, config) {
       : activeHeating.has(attrs.hvac_action) ? 'heating'
       : attrs.hvac_action === 'cooling' ? 'cooling' : 'idle';
     card.dataset.state = state;
-    if (activity) text(activity, activityLabels[available ? state : 'unavailable'][french ? 0 : 1]);
     if (typeof hass.themes?.darkMode === 'boolean') card.style.colorScheme = hass.themes.darkMode ? 'dark' : 'light';
     card.style.setProperty('--accent-override', resolveAccent(config.color, ''));
     icon.style.color = resolveAccent(config.icon_color, '');
