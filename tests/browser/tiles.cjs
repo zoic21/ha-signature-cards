@@ -56,13 +56,16 @@ test('room and panel preserve geometry, linked actions, filtered controls and me
       sub_buttons:['Jour','Nuit','Absent'].map(name=>({name,type:'command'}))},hass);
     const commandPanel=height();
     const commandSizes=[...root.querySelectorAll('.command')].map(e=>e.getBoundingClientRect().width);
-    testTiles.renderPanel(root,{variant:'heading',title:'Atelier'},hass);
-    const titleOnly=height();
-    testTiles.renderPanel(root,{variant:'heading',title:'Atelier',entity:'sensor.room'},hass);
-    const withReading=height();
+    const workshop={title:'Atelier',entity:'sensor.room'};
+    const appearance=()=>({height:height(),classic:root.querySelector('ha-card').classList.contains('classic'),
+      text:root.querySelector('ha-card').textContent});
+    testTiles.renderPanel(root,{...workshop,variant:'heading'},hass);
+    const formerVariant=appearance();
+    testTiles.renderPanel(root,workshop,hass);
+    const defaultVariant=appearance();
     const ref=document.querySelector('[data-id="room-no-controls"]').shadowRoot.querySelector('.bubble-container').getBoundingClientRect().height;
     testTiles.disposeTiles(root);
-    return {classic,illustrated,twoRows,classicPanel,mediaPanel,withoutProgress,commandPanel,commandSizes,titleOnly,withReading,events,focus,elapsed,pin,ref};
+    return {classic,illustrated,twoRows,classicPanel,mediaPanel,withoutProgress,commandPanel,commandSizes,formerVariant,defaultVariant,events,focus,elapsed,pin,ref};
   });
   assert.equal(result.classic,156);
   assert.equal(result.classic,result.ref);
@@ -72,8 +75,9 @@ test('room and panel preserve geometry, linked actions, filtered controls and me
   assert.equal(result.mediaPanel,156);
   assert.equal(result.withoutProgress,132);
   assert.equal(result.commandPanel,118);
-  assert.equal(result.titleOnly,100);
-  assert.equal(result.withReading,98);
+  assert.deepEqual(result.formerVariant,result.defaultVariant);
+  assert.equal(result.formerVariant.classic,true);
+  assert.match(result.formerVariant.text,/Atelier/);
   assert.ok(result.commandSizes.every(width=>width>=44 && Math.abs(width-result.commandSizes[0])<1));
   assert.equal(result.focus,true); assert.equal(result.elapsed,'0:35');
   assert.equal(result.pin,'2');

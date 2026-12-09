@@ -102,7 +102,7 @@ export function appearanceFields(kind, config) {
         return ['show_name','image_url','title','color','icon_color','icon_opacity','hover',...secondary,'hide'];
       }
       return ['show_name','show_state','state','image_url','hover','color','icon_color','icon_opacity','precision',
-        'color_thresholds','title',...(!['heading','strip'].includes(config.variant) ? ['title_size'] : []),
+        'color_thresholds','title',...(config.variant !== 'strip' ? ['title_size'] : []),
         'title_detail','metric_icon','muted',...secondary];
     case 'header':
       return ['show_icon','color','icon_color','icon_opacity','header_buttons'];

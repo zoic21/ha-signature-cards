@@ -192,15 +192,10 @@ async function live() {
       });
       await check(kind+' · présentations météo, Hue, panneaux et pièce illustrée',async()=>{
         await goto(kind+'-modes'); const cards=getCards(kind);
-        const snap=await poll(()=>snapshot(kind),rows=>rows.length===8&&rows[1]?.text.includes('13°'),'Galerie de modes');
+        const snap=await poll(()=>snapshot(kind),rows=>rows.length===7&&rows[1]?.text.includes('13°'),'Galerie de modes');
         assert.equal(await cards.nth(0).locator('.sw-canvas[data-layout="ranges"]').count(),1);
         assert.equal(await cards.nth(1).locator('.sw-canvas[data-layout="ribbon"]').count(),1);
         assert.ok(snap[2].text.includes('Hue scene'));assert.ok(snap[4].text.includes('Hue popup'));
-        const reading = kind === 'signature' ? '.heading .value' : '.bubble-state';
-        snap[5].readingTop = await cards.nth(5).locator(reading).evaluate(element => {
-          const card = element.getRootNode().querySelector('ha-card');
-          return Math.round(element.getBoundingClientRect().top - card.getBoundingClientRect().top);
-        });
         report.views[kind+'Modes']=snap;await photo('presentations-'+kind);
       });
     }
@@ -211,8 +206,6 @@ async function live() {
         assert.equal(normalize(results.signature[index].text),normalize(results.bubble[index].text),'fixture index '+index);
       }
       assert.equal(results.signature[6].height,results.bubble[6].height,'Luminosité Hue');
-      assert.equal(report.views.signatureModes[5].height,report.views.bubbleModes[5].height,'Panneau avec titre');
-      assert.equal(report.views.signatureModes[5].readingTop,report.views.bubbleModes[5].readingTop,'Position de la valeur du panneau');
     });
     await check('Alert Manager sur une mesure de pièce et une source du schéma de flux', async()=>{
       await goto('signature');const cards=getCards('signature');

@@ -77,8 +77,7 @@ export function panelMetrics(config, hass) {
   if (config.show_state !== false && (config.entity || config.state != null)) {
     const name = config.name ?? hass.states[config.entity]?.attributes.friendly_name;
     const showLabel = config.show_name !== false &&
-      (config.variant === 'strip' || (config.variant === 'heading' && !config.title) ||
-       (config.title && config.title !== name));
+      (config.variant === 'strip' || (config.title && config.title !== name));
     items.push({...config, label:showLabel ? name : '',
       icon:config.metric_icon, primary:true, slot:1, tap_action:config.value_tap_action});
   }
@@ -457,7 +456,7 @@ export function renderRoom(root, config, hass) {
 
 export function renderPanel(root, config, hass) {
   const v = view(root,config,hass,'panel'), media = config.entity?.startsWith('media_player.');
-  const variant = !media && ['heading','strip'].includes(config.variant) ? config.variant : 'classic';
+  const variant = !media && config.variant === 'strip' ? 'strip' : 'classic';
   v.card.classList.add(variant);
   if (!media && variant === 'classic' && config.title_size === 'large') v.card.classList.add('large-title');
   v.card.classList.toggle('muted',config.muted === true);
@@ -499,8 +498,7 @@ export function renderPanel(root, config, hass) {
     return (counts.get(v.commands) || 0) < 3 ? v.commands : null;
   });
   const name = config.show_name !== false ? config.name ?? hass.states[config.entity]?.attributes.friendly_name : '';
-  const useNameAsTitle = variant === 'classic' || (variant === 'heading' && !metricItems.some(item => item.primary));
-  header(v,config.title || (useNameAsTitle ? name : ''),false);
+  header(v,config.title || (variant === 'classic' ? name : ''),false);
   updateNative(v,media); progress(v,media);
   v.footer.hidden = v.commands.hidden && v.native.hidden;
 }
