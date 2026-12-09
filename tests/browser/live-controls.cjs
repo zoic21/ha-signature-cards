@@ -73,6 +73,46 @@ test('Compact shows the selected option and the humidifier setpoint with one swi
   ]);
 });
 
+test('Compact column selectors fill their button and center their caption through a slotted popup', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  await page.evaluate(() => {
+    customElements.define('ha-dropdown', class extends HTMLElement {
+      constructor() {
+        super();
+        const popup = document.createElement('div');
+        popup.style.display = 'contents';
+        const trigger = document.createElement('slot');
+        trigger.name = 'trigger';
+        popup.append(trigger);
+        this.attachShadow({mode:'open'}).append(popup);
+      }
+    });
+    window.mount({
+      type:'custom:signature-compact', entity:'sensor.power', compact_mode:'value', sub_button_columns:2,
+      sub_buttons:[{
+        type:'select', entity:'input_select.house', show_state:true, show_icon:false,
+        subtitle:'Mode', subtitle_position:'inline',
+      }],
+    });
+  });
+  const selector = page.locator('signature-compact .sub.selector');
+  for (const width of [320, 740]) {
+    await page.setViewportSize({width,height:350});
+    const {faceHeight,wrapperHeight,widthDifference,offset} = await selector.evaluate(wrapper => {
+      const face = wrapper.querySelector('.select-face').getBoundingClientRect();
+      const caption = wrapper.querySelector('.caption').getBoundingClientRect();
+      const button = wrapper.getBoundingClientRect();
+      return {
+        faceHeight:face.height, wrapperHeight:button.height, widthDifference:button.width-face.width,
+        offset:(caption.top+caption.bottom-button.top-button.bottom)/2,
+      };
+    });
+    assert.ok(faceHeight >= 44 && wrapperHeight - faceHeight <= 2);
+    assert.ok(widthDifference <= 2);
+    assert.ok(Math.abs(offset) < 1);
+  }
+});
+
 test('humidifier has a graduated setpoint and keeps its optional light accessible and independent', {skip:!source}, async t => {
   const page = await dashboard(t);
   await page.setViewportSize({width:320,height:680});

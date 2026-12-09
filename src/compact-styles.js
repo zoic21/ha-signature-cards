@@ -109,7 +109,9 @@ input[type=range] { width:clamp(50px,15vw,80px); margin:0; accent-color:var(--ac
 .subs-below .lane { width:100% }
 .subs-columns .subs,.subs-columns .lane { display:grid;grid-template-columns:repeat(var(--sub-columns),minmax(0,1fr));gap:4px }
 .subs-columns .lane { grid-column:1/-1 }
-.subs-columns .sub { min-height:44px;padding-inline:2px }
+.subs-columns { --sub-button-min-height:44px }
+.subs-columns .sub { min-height:var(--sub-button-min-height) }
+.subs-columns .sub:not(.selector) { padding-inline:2px }
 .compact-metrics { padding:9px 12px; gap:7px }
 .compact-metrics .identity { flex:1 0 100% }
 .compact-chevron { flex:none; margin-inline-start:auto; color:var(--secondary-text-color); --mdc-icon-size:16px }
@@ -153,6 +155,7 @@ input[type=range] { width:clamp(50px,15vw,80px); margin:0; accent-color:var(--ac
 .inline-subtitle .sub-detail { order:-1; margin-inline-end:auto; overflow:hidden; text-overflow:ellipsis }
 .inline-subtitle .caption { flex-shrink:0; max-width:60% }
 .subs-columns .select-face,.subs-columns .selector-dropdown { width:100%;height:100% }
+.subs-columns .select-face { min-height:var(--sub-button-min-height) }
 .presence-indicators { padding:0;gap:0 }
 .presence-indicators .subs { gap:0 }
 .presence-indicators .sub { position:relative;min-height:54px;padding-inline:4px;gap:8px }
