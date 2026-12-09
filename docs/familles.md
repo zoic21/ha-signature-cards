@@ -137,6 +137,22 @@ information:
     name: Retour
 ```
 
+Les `sections` facultatives regroupent des mesures sous le cadran, sur la même surface. Une section contient ses lignes dans `items`. Utilisez `layout: inline` pour aligner les mesures et `collapsible: true` avec un `name` pour des détails repliés à l’ouverture. Une ligne accepte `entity`, `name`, `unit`, `precision` et un `state` personnalisé. `color` affiche un voyant. Une ligne nommée peut aussi ouvrir une fiche ou une vue avec `tap_action`.
+
+```yaml
+sections:
+  - layout: inline
+    items:
+      - entity: sensor.lab_boiler_pressure
+        name: Pression
+        precision: 2
+  - name: Compteurs et diagnostic
+    collapsible: true
+    items:
+      - entity: sensor.lab_boiler_starts
+        name: Démarrages
+```
+
 ### Carré
 
 Une tuile Carré présente une mesure, son unité et une ligne secondaire facultative. Dans **Apparence**, choisissez son **Entité secondaire**, ou renseignez **Texte secondaire personnalisé** pour afficher un libellé. `controls: measure` réserve les coins de droite aux deux premiers sous-boutons. `auto_height: true` laisse la hauteur suivre le contenu. Pour réutiliser une illustration, renseignez `image` ou donnez à `illustration` un fichier, un nombre de lignes et de colonnes et un index à partir de zéro. [Exemples d’illustrations et de seuils de couleur](cartes.md)

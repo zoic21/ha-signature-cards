@@ -26,6 +26,7 @@ export const options = {
   value_background:toggle('Afficher le fond de la valeur','Show value background'),
   name_lines:number('Lignes du nom','Name lines',1,2),
   flat_button_padding:number('Marge des commandes sans fond (px)','Flat control padding (px)',0,8),
+  sections:block('Sections et détails','Sections and details'),
   subtitle:template('Libellé secondaire','Subtitle'),
   presence_indicators:toggle('Afficher les avatars et leur point de présence','Show avatars and presence indicators'),
   commands_only:toggle('Afficher uniquement les commandes','Show commands only'),
