@@ -34,7 +34,9 @@ sub_buttons:
 | `compact_mode: default` ou `value` | Place l’état sous le nom ou la valeur à droite. `name_lines: 2` autorise deux lignes pour le titre en mode valeur. |
 | `compact_mode: metrics` | Place les sous-boutons de mesure dans un bandeau sous le titre, en deux colonnes par défaut. Le réglage `sub_button_columns` change le nombre de colonnes. Une action d’ouverture sur la tuile affiche un chevron. |
 | `precision: 1` | Affiche l’état numérique de l’entité avec au plus une décimale. Les unités et les états indisponibles suivent le format de Home Assistant. |
-| `value_style: button`, `value_background: false` | Rend la mesure cliquable et permet de retirer son fond. La valeur centrale d’une commande numérique ouvre déjà les détails. |
+| `value_style` | Affiche la valeur en texte (par défaut), en pastille avec fond (`button`) ou sans fond (`button_flat`). |
+| `icon_rgb: true` | Reprend la couleur de la lumière. Un contour automatique aide à distinguer les couleurs peu contrastées. |
+| `show_spool_color: true` | Affiche la couleur de la bobine à côté du texte secondaire, d’après les attributs `color` et `empty` du capteur AMS. |
 | `value_secondary` | En mode `value`, ajoute une ligne sous la mesure à droite. Accepte un texte, un modèle ou un bloc avec `entity` et éventuellement `text`. Avec une entité, un appui ouvre sa fiche. |
 | `fill.max` ou `fill.reference_entity` | Borne fixe positive ou capteur de référence dans la même unité. La référence a priorité. Une valeur indisponible ou des unités différentes masquent la jauge. Les extrémités visuelles sont limitées à 0 et 100 %. |
 | Commandes par défaut | Sélectionne les commandes du domaine. Un interrupteur obtient une bascule, un `number` ou `input_number` un réglage −/+, un volet ses commandes de mouvement, un thermostat sa consigne simple, un lecteur ses commandes média et un sélecteur sa liste. Les commandes média et volets dépendent des capacités déclarées. |
@@ -65,7 +67,7 @@ La valeur utilise le format local de Home Assistant, avec une unité distincte. 
 
 ### Couleurs et illustrations
 
-Les couleurs de palette, par exemple `green`, suivent le thème. `color`, `icon_color`, `color_background`, et `border_color` personnalisent Compact et Square. `icon_opacity_unavailable: 0.4` atténue une icône dont l’entité est indisponible. Ce bloc remplace la couleur manuelle de l’icône selon la mesure et laisse le fond transparent.
+Les couleurs de palette, par exemple `green`, suivent le thème. `color`, `icon_color`, `color_background`, et `border_color` personnalisent Compact et Square. `dim_unavailable_icon: true` applique une opacité de 40 % à une icône dont l’entité est indisponible. Ce bloc remplace la couleur manuelle de l’icône selon la mesure et laisse le fond transparent.
 
 ```yaml
 color_thresholds:

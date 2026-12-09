@@ -338,7 +338,7 @@ function paint(view) {
     view.heading.setAttribute("aria-label",String(name));
     updateGlyph(view.headingArt,hass,id,config);
     if (!config.icon && config.show_icon !== true && view.variant === "page") view.headingArt.hidden = true;
-    if (config.color || config.icon_color || config.color_thresholds || config.icon_opacity_unavailable != null)
+    if (config.color || config.icon_color || config.color_thresholds || config.dim_unavailable_icon || config.icon_opacity_unavailable != null)
       applyIndicatorStyle(view.headingArt,{...config,show_background:false},hass,id);
     const action = config.tap_action ?? (id ? moreInfo : none);
     view.heading.disabled = action.action === "none" && !config.hold_action && !config.double_tap_action;

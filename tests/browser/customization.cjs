@@ -108,3 +108,28 @@ test('two cards share a template subscription and show a sub-button on the first
   await page.evaluate(()=>document.querySelector('signature-compact').remove());
   assert.equal(await page.evaluate(()=>subscriptions[0].closed),true);
 });
+
+test('compact appearance follows live spool, light and availability states', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  await page.addScriptTag({path:path.resolve(__dirname,'../../dist/ha-signature-cards.js'),type:'module'});
+  const results = await page.evaluate(async () => {
+    const card = document.createElement('signature-compact');
+    const id = 'light.fixture';
+    card.setConfig({type:'custom:signature-compact',entity:id,compact_mode:'value',controls:false,
+      value_style:'button_flat',secondary:'Material',show_spool_color:true,icon_rgb:true,dim_unavailable_icon:true});
+    document.body.append(card);
+    const snapshots = [];
+    const connection = {};
+    for (const [state,empty,rgb] of [['on',false,[255,255,255]],['on',true,[120,120,120]],['unavailable',false,null]]) {
+      const attributes = {color:'#22aaff',empty,rgb_color:rgb,supported_color_modes:['rgb']};
+      card.hass = {connection,states:{[id]:{entity_id:id,state,attributes}}};
+      await Promise.resolve();
+      const root = card.shadowRoot;
+      const icon = root.querySelector('.icon');
+      snapshots.push([!!root.querySelector('.secondary-swatch'),!!icon.style.stroke,icon.style.opacity,
+        !!root.querySelector('button.value.button.flat')]);
+    }
+    return snapshots;
+  });
+  assert.deepEqual(results,[[true,true,'',true],[false,false,'',true],[false,false,'0.4',true]]);
+});

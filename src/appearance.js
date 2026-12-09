@@ -58,6 +58,32 @@ export function thresholdColor(scale, value) {
   return asCss(previous.rgb);
 }
 
+// Read pre-6.20 dashboard options before rendering or opening the editor.
+export function upgradeAppearance(config, kind) {
+  const compact = kind === 'compact' || (kind === 'hue' && config.mode === 'animation');
+  const oldOpacity = config.icon_opacity_unavailable;
+  const dim = oldOpacity === 0.4 || oldOpacity === '0.4';
+  const flat = compact && config.value_style === 'button' && config.value_background === false;
+  const spool = compact && config.secondary_swatch_attribute === 'color' && config.secondary_swatch_empty_attribute === 'empty';
+  if (!dim && !flat && !spool && !(compact && Object.hasOwn(config,'icon_rgb_outline'))) return config;
+  const next = {...config};
+  if (dim) {
+    next.dim_unavailable_icon ??= true;
+    delete next.icon_opacity_unavailable;
+  }
+  if (flat) {
+    next.value_style = 'button_flat';
+    delete next.value_background;
+  }
+  if (spool) {
+    next.show_spool_color ??= true;
+    delete next.secondary_swatch_attribute;
+    delete next.secondary_swatch_empty_attribute;
+  }
+  if (compact) delete next.icon_rgb_outline;
+  return next;
+}
+
 export function applyIndicatorStyle(element, config, hass, entityId) {
   const entity = hass.states?.[entityId];
   const scale = config.color_thresholds;
@@ -72,7 +98,10 @@ export function applyIndicatorStyle(element, config, hass, entityId) {
     : `color-mix(in srgb, ${background} 16%, var(--signature-card-background, var(--ha-card-background, var(--card-background-color, white))))`;
   const unavailable = !entity || ['unknown', 'unavailable'].includes(entity.state);
   let opacity = numericValue(config.icon_opacity);
-  if (entityId && unavailable) opacity = numericValue(config.icon_opacity_unavailable) ?? opacity;
+  if (entityId && unavailable) {
+    if (config.dim_unavailable_icon === true) opacity = 0.4;
+    else if (config.dim_unavailable_icon == null) opacity = numericValue(config.icon_opacity_unavailable) ?? opacity;
+  }
   element.style.opacity = opacity === null ? '' : String(Math.max(0, Math.min(1, opacity)));
 }
 

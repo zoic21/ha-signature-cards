@@ -510,3 +510,42 @@ test('editor persists only threshold, Hue and square overrides', {skip:!source},
     plain:false,plainOn:true,illustrated:'implicit',illustratedOn:true,dynamic:false,dynamicOn:true,
   });
 });
+
+test('Compact edits legacy appearance settings through the simplified controls', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  await page.addScriptTag({path:path.resolve(__dirname,'../../dist/ha-signature-cards.js'),type:'module'});
+  const result = await page.evaluate(() => {
+    customElements.define('ha-form',class extends HTMLElement {});
+    const editor = document.createElement('signature-card-editor');
+    editor.hass = {language:'fr',states:{},connection:{},user:{id:'qa'}};
+    document.body.append(editor);
+    const original = {type:'custom:signature-compact',entity:'sensor.spool',compact_mode:'value',
+      tap_action:{action:'more-info'},value_style:'button',value_background:false,icon_rgb:true,icon_rgb_outline:true,
+      secondary_swatch_attribute:'color',secondary_swatch_empty_attribute:'empty',icon_opacity_unavailable:0.4};
+    let saved = null;
+    editor.addEventListener('config-changed',ev=>{saved=ev.detail.config;});
+    editor.setConfig(original);
+    const root = editor.shadowRoot;
+    root.querySelector('[data-focus="appearance"]').click();
+    const forms = [...root.querySelectorAll('ha-form')];
+    const fields = forms.flatMap(form=>form.schema.map(field=>field.name));
+    const find = key => [...root.querySelectorAll('ha-form')].find(form=>form.schema.some(field=>field.name===key));
+    const initial = ['value_style','show_spool_color','dim_unavailable_icon'].map(key=>find(key).data[key]);
+    const opened = saved;
+    function set(key,value) {
+      const form = find(key);
+      form.dispatchEvent(new CustomEvent('value-changed',{detail:{value:{...form.data,[key]:value}}}));
+    }
+    set('show_spool_color',false); set('dim_unavailable_icon',false); set('value_style','text');
+    const off = saved;
+    set('show_spool_color',true); set('dim_unavailable_icon',true); set('value_style','button');
+    return {opened,initial,fields,off,on:saved};
+  });
+  assert.equal(result.opened,null);
+  assert.deepEqual(result.initial,['button_flat',true,true]);
+  const base={type:'custom:signature-compact',entity:'sensor.spool',compact_mode:'value',tap_action:{action:'more-info'},icon_rgb:true};
+  assert.deepEqual(result.off,base);
+  assert.deepEqual(result.on,{...base,value_style:'button',show_spool_color:true,dim_unavailable_icon:true});
+  for (const key of ['icon_rgb_outline','value_background','secondary_swatch_attribute','secondary_swatch_empty_attribute','icon_opacity_unavailable'])
+    assert.ok(!result.fields.includes(key),key);
+});
