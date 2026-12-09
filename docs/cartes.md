@@ -67,7 +67,6 @@ Les couleurs de palette, par exemple `green`, suivent le thème. `color`, `icon_
 
 ```yaml
 color_thresholds:
-  transition: smooth
   background: false
   values:
     - { value: 15, color: '#2196f3' }
@@ -75,7 +74,7 @@ color_thresholds:
     - { value: 28, color: '#ff9800' }
 ```
 
-`smooth` interpole les canaux RVB. `hard` utilise des paliers selon la convention de Bubble, où la couleur du seuil supérieur s’applique une fois ce seuil strictement dépassé. `entity` et `attribute` dans `color_thresholds` changent la source de mesure. Les points acceptent `#RGB`, `#RRGGBB` et `rgb(…)`. Une lecture inconnue donne une icône de couleur neutre. Retirez `background: false` pour obtenir le fond teinté à 16 %.
+Les seuils sont actifs dès que des valeurs sont définies. L’éditeur propose un seul choix de rendu. Le mode progressif interpole les canaux RVB par défaut, le mode désactivé conserve les valeurs avec `enabled: false`, et `transition: hard` utilise des paliers selon la convention de Bubble, où la couleur du seuil supérieur s’applique une fois ce seuil strictement dépassé. `entity` et `attribute` dans `color_thresholds` changent la source de mesure. Les points acceptent `#RGB`, `#RRGGBB` et `rgb(…)`. Une lecture inconnue donne une icône de couleur neutre. Retirez `background: false` pour obtenir le fond teinté à 16 %.
 
 Pour choisir une case d’une planche contenant plusieurs images, utilisez `illustration`. L’index commence à 0 et parcourt les colonnes de gauche à droite, puis les lignes du haut vers le bas. L’exemple choisit la troisième case du fichier clair et la quatrième du fichier sombre.
 

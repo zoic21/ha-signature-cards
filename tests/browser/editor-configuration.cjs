@@ -460,3 +460,53 @@ test('moving a room command skips measurements and leaving an incomplete activit
   assert.deepEqual(result,{reordered:['switch.outlet',{entity:'sensor.temp',css_class:'room-temperature'},
     {entity:'light.desk',custom_key:4}],focus:'item-0',listNames:['switch.outlet','light.desk'],emitted:1,leftovers:0});
 });
+
+test('editor persists only threshold, Hue and square overrides', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  const {outputFiles} = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
+  await page.addScriptTag({content:outputFiles[0].text});
+  const result = await page.evaluate(() => {
+    customElements.define('ha-form',class extends HTMLElement {});
+    const editor = customElements.get('signature-compact').getConfigElement();
+    editor.hass = {language:'fr',states:{},connection:{},user:{id:'qa'}};
+    document.body.append(editor);
+    const root = editor.shadowRoot;
+    let saved;
+    editor.addEventListener('config-changed',e => {saved=e.detail.config;});
+    const open = key => root.querySelector('[data-focus="'+key+'"]').click();
+    function set(key,value) {
+      const form = [...root.querySelectorAll('ha-form')].find(f=>f.schema.some(s=>s.name===key));
+      form.dispatchEvent(new CustomEvent('value-changed',{detail:{value:{...form.data,[key]:value}}}));
+    }
+    const scale = {enabled:true,transition:'smooth',values:[{value:4,color:'green'}]};
+    const run = {};
+    editor.setConfig({type:'custom:signature-compact',color_thresholds:scale,fill:{enabled:true},
+      sub_buttons:[{entity:'sensor.other',color_thresholds:scale}]});
+    open('appearance'); open('color_thresholds');
+    set('threshold_mode','hard');
+    run.stepped = saved.color_thresholds;
+    run.subScale = saved.sub_buttons[0].color_thresholds;
+    run.fill = saved.fill;
+    set('threshold_mode','off'); run.off = saved.color_thresholds;
+    set('threshold_mode','smooth'); run.smooth = saved.color_thresholds;
+
+    editor.setConfig({type:'custom:signature-hue',mode:'light',color:'red',palette:['blue']});
+    set('mode','scene'); run.scene = saved;
+
+    for (const [name,artwork] of Object.entries({plain:{},illustrated:{image:'/local/a.png'},
+        dynamic:{image:"{{ states('sensor.image') }}"}})) {
+      editor.setConfig({type:'custom:signature-square',show_icon:true,...artwork});
+      open('appearance');
+      set('show_icon',false); run[name] = Object.hasOwn(saved,'show_icon') ? saved.show_icon : 'implicit';
+      set('show_icon',true); run[name+'On'] = saved.show_icon;
+    }
+    return run;
+  });
+  const values = [{value:4,color:'green'}];
+  assert.deepEqual(result,{
+    stepped:{transition:'hard',values},subScale:{values},fill:{enabled:true},
+    off:{enabled:false,transition:'hard',values},smooth:{values},
+    scene:{type:'custom:signature-hue',mode:'scene',palette:['blue']},
+    plain:false,plainOn:true,illustrated:'implicit',illustratedOn:true,dynamic:false,dynamicOn:true,
+  });
+});
