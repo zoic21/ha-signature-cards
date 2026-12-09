@@ -57,6 +57,13 @@ button:focus-visible,select:focus-visible,input:focus-visible { outline:2px soli
 .value.button { position:relative; height:36px; align-items:center; padding:0 10px; background:var(--command); font-size:14px; cursor:pointer; }
 .value.button .unit { font-size:12px; }
 .value.flat { background:transparent; padding-inline:4px; }
+.value-stack { display:grid; justify-items:end; gap:3px; margin-inline-start:auto; min-width:0 }
+.value-detail {
+  max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:inherit; pointer-events:none;
+  color:var(--secondary-text-color,#777); font-size:var(--signature-caption-font-size,12px); line-height:1.2;
+  font-variant-numeric:tabular-nums;
+}
+.value-detail.action { position:relative; cursor:pointer; pointer-events:auto }
 .controls,.subs { position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; max-width:100%; gap:4px; margin-inline-start:auto; }
 .subs { gap:8px; }
 .control,.sub { display:inline-flex; align-items:center; justify-content:center; gap:4px; min-width:36px; min-height:36px; max-width:100%; border:0; background:var(--command); border-radius:var(--pill); padding-inline:6px; }
@@ -142,6 +149,9 @@ input[type=range] { width:clamp(50px,15vw,80px); margin:0; accent-color:var(--ac
 .sub { border:1px solid var(--sub-border,transparent) }
 .sub:has(.sub-detail),.select-face:has(.sub-detail) { flex-direction:column;gap:2px;white-space:normal }
 .sub-detail { color:var(--secondary-text-color);font-size:var(--signature-caption-font-size,12px);line-height:1.15 }
+.selector .select-face.inline-subtitle { flex-direction:row; gap:4px; padding-inline:9px; white-space:nowrap }
+.inline-subtitle .sub-detail { order:-1; margin-inline-end:auto; overflow:hidden; text-overflow:ellipsis }
+.inline-subtitle .caption { flex-shrink:0; max-width:60% }
 .subs-columns .select-face,.subs-columns .selector-dropdown { width:100%;height:100% }
 .presence-indicators { padding:0;gap:0 }
 .presence-indicators .subs { gap:0 }

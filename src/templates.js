@@ -75,7 +75,7 @@ export function watchTemplates(config, fields, connection, update) {
     const key = field.path.at(-1);
     // Preserve the more-info target when a detail is derived from exactly one entity.
     const sources = [...new Set(Array.from(field.template.matchAll(/(?:states|state_attr|is_state|is_state_attr)\(\s*['"]([a-z0-9_]+\.[a-z0-9_]+)['"]|\bstates\.([a-z0-9_]+\.[a-z0-9_]+)/g), match => match[1] || match[2]))];
-    const linked = key === "secondary" && sources.length === 1;
+    const linked = ['secondary','value_secondary'].includes(key) && sources.length === 1;
     target[key] = linked ? { text: "", entity: sources[0] } : "";
     if (connection?.subscribeMessage) releases.push(acquire(connection, field, value => {
       if ((linked ? target[key].text : target[key]) === value) return;

@@ -66,7 +66,10 @@ function mountSub(parent, iconBox, opts, host, config, index) {
     select.el.dataset.classes = opts.css_class || '';
     if (Number.isFinite(opts.width)) select.el.style.maxWidth = opts.width + 'px';
     select.el.classList.toggle('flat',opts.show_background === false);
-    if (opts.subtitle) setText(node('span','sub-detail',select.face),opts.subtitle);
+    if (opts.subtitle) {
+      select.face.classList.toggle('inline-subtitle',opts.subtitle_position === 'inline');
+      setText(node('span','sub-detail',select.face),opts.subtitle);
+    }
     return hass => {
       select.el.hidden = !matchesVisibility(hass,opts.visibility,id);
       select.update(hass,id,opts.name,false,opts);
@@ -173,8 +176,10 @@ function mount(root, config) {
     identity.append(chevron);
   }
   const isPill = config.value_style === 'button' && !!config.entity;
-  const value = node(config.entity ? 'button' : 'span','value',card);
+  const valueStack = config.value_secondary != null ? node('div','value-stack',card) : null;
+  const value = node(config.entity ? 'button' : 'span','value',valueStack ?? card);
   const reading = node('span','reading',value); const unit = node('span','unit',value);
+  const valueDetail = valueStack && node('button','value-detail',valueStack);
   const subs = node('div','subs',card); const controls = node('div','controls',card);
   if (config.sub_buttons_position === 'end') card.append(subs);
   const range = config.range && mountRange(card,config.range,root.host);
@@ -228,6 +233,15 @@ function mount(root, config) {
     value.classList.toggle('textual',!parts.numeric && !/^\d+:\d\d(:\d\d)?$/.test(parts.value));
     if (id) { bindActions(value,hass,root.host,id,{tap_action:moreInfo}); value.setAttribute('aria-label',`${primary} · ${parts.text}`); }
     setText(reading,parts.value); setText(unit,parts.unit); unit.hidden = !parts.unit;
+    if (valueStack) {
+      const {text,entity} = readSecondary(hass,config.value_secondary,id);
+      valueStack.hidden = value.hidden;
+      valueDetail.hidden = !text;
+      valueDetail.classList.toggle('action',!!entity);
+      valueDetail.tabIndex = entity ? 0 : -1;
+      if (entity) bindActions(valueDetail,hass,root.host,entity,{tap_action:moreInfo});
+      setText(valueDetail,text);
+    }
     const detail = readSecondary(hass,config.secondary,id);
     if (config.secondary == null && !valueMode && config.show_state !== false && (id || config.state != null)) {
       detail.text = kind === 'media' && entity?.attributes?.media_title ? [entity.attributes.media_title,entity.attributes.media_artist].filter(Boolean).join(' · ') : parts.text;

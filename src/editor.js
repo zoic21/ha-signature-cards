@@ -16,6 +16,7 @@ export function itemTitle(row,hass,fallback) {
   return hass.states?.[row.entity]?.attributes.friendly_name || row.entity || fallback;
 }
 const isEntityId = value => typeof value === 'string' && /^[a-z][a-z0-9_]*\.[a-z0-9_]+$/.test(value);
+const detailField = /^(secondary|value_secondary)_(entity|text)$/;
 const inactive = ['off', 'idle', 'standby', 'unknown', 'unavailable'];
 const activityRule = [ { condition: 'state', state_not: inactive } ];
 
@@ -32,14 +33,18 @@ function artworkKey(config) {
 }
 
 function display(config, key) {
+  const match = key.match(detailField);
+  if (match) {
+    const detail = config[match[1]];
+    if (object(detail)) return detail[match[2]];
+    return (match[2] === 'entity') === isEntityId(detail) ? detail : undefined;
+  }
   switch (key) {
     case 'alert_badge': return config.alert_manager !== false && config.alert_manager?.show_badge !== false;
     case 'image_url': {
       const field = config[artworkKey(config)];
       return object(field) ? field.image : field;
     }
-    case 'secondary_text': return object(config.secondary) ? config.secondary.text : isEntityId(config.secondary) ? undefined : config.secondary;
-    case 'secondary_entity': return isEntityId(config.secondary) ? config.secondary : config.secondary?.entity;
     case 'destination_mode': return config.tap_action && config.tap_action.action !== 'navigate' ? 'action' : 'navigate';
     case 'path': return config.tap_action?.action === 'navigate' ? config.tap_action.navigation_path : undefined;
     case 'temperature_entity': case 'humidity_entity': return roomMeasurementEntity(config,key);
@@ -104,15 +109,16 @@ export function editField(config, key, value) {
       if (value) next.tap_action = {...config.tap_action,action:'navigate',navigation_path:value};
       else delete next.tap_action;
       break;
-    case 'secondary_entity': case 'secondary_text': {
-      if (!object(config.secondary) && key === 'secondary_text' && !isEntityId(config.secondary)) assign(next, 'secondary', value);
+    case 'secondary_entity': case 'secondary_text': case 'value_secondary_entity': case 'value_secondary_text': {
+      const [,target,property] = key.match(detailField);
+      const current = config[target];
+      if (!object(current) && property === 'text' && !isEntityId(current)) assign(next, target, value);
       else {
-        const detail = object(config.secondary) ? {...config.secondary} : {};
-        if (isEntityId(config.secondary)) detail.entity = config.secondary;
-        else if (config.secondary != null && !object(config.secondary)) detail.text = config.secondary;
-        assign(detail, key.slice('secondary_'.length), value);
-        if (Object.keys(detail).length) next.secondary = detail;
-        else delete next.secondary;
+        const detail = object(current) ? {...current} : {};
+        if (isEntityId(current)) detail.entity = current;
+        else if (current != null && !object(current)) detail.text = current;
+        assign(detail, property, value);
+        assign(next, target, Object.keys(detail).length ? detail : undefined);
       }
       break;
     }
@@ -196,6 +202,7 @@ const labels = {
   variant:['Variante','Variant'],
   alert_badge:["Afficher le badge d’alerte",'Show alert badge'], hide_empty:['Masquer le carrousel vide','Hide empty carousel'],
   secondary_text:['Texte secondaire personnalisé','Custom secondary text'], secondary_entity:['Entité secondaire','Secondary entity'],
+  value_secondary_text:['Texte sous la valeur','Text below the value'], value_secondary_entity:['Entité sous la valeur','Entity below the value'],
   image_url:["URL de l’illustration",'Artwork URL'],
   compact_mode:['Disposition','Arrangement'], controls:['Commandes','Controls'], value_style:['Style de la valeur','Value style'],
   square_mode:['Disposition','Arrangement'], auto_height:['Hauteur automatique','Automatic height'], color:['Couleur','Color'],
@@ -537,7 +544,7 @@ class SignatureCardEditor extends HTMLElement {
     if (!nav && !activities) {
       this._form(appearance,['icon','show_name','show_icon','show_background','color','icon_color','background',
         ...(['compact','header'].includes(kind) ? ['opacity'] : []),
-        ...(kind === 'compact' ? ['group_name','image_url','width','subtitle','border_color'] : []),
+        ...(kind === 'compact' ? ['group_name','image_url','width','subtitle','border_color',...(row.type === 'select' ? ['subtitle_position'] : [])] : []),
         ...(kind === 'panel' ? ['active','disabled'] : [])],read,save);
       this._form(this._details(group,t('formatValue'),key+'format'),['attribute','precision','fixed_precision','numeric_only'],read,save);
       if (kind === 'header') this._form(this._details(group,t('indicators'),key+'indicators'),

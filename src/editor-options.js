@@ -29,6 +29,9 @@ export const options = {
   layout:field('Disposition','Layout'),
   collapsible:toggle('Section repliable','Collapsible section'),
   subtitle:template('Libellé secondaire','Subtitle'),
+  value_secondary_text:template('Texte sous la valeur','Text below the value'),
+  subtitle_position:select('Position du libellé secondaire','Subtitle position',[
+    ['below','Sous la valeur','Below'],['inline','Sur la même ligne','Inline']]),
   presence_indicators:toggle('Afficher les avatars et leur point de présence','Show avatars and presence indicators'),
   commands_only:toggle('Afficher uniquement les commandes','Show commands only'),
   sub_button_columns:number('Colonnes de commandes','Control columns',1,12),
@@ -90,7 +93,8 @@ export function appearanceFields(kind, config) {
   switch (kind) {
     case 'compact':
       return [...valueAppearance,...iconAppearance,...numeric,...secondary,'icon_rgb','icon_rgb_outline','color_background',
-        'name_lines','multiline','secondary_bold','value_background','text_value_size','secondary_swatch_attribute','secondary_swatch_empty_attribute'];
+        'name_lines','multiline','secondary_bold','value_background','text_value_size','secondary_swatch_attribute','secondary_swatch_empty_attribute',
+        ...(config.compact_mode === 'value' ? ['value_secondary_entity','value_secondary_text'] : [])];
     case 'square':
       return [...valueAppearance,...iconAppearance,'color_thresholds',...secondary,'art_align','card_only_action','progress_max'];
     case 'thermostat':

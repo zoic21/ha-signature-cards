@@ -35,12 +35,14 @@ sub_buttons:
 | `compact_mode: metrics` | Place les sous-boutons de mesure dans un bandeau sous le titre, en deux colonnes par défaut. Le réglage `sub_button_columns` change le nombre de colonnes. Une action d’ouverture sur la tuile affiche un chevron. |
 | `precision: 1` | Affiche l’état numérique de l’entité avec au plus une décimale. Les unités et les états indisponibles suivent le format de Home Assistant. |
 | `value_style: button`, `value_background: false` | Rend la mesure cliquable et permet de retirer son fond. La valeur centrale d’une commande numérique ouvre déjà les détails. |
+| `value_secondary` | En mode `value`, ajoute une ligne sous la mesure à droite. Accepte un texte, un modèle ou un bloc avec `entity` et éventuellement `text`. Avec une entité, un appui ouvre sa fiche. |
 | `fill.max` ou `fill.reference_entity` | Borne fixe positive ou capteur de référence dans la même unité. La référence a priorité. Une valeur indisponible ou des unités différentes masquent la jauge. Les extrémités visuelles sont limitées à 0 et 100 %. |
 | Commandes par défaut | Sélectionne les commandes du domaine. Un interrupteur obtient une bascule, un `number` ou `input_number` un réglage −/+, un volet ses commandes de mouvement, un thermostat sa consigne simple, un lecteur ses commandes média et un sélecteur sa liste. Les commandes média et volets dépendent des capacités déclarées. |
 | `controls: false` | Affiche l’équipement en lecture seule pour les commandes intégrées. Les actions de surface et les sous-boutons configurés restent disponibles. |
 | `controls: humidity` | Affiche les boutons −/+ et le pourcentage cible d’un `humidifier`. Pour ajouter un interrupteur sur la même carte, configurez un sous-bouton `type: switch` et `sub_buttons_position: end`. |
 | `sub_buttons` | Liste de sous-boutons avec `entity`, `name`, `icon`, `show_icon`, `show_name`, `show_state`, `attribute`, actions ou `visibility`. `type: switch` crée une bascule. `type: mode_badge` place l’initiale du mode sur l’icône principale visible. |
 | `sub_buttons` | Placez les couleurs et les options directement dans l’entrée du sous-bouton. `flat_button_padding` règle le retrait des boutons sans fond. `sub_buttons_position: end` place le groupe après les commandes du domaine. |
+| `sub_buttons[].subtitle_position: inline` | Pour un sous-bouton `type: select`, place le `subtitle` avant la valeur et le chevron, sur la même ligne. La position par défaut reste sous la valeur. |
 
 Les limites et le pas d’une commande numérique proviennent de l’entité. Après un changement, le contrôle attend la nouvelle valeur ou cinq secondes avant d’accepter un nouvel ajustement. Les réglages de température à deux consignes et l’inclinaison des lames ne disposent pas de commandes dédiées dans cette version. Vous pouvez les ouvrir via `more-info` lorsque l’intégration les expose.
 

@@ -2,7 +2,7 @@ import {cardKind} from './cards.js';
 import { resolveAccent } from './appearance.js';
 
 const entityPattern = /^[a-z0-9_]+\.[a-z0-9_]+$/;
-const entityFields = /^(entity|entity_id|entities|entity_ids|primary|secondary|items|sub_buttons|statistic_ids|subtract_statistic_ids|part_statistic_ids)$|_entity$/;
+const entityFields = /^(entity|entity_id|entities|entity_ids|primary|secondary|value_secondary|items|sub_buttons|statistic_ids|subtract_statistic_ids|part_statistic_ids)$|_entity$/;
 const defaultSensors = { active: 'sensor.alert_manager_main_active', pending: 'sensor.alert_manager_main_pending' };
 const defaultIcons = { active: 'mdi:exclamation', pending: 'mdi:clock-outline' };
 const defaultColors = { active: 'var(--red-color, #f44336)', pending: 'var(--orange-color, #ff9800)' };
