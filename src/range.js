@@ -1,5 +1,5 @@
 import {node, text} from './card-dom.js';
-import {resolveAccent} from './appearance.js';
+import {numericValue, resolveAccent} from './appearance.js';
 import {runAction} from './common.js';
 
 // Writes go through the same HA action and PIN handling as other controls.
@@ -25,12 +25,15 @@ export function mountRange(card, config, host) {
     text(output,label);
     input.setAttribute('aria-valuetext',label);
   }
+  const domain = entity.split('.')[0];
+  const matches = (chosen, reported) => domain === 'input_text'
+    ? chosen === reported : Number(chosen) === numericValue(reported);
   const chosen = () => end_value != null && Number(input.value) > max ? end_value : input.value;
   function update(next) {
     hass = next;
     const source = hass.states?.[entity];
     const raw = source?.state;
-    if (pending !== undefined && raw === pending) { clearTimeout(timer); pending = undefined; }
+    if (pending !== undefined && matches(pending,raw)) { clearTimeout(timer); pending = undefined; }
     input.disabled = !source || ['unknown','unavailable'].includes(raw) || pending !== undefined;
     input.setAttribute('aria-label',config.label || source?.attributes?.friendly_name || entity);
     if (pending !== undefined || editing) return;
@@ -43,8 +46,7 @@ export function mountRange(card, config, host) {
   input.addEventListener('change',() => {
     editing = false;
     const value = chosen();
-    if (value === hass.states[entity]?.state) { update(hass); return; }
-    const domain = entity.split('.')[0];
+    if (matches(value,hass.states[entity]?.state)) { update(hass); return; }
     const sent = runAction(hass,host,entity,{action:'perform-action',perform_action:domain+'.set_value',
       target:{entity_id:entity},data:{value:domain === 'input_text' ? value : Number(value)}},input);
     if (sent === false) { update(hass); return; }

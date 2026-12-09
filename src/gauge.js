@@ -1,3 +1,4 @@
+import {numberFormatter} from './number-format.js';
 import { numericValue, resolveAccent } from './appearance.js';
 import { node, text } from './card-dom.js';
 import { bindActions, createIcon, formatState, makeAlertBadge } from './common.js';
@@ -164,7 +165,7 @@ export function renderGauge(root, config, hass, rawConfig) {
   const caption = [view.value.textContent, unit].filter(Boolean).join(' ');
   paintMeasureAction(view.gaugeAction, hass, root.host, config.entity, config.value_tap_action, label, caption);
   const boundUnit = config.unit ?? (config.attribute ? '' : state?.attributes.unit_of_measurement ?? '');
-  const boundsFormat = new Intl.NumberFormat(hass.locale?.language || hass.language, {maximumFractionDigits:6});
+  const boundsFormat = numberFormatter(hass, 6);
   const bound = value => [boundsFormat.format(value), boundUnit].filter(Boolean).join(' ');
   text(view.lower, bound(min));
   text(view.upper, bound(max));

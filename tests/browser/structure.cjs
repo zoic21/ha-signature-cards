@@ -87,8 +87,13 @@ for (const [width,sidebar] of [[390,0],[1024,180]]) test("Floating footer, route
 
 test("conditional shortcuts publish once, retain their original PIN index and unsubscribe", {skip}, async t=>{
   const page=await mount(t);
-  await page.evaluate(()=>{
-    draw({type:"custom:signature-navigation",items:[
+  await page.evaluate(async () => {
+    await import("/src/index.js");
+    const nav = document.createElement("signature-navigation");
+    root.append(nav);
+    nav.hass = hass;
+    window.dispose = () => nav.remove();
+    nav.setConfig({type:"custom:signature-navigation",items:[
       {entity:"switch.other",visibility:[{condition:"state",entity:"switch.other",state:"on"}]},
       {name:"Condition",tap_action:{action:"navigate",navigation_path:"#condition"},icon:"mdi:clock",visibility:[{condition:"time",after:"11:00"}]}
     ]});

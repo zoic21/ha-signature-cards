@@ -1,4 +1,3 @@
-import {upgradeAppearance} from './appearance.js';
 import {watchControlVisibility} from './visibility.js';
 import { renderCompact, disposeCompact } from "./compact.js";
 import { renderThermostat, disposeThermostat } from "./thermostat.js";
@@ -21,7 +20,7 @@ import { renderFlow, disposeFlow } from "./flow.js";
 import { renderHue, disposeEquipment } from "./equipment.js";
 import { installPin, disposePin } from "./pin.js";
 import { updateReactions, disposeReactions } from "./reactions.js";
-import { cards, cardTag, stubConfig, validateConfig, gridOptions } from "./cards.js";
+import { normalizeCardConfig, cards, cardTag, stubConfig, validateConfig, gridOptions } from "./cards.js";
 
 const renderers = {compact:renderCompact, square:renderSquare, thermostat:renderThermostat, cover:renderCover, humidifier:renderHumidifier, printer:renderPrinter, gauge:renderGauge, details:renderDetails, activities:renderActivities,
   room:renderRoom, panel:renderPanel, header:renderHeader, navigation:renderNavigation,
@@ -67,7 +66,7 @@ class SignatureCard extends HTMLElement {
   setConfig(config) {
     const kind = this.constructor.kind;
     validateConfig(config, kind);
-    config = upgradeAppearance(config,kind);
+    config = normalizeCardConfig(config,kind);
     this._stop();
     this._config = config;
     this._fields = compileTemplates(config);
@@ -150,17 +149,12 @@ class SignatureCard extends HTMLElement {
         this._schedule();
       });
       this._templateChanged = true;
-      if (!['activities','header','navigation'].includes(kind)) {
-        const refresh = () => { this._dirty = true; this._schedule(); };
-        this._listeners.push(watchControlVisibility(this._config,hass.connection,refresh));
-      }
-      if (kind !== "activities") {
-        for (const query of this._watch.queries) {
-          const media = matchMedia(query);
-          const refresh = () => { this._dirty = true; this._schedule(); };
-          media.addEventListener("change", refresh);
-          this._listeners.push(() => media.removeEventListener("change", refresh));
-        }
+      const refresh = () => { this._dirty = true; this._schedule(); };
+      this._listeners.push(watchControlVisibility(this._config,hass.connection,refresh));
+      for (const query of this._watch.queries) {
+        const media = matchMedia(query);
+        media.addEventListener("change", refresh);
+        this._listeners.push(() => media.removeEventListener("change", refresh));
       }
     }
     // A reaction may dispatch immediately when its first template result arrives.

@@ -46,9 +46,3 @@ export function updateWeatherAlert(runtime, hass, config) {
 }
 
 export const localeFor = hass => hass.locale?.language || hass.language || globalThis.navigator?.language || "en";
-const numberLocales = { comma_decimal: "en-US", decimal_comma: "de", space_comma: "fr", quote_decimal: "de-CH", none: "en-US" };
-export function formatterFor(hass, options) {
-  const format = hass.locale?.number_format;
-  const locale = format === "system" ? undefined : numberLocales[format] ?? localeFor(hass);
-  return new Intl.NumberFormat(locale, { ...options, useGrouping: format !== "none" });
-}

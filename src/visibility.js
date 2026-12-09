@@ -125,8 +125,9 @@ export function watchControlVisibility(config, connection, refresh) {
       entry = {listeners:new Set()};
       pool.set(key,entry);
       entry.subscription = Promise.resolve().then(() => connection.subscribeMessage(msg => {
-        if (typeof msg.result !== 'boolean' || entry.result === msg.result) return;
-        entry.result = msg.result;
+        const result = typeof msg.result === 'boolean' ? msg.result : undefined;
+        if (entry.result === result) return;
+        entry.result = result;
         for (const listener of entry.listeners) listener();
       },{type:'subscribe_condition',condition:normalized})).catch(() => undefined);
     }
@@ -138,7 +139,7 @@ export function watchControlVisibility(config, connection, refresh) {
     const entity = value.entity || parentEntity;
     visit(value.visibility,entity);
   }
-  for (const key of ['sub_buttons','information']) walk(config[key],config.entity);
+  for (const key of ['sub_buttons','information','items']) walk(config[key],config.entity);
   return () => {
     for (const key of keys) {
       const entry = pool.get(key);

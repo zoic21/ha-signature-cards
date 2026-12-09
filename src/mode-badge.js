@@ -1,16 +1,15 @@
 import { node, text } from './card-dom.js';
 import { bindActions } from './common.js';
 
-export function mountModeBadge(row, iconBox, host, config) {
-  const options = config.mode_badge;
-  const action = options?.tap_action;
+export function mountModeBadge(row, iconBox, host, action) {
   const actionName = typeof action === 'string' ? action : action?.action;
   const badge = node('span', 'mode-badge', iconBox);
   const toggle = actionName && actionName !== 'none' ? node('button', 'mode-toggle', row) : null;
   badge.setAttribute('role', 'img');
   if (toggle) badge.setAttribute('aria-hidden', 'true');
 
-  return (hass, french, hasModeButtons = false) => {
+  return (hass, config, french, hasModeButtons = false) => {
+    const options = config.mode_badge;
     const state = String(options?.state ?? hass.states?.[config.automation_entity]?.state ?? '').trim().toLowerCase();
     const auto = state === 'on' || state === 'auto';
     const manual = ['off', 'manuel', 'manual'].includes(state);

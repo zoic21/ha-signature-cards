@@ -231,7 +231,7 @@ test('Room headers follow their container and keep their controls when resized',
   assert.deepEqual(result.actions,[{action:'more-info'},{action:'navigate',navigation_path:'#scenarios'}]);
 });
 
-test('Recorder-only panel changes day without hass updates and resumes exactly once after a hidden tab', {skip:!source}, async t => {
+test('Recorder-only panel sleeps in a closed popup or hidden tab and rolls over at midnight', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
   const dir = path.resolve(__dirname,'../../src');
   const bundle = esbuild.buildSync({entryPoints:[path.join(dir,'index.js')],format:'iife',bundle:true,write:false});
@@ -247,12 +247,19 @@ test('Recorder-only panel changes day without hass updates and resumes exactly o
         window.queries.push(message);
         return {'utility:import':[{start:message.start_time,change:window.queries.length * 10}]};
       }};
-    document.body.append(panel);
+    const popup = document.createElement('div');
+    popup.hidden = true;
+    popup.append(panel);
+    document.body.append(popup);
   });
   const result = () => page.evaluate(() => ({
     starts:window.queries.map(q => q.start_time),
     value:document.querySelector('signature-panel')?.shadowRoot.querySelector('.metric .number').textContent
   }));
+  await page.clock.runFor(250);
+  assert.equal((await result()).starts.length,0);
+  await page.evaluate(() => {document.querySelector('signature-panel').parentElement.hidden = false;});
+  await page.waitForFunction(() => window.queries.length === 1);
   assert.equal((await result()).value,'10');
   await page.clock.runFor(30100);
   assert.deepEqual(await result(),{value:'20',starts:['2026-03-01T00:00:00.000Z','2026-03-02T00:00:00.000Z']});
@@ -267,9 +274,24 @@ test('Recorder-only panel changes day without hass updates and resumes exactly o
     document.dispatchEvent(new Event('visibilitychange'));
   });
   assert.equal((await result()).value,'30');
-  await page.evaluate(() => document.querySelector('signature-panel').remove());
+  await page.evaluate(() => new Promise(resolve => {
+    const panel = document.querySelector('signature-panel');
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) return;
+      observer.disconnect();
+      resolve();
+    });
+    observer.observe(panel.shadowRoot.querySelector('ha-card'));
+    panel.parentElement.hidden = true;
+  }));
   await page.clock.fastForward(120000);
   assert.equal((await result()).starts.length,3);
+  await page.evaluate(() => { document.querySelector('signature-panel').parentElement.hidden = false; });
+  await page.waitForFunction(() => window.queries.length === 4);
+  assert.equal((await result()).value,'40');
+  await page.evaluate(() => document.querySelector('signature-panel').remove());
+  await page.clock.fastForward(120000);
+  assert.equal((await result()).starts.length,4);
 });
 
 test('panel statistics omit the minus sign when a value rounds to zero', {skip:!source}, async t => {
@@ -293,6 +315,7 @@ test('panel statistics omit the minus sign when a value rounds to zero', {skip:!
         [id,[{start:message.start_time,change:changes[id]}]]))};
     document.body.append(panel);
   });
+  await page.getByText('13,2',{exact:true}).waitFor();
   assert.deepEqual(await page.locator('signature-panel .metric .number').allTextContents(),['13,2','-0,1']);
   assert.deepEqual(await page.locator('signature-panel .metric .detail').allTextContents(),['0,0 kWh','0,0 €']);
 });

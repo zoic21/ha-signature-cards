@@ -4,7 +4,7 @@ import { node, text } from './card-dom.js';
 import { bindActions, createIcon, createArtwork } from "./common.js";
 import { applyIndicatorStyle, resolveAccent } from "./appearance.js";
 import { activityAlertPolicy, makeAlertBadge } from "./alerts.js";
-import { matchesVisibility, isServerCondition, serverCondition } from "./visibility.js";
+import { matchesVisibility } from "./visibility.js";
 import { subButtonReading } from "./value.js";
 import { structureStyles } from "./structure-styles.js";
 
@@ -134,7 +134,7 @@ function createView(root, layout, variant) {
   const nav = layout === "navigation";
   const card = node("ha-card",nav ? "structure-nav" : "structure-header");
   const frame = node(nav ? "nav" : "div", nav ? "" : variant,card);
-  const view = {root, card, frame, rows:[], rules:new Map(), layout, variant};
+  const view = {root, card, frame, rows:[], layout, variant};
   if (!nav) {
     const title = node(variant === "section" ? "h2" : "h1","heading",frame);
     view.heading = node("button","",title);
@@ -258,41 +258,6 @@ function updateRow(view,row,item,nav,index) {
   updateBadge(row.badge,hass,activityAlertPolicy(config.alert_manager,item.alert_manager),id);
 }
 
-function updateRules(view,items) {
-  if (view.connection !== view.hass.connection) {
-    for (const entry of view.rules.values()) entry.release();
-    view.rules.clear();
-    view.connection = view.hass.connection;
-  }
-  const keys = new Map();
-  function visit(rule,id) {
-    if (!rule || rule.enabled === false) return;
-    if (!isServerCondition(rule)) {
-      if (Array.isArray(rule.conditions)) for (const nested of rule.conditions) visit(nested,id);
-      return;
-    }
-    const normalized = serverCondition(rule,id);
-    const key = JSON.stringify(normalized);
-    keys.set(rule,key);
-    if (view.rules.has(key) || !view.connection?.subscribeMessage) return;
-    const entry = {active:true, release(){ this.active=false;this.stop?.(); }};
-    view.rules.set(key,entry);
-    Promise.resolve(view.connection.subscribeMessage(msg => {
-      if (!entry.active || msg.result === entry.result) return;
-      entry.result = msg.result;
-      queueMicrotask(() => { if (entry.active && view.root.host.isConnected) paint(view); });
-    },{type:"subscribe_condition",condition:normalized})).then(stop => {
-      if (entry.active) entry.stop = stop; else stop();
-    }).catch(() => {});
-  }
-  for (const item of items) if (Array.isArray(item.visibility)) {
-    for (const rule of item.visibility) visit(rule,item.entity);
-  }
-  const live = new Set(keys.values());
-  for (const [key,entry] of view.rules) if (!live.has(key)) { entry.release();view.rules.delete(key); }
-  return keys;
-}
-
 function paint(view) {
   const {hass,config,card} = view;
   const nav = view.layout === "navigation";
@@ -301,11 +266,10 @@ function paint(view) {
     view.itemsConfig = config;
   }
   const items = view.items;
-  const rules = updateRules(view,items);
   const visible=[];
   items.forEach((item,index) => {
     const row = view.rows[index] ?? (view.rows[index] = mountRow(view));
-    const show = matchesVisibility(hass,item.visibility,item.entity,rule=>view.rules.get(rules.get(rule))?.result);
+    const show = matchesVisibility(hass,item.visibility,item.entity || config.entity);
     if (show) updateRow(view,row,item,nav,index);
     (row.selector?.el || row.control).hidden = !show;
     if (show) visible.push({...item,index});
@@ -367,5 +331,4 @@ export function disposeStructure(root) {
   for (const row of view.rows) clearTimeout(row.feedbackTimer);
   view.stopRoutes?.();
   view.observer?.disconnect();
-  for (const entry of view.rules.values()) entry.release();
 }

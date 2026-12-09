@@ -75,7 +75,7 @@ ha-card:not([data-dial]):has(.climate-footer:not([hidden])) .scale { height:32px
   .fan-footer { flex-wrap:wrap }
   .fan-stepper { flex:1 1 100% }
 }
-ha-card:has(.mode-footer) { grid-template-rows:1fr auto auto auto; padding-bottom:7px }
+ha-card:has(.mode-footer:not([hidden])) { grid-template-rows:1fr auto auto auto; padding-bottom:7px }
 .mode-footer {
   margin-inline:4px; padding-top:3px;
   border-top:1px solid color-mix(in srgb,var(--ink) 9%,transparent);

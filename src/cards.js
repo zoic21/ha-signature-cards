@@ -1,3 +1,5 @@
+import {upgradeAppearance} from './appearance.js';
+
 export const cards = {
   compact: ['Compact', 'Compact', 'État et commandes sur une ligne.', 'State and controls on one line.'],
   thermostat: ['Thermostat', 'Thermostat', 'Consigne graduée et température de la pièce.', 'Graduated setpoint and room temperature.'],
@@ -25,12 +27,31 @@ export const cardEntityDomains = {thermostat:'climate', cover:'cover', humidifie
 
 const entityId = id => typeof id === 'string' && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(id);
 
+export const roomMeasurementClasses = {
+  temperature_entity:'room-temperature',
+  humidity_entity:'room-humidity',
+};
+
+export function normalizeCardConfig(config, kind) {
+  config = upgradeAppearance(config, kind);
+  if (kind !== 'room' || !Object.keys(roomMeasurementClasses).some(key => Object.hasOwn(config,key))) return config;
+  // Older picker defaults stored the sources at the root. Keep configured button order and actions.
+  const next = {...config, sub_buttons:[...(config.sub_buttons ?? [])]};
+  for (const [key, css_class] of Object.entries(roomMeasurementClasses)) {
+    if (entityId(config[key]) && !next.sub_buttons.some(b => String(b?.css_class ?? '').split(/\s+/).includes(css_class))) {
+      next.sub_buttons.push({entity:config[key], css_class});
+    }
+    delete next[key];
+  }
+  return next;
+}
+
 export function stubConfig(kind, hass, entities = [], fallback = []) {
   const states = hass?.states ?? {};
   const ids = [...new Set([...entities, ...fallback, ...Object.keys(states)])].filter(entityId);
   const domain = name => ids.find(id => id.startsWith(name + '.'));
   const byClass = name => ids.find(id => states[id]?.attributes?.device_class === name);
-  const withEntity = (entity, key = 'entity') => entity ? {[key]:entity} : {};
+  const withEntity = entity => entity ? {entity} : {};
   if (kind === 'printer') return withEntity(ids.find(id => id.startsWith('sensor.') && /_print_status$/.test(id)));
   if (cardEntityDomains[kind]) return withEntity(domain(cardEntityDomains[kind]));
   switch (kind) {
@@ -45,7 +66,14 @@ export function stubConfig(kind, hass, entities = [], fallback = []) {
     }
     case 'square':
     case 'panel': return withEntity(domain('sensor') ?? ids[0]);
-    case 'room': return {...withEntity(byClass('temperature'), 'temperature_entity'), ...withEntity(byClass('humidity'), 'humidity_entity')};
+    case 'room': {
+      const sub_buttons = [];
+      for (const measurement of ['temperature','humidity']) {
+        const entity = byClass(measurement);
+        if (entity) sub_buttons.push({entity, css_class:roomMeasurementClasses[measurement + '_entity']});
+      }
+      return {sub_buttons};
+    }
     case 'activities': {
       const entity = domain('media_player') ?? ids[0];
       return {items: entity ? [{entity}] : []};

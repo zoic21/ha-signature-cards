@@ -1,3 +1,4 @@
+import {numberFormatter} from './number-format.js';
 import { applyAlertTint, collectEntityIds, makeAlertBadge } from './alerts.js';
 import { lightRgb, resolveAccent, supportsLightColor } from './appearance.js';
 import { node, text } from './card-dom.js';
@@ -120,7 +121,7 @@ function mount(root, config) {
   const upper = node('span', '', bounds);
   const updateLight = config.light_entity && mountLight(card, host, config.light_entity);
 
-  let hass, target, draft, pending, timer, format, language, badge;
+  let hass, target, draft, pending, timer, format, badge;
   const caption = value => `${format(value)} %`;
 
   function paint() {
@@ -170,10 +171,7 @@ function mount(root, config) {
     const entity = hass.states?.[id];
     const nextLanguage = hass.locale?.language || hass.language || 'en';
     const french = nextLanguage.startsWith('fr');
-    if (language !== nextLanguage) {
-      language = nextLanguage;
-      format = new Intl.NumberFormat(language, {maximumFractionDigits:2}).format;
-    }
+    format = numberFormatter(hass, 2).format;
     const name = config.name || entity?.attributes?.friendly_name || id || (french ? 'Humidificateur' : 'Humidifier');
     text(label, name);
     heading.disabled = !id;

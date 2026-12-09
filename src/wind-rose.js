@@ -1,5 +1,6 @@
+import {numberFormatter} from './number-format.js';
 // Port of the Signature Wind Rose renderer. Forecasts and history use native HA APIs.
-import { attr, create, text, formatterFor, localeFor, updateWeatherAlert, weatherFrame } from "./weather-shared.js";
+import { attr, create, text, localeFor, updateWeatherAlert, weatherFrame } from "./weather-shared.js";
 import { numericValue as numeric } from "./appearance.js";
 import { styles } from "./wind-rose-styles.js";
 
@@ -290,7 +291,7 @@ export function renderWindRose(root, config, hass) {
   const numberFormat = hass.locale?.number_format;
   const formatKey = language+'|'+numberFormat;
   if (r.formatKey !== formatKey) {
-    r.number = formatterFor(hass,{maximumFractionDigits:1});
+    r.number = numberFormatter(hass, 1);
     r.formatKey = formatKey;
   }
   if (!r.labels || r.french !== french) {

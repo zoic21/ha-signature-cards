@@ -1,3 +1,7 @@
+export function isMediaPlaying(state) {
+  return state === 'playing' || state === 'buffering';
+}
+
 // Home Assistant reports a playback position and the instant it last sampled it.
 export function mediaPosition(state, now = Date.now()) {
   const a = state?.attributes;

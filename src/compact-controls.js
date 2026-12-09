@@ -1,3 +1,5 @@
+import {numberFormatter} from './number-format.js';
+import {isMediaPlaying} from './media-time.js';
 import {entitySelect} from './entity-select.js';
 import { createIcon, runAction } from './common.js';
 import { numericValue } from './appearance.js';
@@ -128,7 +130,7 @@ export function mountControls(parent, config, host) {
     refreshers.push(() => {
       middle.hidden = !showTarget();
       const value = slots?.value;
-      middle.textContent = value == null ? '—' : `${new Intl.NumberFormat(hass.locale?.language || hass.language, { maximumFractionDigits:10 }).format(value)}${unit() ? ` ${unit()}` : ''}`;
+      middle.textContent = value == null ? '—' : `${numberFormatter(hass, 10).format(value)}${unit() ? ` ${unit()}` : ''}`;
       named(middle, `${label(hass,'Détails','Details')} · ${middle.textContent}`);
     });
     tool('mdi:plus','Augmenter','Increase',() => change('up'),() => slots && slots.up !== slots.value && !pending,showTarget);
@@ -144,7 +146,7 @@ export function mountControls(parent, config, host) {
     tool('mdi:stop','Arrêter','Stop',() => call('stop_cover'),null,() => support(8));
     tool('mdi:chevron-down','Fermer','Close',() => call('close_cover'),() => canMove(false),() => support(2));
   } else if (kind === 'media') {
-    const playing = () => entity?.state === 'playing';
+    const playing = () => isMediaPlaying(entity?.state);
     const off = () => ['off','standby'].includes(entity?.state);
     const hide = config.hide || {};
     const power = () => off() ? 'turn_on' : 'turn_off';

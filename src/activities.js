@@ -1,9 +1,9 @@
 import { node, setCardVisible, text } from './card-dom.js';
-import {mediaPosition, mediaClock} from './media-time.js';
+import {isMediaPlaying, mediaPosition, mediaClock} from './media-time.js';
 import { bindActions, collectEntityIds, createArtwork, createIcon, formatState, makeAlertBadge, runAction } from "./common.js";
 import { activityAlertPolicy, alertSourceIds, applyAlertTint } from "./alerts.js";
 import { readSecondary } from "./value.js";
-import { isServerCondition, matchesVisibility, serverCondition } from "./visibility.js";
+import { matchesVisibility } from "./visibility.js";
 
 
 
@@ -108,7 +108,7 @@ export function activityCommand(item, entity, mode) {
   if (domain !== "media_player") return;
   if (mode === "volume" && can(entity, features.volume)) return "media_player.volume_set";
   if (mode === "play_pause") {
-    const playing = entity.state === "playing" || entity.state === "buffering";
+    const playing = isMediaPlaying(entity.state);
     if (can(entity, playing ? features.pause : features.play)) return playing ? "media_player.media_pause" : "media_player.media_play";
   }
 }
@@ -259,7 +259,7 @@ function updateRow(row, item, config, hass, labels) {
   row.command.hidden = !["power", "play_pause"].includes(mode);
   row.volume.hidden = mode !== "volume";
   if (!row.command.hidden) {
-    const playing = ["playing", "buffering"].includes(entity?.state);
+    const playing = isMediaPlaying(entity?.state);
     const on = available(entity) && !offStates.has(entity.state);
     row.glyph.icon = mode === "power" ? "mdi:power" : playing ? "mdi:pause" : "mdi:play";
     row.command.dataset.mode = mode;
@@ -317,7 +317,7 @@ function createView(root) {
   prev.hidden = next.hidden = true;
   frame.append(prev, rail, next, empty);
   root.replaceChildren(style, frame);
-  const view = { root, frame, rail, prev, next, empty, rows: new Map(), subscriptions: new Map() };
+  const view = { root, frame, rail, prev, next, empty, rows: new Map() };
   // Browsers can keep :focus-visible when the already focused rail is clicked.
   frame.addEventListener("pointerdown", () => frame.setAttribute("data-pointer",""));
   view.onTab = event => {
@@ -341,82 +341,10 @@ function createView(root) {
   return view;
 }
 
-function clearSubscriptions(view) {
-  for (const entry of view.subscriptions.values()) {
-    entry.disposed = true;
-    entry.stop?.();
-  }
-  view.subscriptions.clear();
-}
-
-function watchConditions(view, config, hass) {
-  if (view.config === config && view.connection === hass.connection) return;
-  if (view.connection !== hass.connection) clearSubscriptions(view);
-  const desired = new Map();
-  view.itemRules = new WeakMap();
-  view.config = config;
-  view.connection = hass.connection;
-  function refresh() {
-    if (view.refreshPending) return;
-    view.refreshPending = true;
-    queueMicrotask(() => {
-      view.refreshPending = false;
-      if (views.get(view.root) === view) renderActivities(view.root, view.config, view.hass);
-    });
-  }
-  function visit(rule, item, entries) {
-    if (!rule || rule.enabled === false) return;
-    const screen = rule.condition === "screen" && typeof rule.media_query === "string";
-    const server = isServerCondition(rule) && hass.connection?.subscribeMessage;
-    if (!screen && !server) {
-      if (Array.isArray(rule.conditions)) rule.conditions.forEach(nested => visit(nested, item, entries));
-      return;
-    }
-    const condition = screen ? rule : serverCondition(rule, item.entity);
-    const key = JSON.stringify(condition);
-    // Rendered Jinja labels create a new config object. Keep subscriptions and
-    // known results for identical conditions so controls retain focus.
-    const existing = desired.get(key) ?? view.subscriptions.get(key);
-    const entry = existing ?? {};
-    desired.set(key, entry);
-    entries.set(rule, entry);
-    if (existing) return;
-    if (screen) {
-      const media = matchMedia(rule.media_query);
-      media.addEventListener("change", refresh);
-      entry.stop = () => media.removeEventListener("change", refresh);
-    } else {
-      hass.connection.subscribeMessage(msg => {
-        if (entry.disposed) return;
-        const result = typeof msg.result === "boolean" ? msg.result : undefined;
-        if (entry.result !== result) { entry.result = result; refresh(); }
-      }, { type: "subscribe_condition", condition }).then(unsubscribe => {
-        if (entry.disposed) return unsubscribe();
-        entry.stop = unsubscribe;
-      }).catch(() => { /* An unsupported condition stays unknown. */ });
-    }
-  }
-  for (const item of config.items ?? []) {
-    if (Array.isArray(item?.visibility)) {
-      const entries = new Map();
-      view.itemRules.set(item, entries);
-      item.visibility.forEach(rule => visit(rule, item, entries));
-    }
-  }
-  for (const [key, entry] of view.subscriptions) {
-    if (!desired.has(key)) {
-      entry.disposed = true;
-      entry.stop?.();
-    }
-  }
-  view.subscriptions = desired;
-}
-
 export function disposeActivities(root) {
   const view = views.get(root);
   if (!view) return;
   views.delete(root);
-  clearSubscriptions(view);
   view.observer.disconnect();
   cancelAnimationFrame(view.navigationFrame);
   document.removeEventListener("keydown", view.onTab, true);
@@ -428,8 +356,6 @@ export function disposeActivities(root) {
 
 export function renderActivities(root, config, hass) {
   const view = views.get(root) ?? createView(root);
-  view.hass = hass;
-  watchConditions(view, config, hass);
   const lang = String(hass.language ?? hass.locale?.language ?? "en").toLowerCase().split("-")[0];
   const labels = words[lang] ?? words.en;
   view.prev.setAttribute("aria-label", labels[2]);
@@ -437,8 +363,7 @@ export function renderActivities(root, config, hass) {
   view.rail.setAttribute("aria-label", config.name ?? labels[0]);
   const visible = new Map();
   for (const [index, item] of (config.items ?? []).entries()) {
-    if (typeof item?.entity === "string" && matchesVisibility(hass, item.visibility, item.entity,
-      rule => view.itemRules.get(item)?.get(rule)?.result)) visible.set(index, item);
+    if (typeof item?.entity === "string" && matchesVisibility(hass, item.visibility, item.entity)) visible.set(index, item);
   }
   for (const [index, row] of view.rows) {
     if (!visible.has(index)) {

@@ -1103,3 +1103,71 @@ test('printer editor offers a tray entity picker and native action selectors', {
   assert.deepEqual(fields.actions.resume_action,{ui_action:{}});
   assert.deepEqual(fields.actions.stop_action,{ui_action:{}});
 });
+
+test('thermostat template refresh keeps the focused draft and the pending command', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  const card = page.locator('signature-thermostat');
+  await page.evaluate(() => window.mount({type:'custom:signature-thermostat',entity:'climate.lounge',variant:'dial',color:'{{ accent }}'}));
+  const slider = card.getByRole('slider');
+  await slider.evaluate(input => {
+    input.focus();
+    input.value = '22';
+    input.dispatchEvent(new Event('input'));
+    window.templateResult('{{ accent }}','red');
+  });
+  assert.equal(await slider.evaluate(input => input.getRootNode().activeElement === input),true);
+  assert.equal(await card.locator('.reading').textContent(),'22,0');
+  await slider.evaluate(input => {
+    input.dispatchEvent(new Event('change'));
+    window.templateResult('{{ accent }}','blue');
+  });
+  assert.equal(await slider.isDisabled(),true);
+  await card.locator('.increase').evaluate(button => button.click());
+  assert.deepEqual(await page.evaluate(() => window.commands.map(action => action.data.temperature)),[22]);
+  await page.evaluate(() => {
+    const {state,attributes} = document.querySelector('signature-thermostat').hass.states['climate.lounge'];
+    window.state('climate.lounge',state,{...attributes,temperature:22});
+  });
+  assert.equal(await slider.isEnabled(),true);
+});
+
+test('numeric ranges accept equivalent HA reports and skip already confirmed values', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  await page.clock.install();
+  for (const domain of ['input_number','number']) {
+    const entity = domain + '.limit';
+    await page.evaluate(entity => {
+      window.mount({type:'custom:signature-compact',entity:'sensor.power',range:{entity,min:0,max:50}});
+      window.state(entity,'10.0',{});
+    },entity);
+    const input = page.locator('.range-input');
+    await input.evaluate(node => {
+      node.value = '11';
+      node.dispatchEvent(new Event('input'));
+      node.dispatchEvent(new Event('change'));
+    });
+    assert.equal(await input.isDisabled(),true);
+    await page.evaluate(entity => window.state(entity,'11.0',{}),entity);
+    assert.equal(await input.isEnabled(),true);
+    await input.evaluate(node => node.dispatchEvent(new Event('change')));
+    await page.clock.fastForward(8001);
+    assert.equal(await page.locator('.range-error').isVisible(),false);
+  }
+  assert.deepEqual(await page.evaluate(() => window.commands.map(action => [action.perform_action,action.data.value])),
+    [['input_number.set_value',11],['number.set_value',11]]);
+});
+
+test('buffering players offer Pause on Panel, Compact and Activities', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  const entity = 'media_player.lounge';
+  for (const kind of ['panel','compact','activities']) {
+    await page.evaluate(({kind,entity}) => {
+      const options = kind === 'activities' ? {items:[{entity,control:'play_pause'}]} : {entity};
+      window.mount({type:'custom:signature-' + kind,...options});
+      window.state(entity,'buffering',{supported_features:16385});
+    },{kind,entity});
+    const card = page.locator('signature-' + kind);
+    await card.getByRole('button',{name:/Pause/i}).click();
+  }
+  assert.deepEqual(await page.evaluate(() => window.commands.map(action => action.perform_action)),Array(3).fill('media_player.media_pause'));
+});

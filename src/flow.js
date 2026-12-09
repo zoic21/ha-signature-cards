@@ -1,9 +1,10 @@
-import { bounded, flowFormat } from './flow-format.js';
+import {numberFormatter} from './number-format.js';
 import { bindActions } from './common.js';
 import { applyAlertTint, collectEntityIds, makeAlertBadge, selectAlert } from './alerts.js';
 import { numericValue, resolveAccent } from './appearance.js';
 import { attr, text, createFlowView, slotIds } from './flow-view.js';
 
+const bounded = (value, min, max) => Math.min(max, Math.max(min, value));
 const views = new WeakMap();
 const entityId = /^[a-z_][a-z0-9_]*\.[a-z0-9_]+$/;
 
@@ -29,7 +30,8 @@ export function flowMeasurement(hass, config, rawConfig, prefix, fallback) {
     if (number !== null) {
       const precision = (prefix === 'primary' ? config.primary_precision : undefined) ?? hass.entities?.[entity]?.display_precision
         ?? state.attributes?.suggested_display_precision ?? state.attributes?.display_precision;
-      value = flowFormat(hass, number, precision);
+      const digits = Math.floor(bounded(numericValue(precision) ?? 0, 0, 6));
+      value = numberFormatter(hass, digits, digits).format(number);
       suffix = String(unit ?? state.attributes?.unit_of_measurement ?? '');
     } else {
       const unavailable = !state || ['', 'unknown', 'unavailable', 'NaN', 'Infinity', '-Infinity'].includes(state.state);

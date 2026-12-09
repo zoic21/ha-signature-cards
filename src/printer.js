@@ -1,3 +1,4 @@
+import {numberFormatter} from './number-format.js';
 import { numericValue } from './appearance.js';
 import { node, text } from './card-dom.js';
 import { bindActions, createIcon, formatState, safeImage } from './common.js';
@@ -255,7 +256,7 @@ function paintProgress(view, config, hass, language, french, state) {
   const label = french ? 'Progression' : 'Progress';
   text(view.progressLabel,label);
   text(view.remainingLabel,french ? 'Temps restant' : 'Time remaining');
-  text(view.percentage,total === null ? '' : new Intl.NumberFormat(language,{maximumFractionDigits:0}).format(total));
+  text(view.percentage,total === null ? '' : numberFormatter(hass, 0).format(total));
   view.bar.setAttribute('aria-label',label);
   view.bar.value = total ?? 0;
   text(view.time,remaining);

@@ -1,3 +1,4 @@
+import {numberFormatter} from './number-format.js';
 import { formatState } from './common.js';
 import { numericValue } from './appearance.js';
 
@@ -10,7 +11,7 @@ export function stateParts(hass, id, attribute, precision, fixed = false) {
   const numeric = number !== null;
   const unit = numeric && !attribute ? String(state?.attributes?.unit_of_measurement ?? '') : '';
   if (numeric && Number.isInteger(precision) && precision >= 0 && precision <= 6) {
-    const value = new Intl.NumberFormat(hass.locale?.language || hass.language, {maximumFractionDigits:precision,minimumFractionDigits:fixed ? precision : 0}).format(number);
+    const value = numberFormatter(hass, precision, fixed ? precision : 0).format(number);
     return { value, unit, text: unit ? `${value} ${unit}` : value, numeric };
   }
   const text = String(formatState(hass, id, attribute) ?? '—');

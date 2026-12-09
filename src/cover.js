@@ -79,7 +79,7 @@ function mount(root, config) {
   const iconBox = node('span', 'icon-box', heading);
   const icon = createIcon('mdi:window-shutter');
   node('span', 'icon', iconBox).append(icon);
-  const updateModeBadge = mountModeBadge(row, iconBox, host, config);
+  const updateModeBadge = mountModeBadge(row, iconBox, host, config.mode_badge?.tap_action);
   const words = node('span', 'words', heading);
   const name = node('span', 'name', words);
   const subtitle = node('span', 'subtitle', words);
@@ -202,7 +202,7 @@ function mount(root, config) {
     card.style.setProperty('--accent-override', resolveAccent(config.color, ''));
     icon.style.color = resolveAccent(config.icon_color, '');
     icon.icon = config.icon || entity?.attributes?.icon || (cover.state === 'open' ? 'mdi:window-shutter-open' : 'mdi:window-shutter');
-    updateModeBadge(hass, french);
+    updateModeBadge(hass, config, french);
     badge?.remove();
     badge = makeAlertBadge(hass, config, ids);
     if (badge) iconBox.append(badge);

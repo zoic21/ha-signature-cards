@@ -369,3 +369,32 @@ test('Jinja refresh preserves focus, condition results and subscriptions until r
   assert.deepEqual(result, {initial: true, stable: true, hiddenAfter: true, edit: false, count: 1,
     detached: true, visibility: [false, true, false, true]});
 });
+
+test('one backend condition serves Activities, Compact and Header until the last removal', {skip}, async t => {
+  const page = await setup(t);
+  const result = await page.evaluate(async () => {
+    const {card,player,configure,subscriptions,unsubscribed,tick} = window.activityFixture;
+    const item = {entity:player,visibility:[{condition:'time',after:'08:00:00'}]};
+    await configure({type:'custom:signature-activities',items:[item]});
+    const siblings = ['signature-compact','signature-header'].map(tag => {
+      const sibling = document.createElement(tag);
+      sibling.setConfig({type:'custom:' + tag,sub_buttons:[item]});
+      sibling.hass = card.hass;
+      document.querySelector('main').append(sibling);
+      return sibling;
+    });
+    await tick();
+    const conditions = subscriptions.filter(entry => entry.message.type === 'subscribe_condition');
+    conditions[0].callback({result:true});
+    await tick();
+    const visible = !!card.shadowRoot.querySelector('.rail .main');
+    card.remove();
+    siblings[0].remove();
+    await tick();
+    const closedEarly = unsubscribed.includes(conditions[0]);
+    siblings[1].remove();
+    await tick();
+    return {subscriptions:conditions.length,visible,closedEarly,closed:unsubscribed.includes(conditions[0])};
+  });
+  assert.deepEqual(result,{subscriptions:1,visible:true,closedEarly:false,closed:true});
+});

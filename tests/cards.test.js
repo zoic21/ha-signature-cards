@@ -1,7 +1,8 @@
 import test from 'node:test';
 import {setCardVisible} from '../src/card-dom.js';
 import assert from 'node:assert/strict';
-import {cardKind, stubConfig, validateConfig, gridOptions} from '../src/cards.js';
+import {cardKind, normalizeCardConfig, stubConfig, validateConfig, gridOptions} from '../src/cards.js';
+import {roomPlan} from '../src/tiles.js';
 import {compileTemplates} from '../src/templates.js';
 import {collectEntityIds} from '../src/alerts.js';
 
@@ -20,6 +21,7 @@ test('card types determine validation and grid behaviour', () => {
 test('card defaults select compatible entities and work without available entities', () => {
   const states = {
     'sensor.temperature':{attributes:{device_class:'temperature'}},
+    'sensor.humidity':{attributes:{device_class:'humidity'}},
     'weather.house':{attributes:{}},
     'light.entry':{attributes:{}},
     'sensor.meter':{attributes:{state_class:'total_increasing',device_class:'energy'}},
@@ -27,9 +29,21 @@ test('card defaults select compatible entities and work without available entiti
   const hass = {states};
   assert.deepEqual(stubConfig('weather',hass,['sensor.temperature']),{entity:'weather.house'});
   assert.deepEqual(stubConfig('hue',hass),{entity:'light.entry'});
-  assert.deepEqual(stubConfig('room',hass),{temperature_entity:'sensor.temperature'});
+  assert.deepEqual(roomPlan(stubConfig('room',hass),hass).metrics.map(row => row.entity), ['sensor.temperature','sensor.humidity']);
+  assert.deepEqual(roomPlan(stubConfig('room',{}),{}).metrics, []);
   assert.deepEqual(stubConfig('weather',{}),{});
   assert.deepEqual(stubConfig('activities',{}),{items:[]});
+});
+
+test('older room defaults keep explicit measurements and the PIN order of existing buttons', () => {
+  const button = {entity:'switch.lamp',tap_action:{action:'toggle'}};
+  const temp = {entity:'sensor.other',css_class:'custom room-temperature'};
+  const config = {type:'custom:signature-room',temperature_entity:'sensor.old',humidity_entity:'sensor.humidity',sub_buttons:[button,temp]};
+  const normalized = normalizeCardConfig(config,'room');
+  assert.deepEqual(normalized.sub_buttons,[button,temp,{entity:'sensor.humidity',css_class:'room-humidity'}]);
+  assert.deepEqual(roomPlan(normalized,{}).metrics.map(row => row.entity),['sensor.other','sensor.humidity']);
+  assert.deepEqual(config.sub_buttons,[button,temp]);
+  assert.equal(normalizeCardConfig(normalized,'room'),normalized);
 });
 
 test('thermostat picker and grid options use a climate entity and half the section', () => {

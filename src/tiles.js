@@ -1,3 +1,5 @@
+import {numberFormatter} from './number-format.js';
+import {roomMeasurementClasses} from './cards.js';
 import {entitySelect} from './entity-select.js';
 import { node as elt, text } from './card-dom.js';
 import {mediaPosition, mediaClock} from './media-time.js';
@@ -39,11 +41,6 @@ export function tileButtons(config) {
     button ? [{...button,entity:roomMeasurementKey(button) ? button.entity : button.entity || config.entity,index:index+1}] : []);
 }
 function cssToken(button, token) { return String(button?.css_class || '').split(/\s+/).includes(token); }
-const roomMeasurementClasses = {
-  temperature_entity:'room-temperature',
-  humidity_entity:'room-humidity',
-};
-
 const roomMeasurementKeys = Object.keys(roomMeasurementClasses);
 
 export function roomMeasurementKey(button) {
@@ -200,10 +197,7 @@ function customReading(input, unit) {
 function formatStatistic(hass, spec, raw) {
   if (raw === null) return {value:'—', unit:''};
   const digits = Math.max(0,Math.min(6,Math.trunc(numericValue(spec.decimals) ?? 2)));
-  const displayValue = Math.abs(raw) < 0.5 / 10 ** digits ? 0 : raw;
-  const value = new Intl.NumberFormat(hass.locale?.language || hass.language, {
-    minimumFractionDigits:digits, maximumFractionDigits:digits
-  }).format(displayValue);
+  const value = numberFormatter(hass, digits, digits).format(raw);
   return {value,unit:spec.unit || ''};
 }
 function paintMetric(row, v, item, changes) {
@@ -260,9 +254,9 @@ function updateMetric(row, v, item) {
   const key = JSON.stringify([hass.user?.id,zone,start,ids]);
   const connection = hass.connection || hass;
   if (row.statisticsKey !== key || row.connection !== connection) {
-    row.statisticsKey = key; row.connection = connection; row.changes = null;
+    row.statisticsKey = key; row.connection = connection; row.changes = null; row.request = null;
   }
-  if (document.hidden) { paintMetric(row,v,item,row.changes); return; }
+  if (!v.statisticsVisible || document.hidden) { paintMetric(row,v,item,row.changes); return; }
   const request = getDailyChanges(hass,ids,zone,now);
   if (row.request !== request) {
     row.request = request;
@@ -281,23 +275,33 @@ function updateMetric(row, v, item) {
 function syncStatisticClock(v) {
   const enabled = [...v.rows.values()].some(row => statisticSpec(row.item?.statistics));
   if (enabled === !!v.refreshStatistics) return;
-  if (enabled) {
-    v.refreshStatistics = () => {
-      clearTimeout(v.statisticsTimer);
-      if (document.hidden) return;
-      for (const row of v.rows.values()) {
-        if (row.item.statistics) updateMetric(row,v,row.item);
-      }
-      v.statisticsTimer = setTimeout(v.refreshStatistics,60000 - Date.now() % 60000 + 10);
-    };
-    document.addEventListener('visibilitychange',v.refreshStatistics);
-    if (!document.hidden)
-      v.statisticsTimer = setTimeout(v.refreshStatistics,60000 - Date.now() % 60000 + 10);
-  } else stopStatisticClock(v);
+  if (!enabled) { stopStatisticClock(v); return; }
+  v.refreshStatistics = () => {
+    clearTimeout(v.statisticsTimer);
+    if (!v.statisticsVisible || document.hidden) return;
+    for (const row of v.rows.values()) {
+      if (row.item.statistics) updateMetric(row,v,row.item);
+    }
+    v.statisticsTimer = setTimeout(v.refreshStatistics,60000 - Date.now() % 60000 + 10);
+  };
+  document.addEventListener('visibilitychange',v.refreshStatistics);
+  const observer = new IntersectionObserver(entries => {
+    if (v.statisticsObserver !== observer) return;
+    const {intersectionRect} = entries.at(-1);
+    const visible = intersectionRect.width > 0 && intersectionRect.height > 0;
+    if (v.statisticsVisible === visible) return;
+    v.statisticsVisible = visible;
+    v.refreshStatistics();
+  }, {threshold:Number.EPSILON});
+  v.statisticsObserver = observer;
+  observer.observe(v.card);
 }
 
 function stopStatisticClock(v) {
   clearTimeout(v.statisticsTimer);
+  v.statisticsObserver?.disconnect();
+  v.statisticsObserver = null;
+  v.statisticsVisible = false;
   if (v.refreshStatistics) document.removeEventListener('visibilitychange',v.refreshStatistics);
   v.refreshStatistics = null;
 }

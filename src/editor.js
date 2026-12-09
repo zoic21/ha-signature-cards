@@ -1,7 +1,6 @@
-import {upgradeAppearance} from './appearance.js';
 import {roomMeasurementEntity, roomMeasurementKey} from './tiles.js';
 import {setFormValues, renderedFormValues} from './form-values.js';
-import {cardEntityDomains,cardKind,validateConfig} from './cards.js';
+import {normalizeCardConfig, roomMeasurementClasses, cardEntityDomains, cardKind, validateConfig} from './cards.js';
 import {options} from './editor-options.js';
 import {editorStyles} from './editor-styles.js';
 import {FamilyEditor} from './family-editor.js';
@@ -128,7 +127,7 @@ export function editField(config, key, value) {
     case 'temperature_entity': case 'humidity_entity': {
       const current = config.sub_buttons ?? [];
       const index = current.findIndex(button => roomMeasurementKey(button) === key);
-      const button = index < 0 ? {css_class: key === 'temperature_entity' ? 'room-temperature' : 'room-humidity'} : {...current[index]};
+      const button = index < 0 ? {css_class: roomMeasurementClasses[key]} : {...current[index]};
       assign(button,'entity',value);
       next.sub_buttons = [...current];
       if (index >= 0) next.sub_buttons[index] = button;
@@ -324,7 +323,7 @@ class SignatureCardEditor extends HTMLElement {
   }
 
   setConfig(config) {
-    config = upgradeAppearance(config,cardKind(config));
+    config = normalizeCardConfig(config,cardKind(config));
     if (!equal(this._config,config)) {
       if (this._contentEditor) this._structure = undefined;
       this._contentEditor = undefined;

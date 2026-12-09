@@ -1,5 +1,6 @@
+import {numberFormatter} from './number-format.js';
 // Port of the Signature Weather renderer. Forecasts and history use native HA APIs.
-import { attr, create, text, formatterFor, localeFor, updateWeatherAlert, weatherFrame } from "./weather-shared.js";
+import { attr, create, text, localeFor, updateWeatherAlert, weatherFrame } from "./weather-shared.js";
 import { numericValue as numeric } from "./appearance.js";
 import { runAction } from "./common.js";
 import { styles } from "./weather-styles.js";
@@ -115,9 +116,7 @@ function createWeather(root) {
   r.format = (value, digits = 0) => {
     if (value === null) return '—';
     digits = Math.floor(Math.max(0,Math.min(2,numeric(digits) ?? 0)));
-    const key = 'number|'+digits;
-    if (!r.formatters.has(key)) r.formatters.set(key,formatterFor(r.hass,{minimumFractionDigits:digits,maximumFractionDigits:digits}));
-    return r.formatters.get(key).format(Object.is(value,-0) ? 0 : value);
+    return numberFormatter(r.hass, digits, digits).format(value);
   };
   r.date = (value, kind) => {
     const key = 'date|'+kind;

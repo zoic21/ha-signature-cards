@@ -1,3 +1,4 @@
+import {numberFormatter} from './number-format.js';
 import { applyAlertTint, collectEntityIds, makeAlertBadge } from './alerts.js';
 import { numericValue, resolveAccent } from './appearance.js';
 import { node, text } from './card-dom.js';
@@ -13,10 +14,9 @@ const views = new WeakMap();
 const unavailableStates = new Set(['unavailable', 'unknown']);
 const activeHeating = new Set(['heating', 'preheating']);
 
-function mount(root, config) {
+function mount(root, config, rawConfig) {
   const host = root.host;
   const id = config.entity;
-  const ids = collectEntityIds(config);
   const style = node('style');
   style.textContent = thermostatStyles;
   const card = node('ha-card', 'thermostat');
@@ -27,7 +27,7 @@ function mount(root, config) {
   const iconBox = node('span', 'icon-box', heading);
   const icon = createIcon('mdi:radiator');
   node('span', 'icon', iconBox).append(icon);
-  const updateModeBadge = mountModeBadge(row, iconBox, host, config);
+  const updateModeBadge = mountModeBadge(row, iconBox, host, config.mode_badge?.tap_action);
   const isDial = config.variant === 'dial';
   const body = isDial ? node('div', 'dial-controls', card) : card;
   const dial = isDial ? mountThermostatDial(body, stopEditing) : null;
@@ -50,28 +50,21 @@ function mount(root, config) {
   const climate = config.climate_controls ? mountThermostatClimate(card, host, id) : null;
 
   let hass, target, reported, unit, format, formatSetpoint, badge, pending, timer, draft;
-  const modes = (config.mode_buttons ?? []).flatMap(({name, state, tap_action:action}, index) => {
-    const label = String(name ?? '').trim();
-    const stateValue = String(state ?? '').trim();
-    const actionName = typeof action === 'string' ? action : action?.action;
-    if (!label || !stateValue || !actionName || actionName === 'none') return [];
-    return [{ label, state:stateValue, action, index }];
-  });
+  const modes = config.mode_buttons ?? [];
   const footer = modes.length ? node('div', 'mode-footer', card) : null;
   const modeControls = footer && node('div', 'mode-controls', footer);
   modeControls?.setAttribute('role', 'group');
-  const buttons = modes.map(({label, state, action, index}) => {
+  const buttons = modes.map((_, index) => {
     const button = node('button', 'mode-button', modeControls);
     button.dataset.pinIndex = index + 1;
-    text(node('span', null, button), label);
+    const label = node('span', null, button);
     button.addEventListener('click', () => {
-      if (button.disabled || button.getAttribute('aria-pressed') === 'true') return;
-      runAction(hass, host, id, action, button);
+      if (button.disabled || button.hidden || button.getAttribute('aria-pressed') === 'true') return;
+      runAction(hass, host, id, config.mode_buttons[index].tap_action, button);
     });
-    return {button, state};
+    return {button, label};
   });
 
-  let unitLocale;
   function paint() {
     const shown = draft ?? pending ?? reported;
     const reading = shown == null ? '—' : formatSetpoint(shown);
@@ -120,8 +113,9 @@ function mount(root, config) {
   input.addEventListener('blur', stopEditing);
   input.addEventListener('pointercancel', stopEditing);
 
-  function update(next) {
+  function update(next, resolved) {
     hass = next;
+    config = resolved;
     const entity = hass.states?.[id];
     const attrs = entity?.attributes ?? {};
     const available = !!entity && !unavailableStates.has(entity.state);
@@ -129,13 +123,8 @@ function mount(root, config) {
     const french = language.startsWith('fr');
     const previousUnit = unit;
     unit = hass.config?.unit_system?.temperature || '°C';
-    if (!format || unitLocale !== language || unit !== previousUnit) {
-      format = new Intl.NumberFormat(language, {maximumFractionDigits:2}).format;
-      formatSetpoint = dial && unit === '°C'
-        ? new Intl.NumberFormat(language, {minimumFractionDigits:1, maximumFractionDigits:2}).format
-        : format;
-      unitLocale = language;
-    }
+    format = numberFormatter(hass, 2).format;
+    formatSetpoint = dial && unit === '°C' ? numberFormatter(hass, 2, 1).format : format;
     const old = target;
     target = climateTarget(entity, unit);
     if (!target || previousUnit !== unit || old?.min !== target.min || old?.max !== target.max || old?.step !== target.step) {
@@ -173,18 +162,26 @@ function mount(root, config) {
       current.title = current.getAttribute('aria-label');
     }
 
-    updateModeBadge(hass, french, !!modeControls);
     climate?.update(hass, entity, available, french);
     if (modeControls) {
       const source = hass.states?.[config.mode_entity || config.automation_entity || id];
       const selected = String(config.mode_state ?? source?.state ?? '').trim();
       const known = selected !== '' && !unavailableStates.has(selected);
       modeControls.setAttribute('aria-label', french ? 'Mode du thermostat' : 'Thermostat mode');
-      for (const {button, state} of buttons) {
+      buttons.forEach(({button, label}, index) => {
+        const mode = config.mode_buttons[index];
+        const name = String(mode.name ?? '').trim();
+        const state = String(mode.state ?? '').trim();
+        const action = mode.tap_action?.action ?? mode.tap_action;
+        text(label, name);
+        button.hidden = !name || !state || !action || action === 'none';
         button.disabled = !available || !known;
         button.setAttribute('aria-pressed', String(available && known && state === selected));
-      }
+      });
+      footer.hidden = buttons.every(({button}) => button.hidden);
     }
+    updateModeBadge(hass, config, french, !!footer && !footer.hidden);
+    const ids = collectEntityIds(config);
     badge?.remove();
     badge = makeAlertBadge(hass, config, ids);
     if (badge) iconBox.append(badge);
@@ -192,20 +189,20 @@ function mount(root, config) {
     paint();
   }
 
-  return {config, card, update, dispose() {
+  return {rawConfig, isDial, card, update, dispose() {
     cancelPending();
     climate?.dispose();
   }};
 }
 
-export function renderThermostat(root, config, hass) {
+export function renderThermostat(root, config, hass, rawConfig = config) {
   let view = views.get(root);
-  if (!view || view.config !== config || view.card.parentNode !== root) {
+  if (!view || view.rawConfig !== rawConfig || view.isDial !== (config.variant === 'dial') || view.card.parentNode !== root) {
     view?.dispose();
-    view = mount(root, config);
+    view = mount(root, config, rawConfig);
     views.set(root, view);
   }
-  view.update(hass);
+  view.update(hass, config);
 }
 
 export function disposeThermostat(root) {
