@@ -137,7 +137,7 @@ class SignaturePinEditor extends HTMLElement {
       data.scope = scope;
       if (scope === 'sub_buttons') {
         const target = this._cardConfig || {};
-        const fields = target.sub_buttons ?? target.items;
+        const fields = target.type === 'custom:signature-thermostat' ? target.mode_buttons : target.sub_buttons ?? target.items;
         const list = (Array.isArray(fields) ? fields : [...(fields?.main || []), ...(fields?.bottom || [])])
           .flatMap(item => item?.buttons ?? item?.group ?? [item]);
         const choices = list.map((item, index) => {

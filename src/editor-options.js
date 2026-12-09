@@ -46,6 +46,8 @@ export const options = {
   secondary_swatch_empty_attribute:field('Attribut signalant l’absence de couleur','Attribute signaling that the color is absent'),
   title:field('Titre','Title'), title_detail:field('Texte à côté du titre','Text next to title'),
   light_entity:field('Lumière (facultative)','Light (optional)',{entity:{filter:[{domain:'light'}]}}),
+  mode_entity:source('Entité indiquant le mode actif','Entity indicating the active mode'),
+  mode_state:template('État du mode calculé en Jinja (facultatif)','Mode state computed with Jinja (optional)'),
   muted:toggle('Masquer le fond du panneau','Hide panel background'),
   metric_icon:field('Icône de la valeur','Reading icon',{icon:{}}),
   value_tap_action:field('Appui sur la valeur','Value tap',{ui_action:{}}),

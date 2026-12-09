@@ -209,6 +209,39 @@ test('thermostat keeps the graduated control in sync with the setpoint and HA up
   assert.equal(await page.evaluate(() => window.commands.at(-1).action),'more-info');
 });
 
+test('thermostat mode buttons dispatch their configured actions and follow reported state', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  const card = page.locator('signature-thermostat');
+  const entity = 'input_boolean.automatic';
+  const type = 'custom:signature-thermostat';
+  const action = state => ({action:'perform-action',perform_action:'input_boolean.turn_' + state,target:{entity_id:entity}});
+  const config = {type,entity:'climate.lounge',automation_entity:entity,mode_buttons:[
+    {name:'Auto',state:'on',tap_action:action('on')},
+    {name:'Manuel',state:'off',tap_action:action('off')},
+  ]};
+  await page.evaluate(({config,entity}) => {
+    window.mount(config);
+    window.state(entity,'on',{});
+    document.querySelector('signature-thermostat').style.width = '172px';
+  }, {config,entity});
+  const group = card.getByRole('group',{name:'Mode du thermostat'});
+  const auto = group.getByRole('button',{name:'Auto'});
+  const manual = group.getByRole('button',{name:'Manuel'});
+  assert.equal(await card.locator('.mode-badge').isVisible(), false);
+  assert.ok(await group.evaluate(group => group.getBoundingClientRect().top >
+    group.getRootNode().querySelector('.scale').getBoundingClientRect().bottom));
+  assert.equal(await auto.getAttribute('aria-pressed'),'true');
+  await auto.click();
+  await manual.press('Enter');
+  assert.deepEqual(await page.evaluate(() => window.commands),[action('off')]);
+  assert.equal(await auto.getAttribute('aria-pressed'),'true');
+  await page.evaluate(entity => window.state(entity,'off',{}),entity);
+  assert.equal(await manual.getAttribute('aria-pressed'),'true');
+  await page.evaluate(entity => window.state(entity,'unavailable',{}),entity);
+  assert.equal(await manual.isDisabled(),true);
+  assert.equal(await auto.isDisabled(),true);
+});
+
 test('the cover ruler sends positions and the center stops a moving cover', {skip:!source}, async t => {
   const page = await dashboard(t);
   const card = page.locator('signature-cover');
