@@ -112,7 +112,7 @@ export function validateConfig(config, expectedKind = cardKind(config)) {
     }
     if (badge?.entity && !entityId(badge.entity)) throw Error('Signature Cards: invalid gauge badge entity.');
   }
-  if (['gauge','details'].includes(kind) && config.sections != null
+  if (['gauge','details','printer'].includes(kind) && config.sections != null
       && (!Array.isArray(config.sections) || config.sections.some(section =>
         !Array.isArray(section?.items) || (section.collapsible && !section.name) || section.items.some(item => !validSectionItem(item))))) {
     throw Error('Signature Cards: sections require reading entities or named actions.');

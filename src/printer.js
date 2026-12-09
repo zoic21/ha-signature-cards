@@ -2,6 +2,7 @@ import { numericValue } from './appearance.js';
 import { node, text } from './card-dom.js';
 import { bindActions, createIcon, formatState, safeImage } from './common.js';
 import { printerStyles } from './printer-styles.js';
+import { mountReadingSections, paintReadingSections } from './reading-sections.js';
 import { stateParts } from './value.js';
 
 const views = new WeakMap();
@@ -228,7 +229,8 @@ function mount(root, config) {
     button.append(icon);
     return {key,button,icon,label:node('span','',button),fr,en};
   });
-  return {config,card,icon,name,job,status,camera,progress,values,completion,progressLabel,percentage,remaining,
+  const sections = mountReadingSections(card,config.sections ?? []);
+  return {config,card,icon,name,job,status,camera,sections,progress,values,completion,progressLabel,percentage,remaining,
     remainingLabel,time,bar,timings,eta,elapsed,rows,ams,controls,actions};
 }
 
@@ -337,6 +339,7 @@ export function renderPrinter(root, config, hass, rawConfig) {
     }
   }
   paintActions(view,config,hass,root.host,french,state);
+  paintReadingSections(view.sections,config,hass,root.host);
 }
 
 export function disposePrinter(root) {

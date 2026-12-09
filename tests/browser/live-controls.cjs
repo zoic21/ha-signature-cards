@@ -1042,11 +1042,12 @@ test('printer shows the live job and routes the camera and commands through Home
       layer_entity:'sensor.h2s_layer', total_layers_entity:'sensor.h2s_total',
       ams_tray_entities:['sensor.h2s_tray_1','sensor.h2s_tray_2'], light_entity:'light.h2s',
       pause_action:press('button.h2s_pause'), resume_action:press('button.h2s_resume'), stop_action:press('button.h2s_stop'),
+      sections:[{name:'Détails',collapsible:true,items:[{name:'Ventilation',entity:'sensor.h2s_fan',tap_action:{action:'more-info'}}]}],
     });
     for (const [id,state,attributes] of [
       ['sensor.h2s_print_status','running'], ['sensor.h2s_task','Benchy'], ['sensor.h2s_progress','62'],
       ['sensor.h2s_remaining','1.2',{unit_of_measurement:'h'}], ['sensor.h2s_nozzle','220',{unit_of_measurement:'°C'}],
-      ['sensor.h2s_layer','149'], ['sensor.h2s_total','240'],
+      ['sensor.h2s_layer','149'], ['sensor.h2s_total','240'], ['sensor.h2s_fan','25',{unit_of_measurement:'%'}],
       ['sensor.h2s_tray_1','Bambu PLA',{type:'PLA',color:'#F38145FF',active:true}],
       ['sensor.h2s_tray_2','Empty',{empty:true}], ['light.h2s','on'], ['camera.h2s','idle',{entity_picture:'https://signature-camera.test/h2s'}],
     ]) window.state(id,state,attributes ?? {});
@@ -1073,6 +1074,11 @@ test('printer shows the live job and routes the camera and commands through Home
   await page.evaluate(() => window.state('sensor.h2s_print_status','offline',{}));
   assert.equal(await card.locator('progress').isVisible(),false);
   assert.equal(await card.getByRole('button',{name:'Arrêter',exact:true}).isDisabled(),true);
+  const fan = card.getByRole('button',{name:/Ventilation/});
+  assert.equal(await fan.isVisible(),false);
+  await card.locator('summary').click();
+  await fan.click();
+  assert.equal(await page.evaluate(() => window.actionTargets.at(-1)), 'sensor.h2s_fan');
   assert.ok(await card.locator('ha-card').evaluate(el => el.scrollWidth <= el.clientWidth + 2));
 });
 

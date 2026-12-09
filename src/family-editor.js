@@ -67,6 +67,7 @@ export class FamilyEditor extends ContentEditor {
         ['printerAms',['ams_humidity_entity','ams_tray_entities']],
       ];
       for (const [key,fields] of groups) this.rootForm(this.host._details(main,this.t(key),key),fields);
+      this.detailsList(main);
       return;
     }
     const rootFields = [];

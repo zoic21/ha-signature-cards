@@ -118,7 +118,7 @@ light_entity: light.couloir_diffuseur_lumiere
 
 La carte affiche un aperçu si une entité `camera` ou `image` est renseignée. Un appui ouvre la fiche native de l’entité, avec le flux vidéo si la caméra le propose. Pour l’AMS, sélectionnez les capteurs de bobines dans l’ordre des emplacements. La carte lit leurs attributs `type`, `color`, `empty` et `active`. Le capteur d’humidité de l’AMS est facultatif.
 
-Dans **Actions**, configurez Pause, Reprendre et Arrêter avec les actions standard Home Assistant. L’action Arrêter demande une confirmation par défaut. Sélectionnez l’entité de lumière de l’enceinte pour ajouter sa bascule. Les sections et commandes s’affichent selon les entités et actions renseignées.
+Dans **Actions**, configurez Pause, Reprendre et Arrêter avec les actions standard Home Assistant. L’action Arrêter demande une confirmation par défaut. Sélectionnez l’entité de lumière de l’enceinte pour ajouter sa bascule. Les sections et commandes s’affichent selon les entités et actions renseignées. Dans **Contenu**, ajoutez une section repliable si vous souhaitez afficher d’autres mesures ou actions sous la vue d’ensemble.
 
 Exemple à adapter aux identifiants de votre imprimante Bambu Lab.
 

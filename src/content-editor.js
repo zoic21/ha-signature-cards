@@ -45,7 +45,7 @@ export class ContentEditor {
   structureParts(kind) {
     const {page} = this.route;
     // Keep an active ha-form mounted while typing, including when HA echoes YAML.
-    const lists = page === 'content' ? [['details','gauge'].includes(kind) && this.sections.map(group => group.items.length),kind === 'thermostat' && this.modes.length,
+    const lists = page === 'content' ? [['details','gauge','printer'].includes(kind) && this.sections.map(group => group.items.length),kind === 'thermostat' && this.modes.length,
       this.config.pin != null,this.config.reactions != null] : null;
     return [kind,this.host._language,this.route,lists];
   }
