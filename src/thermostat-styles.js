@@ -1,13 +1,26 @@
 import { graduatedTileStyles } from './graduated-tile-styles.js';
 import { dialScaleStyles } from './dial-scale.js';
 
+const framedStep = 'ha-card:is([data-dial], :has(> .climate-footer:not([hidden]))) .step';
+
 export const thermostatStyles = graduatedTileStyles + dialScaleStyles + `
-ha-card { --heating-tone:light-dark(#a64239,#ec9382); --cooling-tone:light-dark(#26679d,#8fbfe4) }
+ha-card {
+  --heating-tone:light-dark(#a64239,#ec9382); --cooling-tone:light-dark(#26679d,#8fbfe4);
+  --control-surface:color-mix(in srgb,var(--ink) 4%,var(--surface));
+}
 ha-card[data-state=heating] { --device-tone:var(--heating-tone) }
 ha-card[data-state=cooling] { --device-tone:var(--cooling-tone) }
 ha-card[data-state=idle] { --device-tone:light-dark(#267060,#75b9a7) }
 .current { color:var(--quiet); font-size:var(--signature-caption-font-size,11px); font-weight:400; line-height:1; white-space:nowrap }
 .step ha-icon { transform:translateY(-5px) }
+${framedStep} { position:relative; isolation:isolate; --mdc-icon-size:16px }
+${framedStep}::before {
+  content:""; position:absolute; inset:0 4px; z-index:-1;
+  box-sizing:border-box; max-width:36px; height:32px; margin:auto; border-radius:9px; background:var(--control-surface);
+}
+${framedStep}:active { background:transparent }
+${framedStep}:active::before { background:color-mix(in srgb,var(--ink) 11%,var(--surface)) }
+${framedStep} ha-icon { transform:none }
 ha-card:has(.climate-footer:not([hidden])) { --climate-control-size:38px; padding-bottom:6px }
 ha-card:not([data-dial]):has(.climate-footer:not([hidden])) :is(.controls,.step) {
   min-height:var(--climate-control-size);
@@ -76,7 +89,6 @@ ha-card:has(.mode-footer) { grid-template-rows:1fr auto auto auto; padding-botto
   color:var(--ink); font-weight:var(--signature-font-weight-semibold,600);
 }
 ha-card[data-dial] {
-  --dial-surface:color-mix(in srgb,var(--ink) 4%,var(--surface));
   --dial-tick:color-mix(in srgb,var(--ink) 22%,var(--surface));
   --dial-heading-height:32px;
   grid-template-rows:minmax(var(--dial-heading-height),1fr) auto; padding:6px 10px 7px;
@@ -97,7 +109,7 @@ ha-card[data-dial] {
 .dial-face .readings {
   position:absolute; inset:14%; align-content:center; justify-items:center; gap:3px;
   border:1px solid color-mix(in srgb,var(--ink) 10%,var(--surface));
-  border-radius:50%; background:var(--dial-surface); pointer-events:none;
+  border-radius:50%; background:var(--control-surface); pointer-events:none;
 }
 .dial-face .setpoint { font-size:22px; letter-spacing:-.05em }
 .dial-face .unit { font-size:.45em; vertical-align:baseline }
@@ -113,16 +125,8 @@ ha-card[data-dial] {
   box-shadow:0 0 0 3px var(--surface),0 2px 6px rgb(0 0 0 / 19%);
 }
 [data-dial] .step {
-  position:relative; isolation:isolate; width:min(50%,44px); --mdc-icon-size:16px;
-  transform:translateY(var(--step-offset));
+  width:min(50%,44px); transform:translateY(var(--step-offset));
 }
-[data-dial] .step::before {
-  content:""; position:absolute; inset:6px 4px; z-index:-1;
-  border-radius:9px; background:var(--dial-surface);
-}
-[data-dial] .step:active { background:transparent }
-[data-dial] .step:active::before { background:color-mix(in srgb,var(--ink) 11%,var(--surface)) }
-[data-dial] .step ha-icon { transform:none }
 @container (min-width:210px) {
   .dial-controls {
     --dial-sweep:initial;
@@ -148,6 +152,6 @@ ha-card[data-dial] {
   .mode-button[aria-pressed=true] span { border:1px solid ButtonText }
   .dial-scale .dial-input { opacity:0 }
   .dial-knob { border-color:Highlight; background:Canvas; box-shadow:none }
-  [data-dial] .step::before { border:1px solid ButtonText }
+  ${framedStep}::before { border:1px solid ButtonText }
 }
 `;
