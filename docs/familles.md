@@ -48,13 +48,13 @@ name: Séjour
 automation_entity: input_boolean.lab_lounge_auto
 ```
 
-Dans **Variante**, choisissez **Cadran circulaire** (`variant: dial`) pour régler la consigne en tournant le curseur ou avec les boutons − et +. Le cadran affiche la consigne au-dessus de la température actuelle. Sur les cartes étroites, les boutons se placent aux coins inférieurs du cadran. La réglette reste la variante par défaut.
+Dans **Contenu**, ouvrez **Consigne** et choisissez **Cadran circulaire** (`variant: dial`) pour régler la consigne en tournant le curseur ou avec les boutons − et +. Le cadran affiche la consigne au-dessus de la température actuelle. Sur les cartes étroites, les boutons se placent aux coins inférieurs du cadran. La réglette reste la variante par défaut.
 
 Activez **Commandes de climatisation** (`climate_controls: true`) pour afficher les modes **Off**, **Froid** et **Chaud** pris en charge par l’équipement, puis la ventilation par paliers. Les boutons − et + parcourent les vitesses déclarées par Home Assistant. La vitesse affichée suit l’état confirmé par l’entité et les boutons de ventilation sont désactivés à l’arrêt. Cette option est désactivée par défaut.
 
-Sur les cartes Thermostat et Volet, ouvrez **Options avancées → Badge Auto / Manuel** pour ajouter une action à l’icône et au badge. Le badge lit l’entité `automation_entity` par défaut. Le champ `mode_badge.state` accepte aussi un état calculé en Jinja, par exemple `Auto` ou `Manuel`. Le champ `mode_badge.tap_action` configure l’appui.
+Sur Thermostat, ouvrez **Contenu → Badge Auto / Manuel**. Sur Volet, ouvrez **Options avancées → Badge Auto / Manuel** pour ajouter une action à l’icône et au badge. Le badge lit l’entité `automation_entity` par défaut. Le champ `mode_badge.state` accepte aussi un état calculé en Jinja, par exemple `Auto` ou `Manuel`. Le champ `mode_badge.tap_action` configure l’appui.
 
-Dans **Boutons de mode**, ajoutez un bouton par mode souhaité. Indiquez son nom, la valeur qui le marque comme actif et l’action à exécuter. Les boutons s’affichent sous la réglette. Pour afficher aussi le badge A/M, renseignez `mode_badge` explicitement. La carte met en évidence le mode confirmé par Home Assistant. Appuyer sur le mode déjà actif conserve l’état courant.
+Sous **Modes**, choisissez **Ajouter un mode**. Le bouton de réglage à côté du titre **Modes** permet de choisir la source du mode actif. Indiquez son nom, la valeur qui le marque comme actif et l’action à exécuter. Les boutons s’affichent sous la réglette. Pour afficher aussi le badge A/M, renseignez `mode_badge` explicitement. La carte met en évidence le mode confirmé par Home Assistant. Appuyer sur le mode déjà actif conserve l’état courant.
 
 `mode_entity` choisit l’entité qui indique le mode. Par défaut, la carte lit `automation_entity` si elle est renseignée, puis l’entité du thermostat. `mode_state` permet de fournir à la place une valeur calculée en Jinja, par exemple pour déterminer si la consigne suit un scénario de chauffage.
 
@@ -94,7 +94,7 @@ subtitle: Petit volet
 automation_entity: input_boolean.lab_lounge_cover_auto
 ```
 
-Dans **Variante**, choisissez **Volet illustré** (`variant: illustrated`) pour afficher les lames du volet à sa position actuelle. Faites glisser le volet dans l’illustration pour régler sa position lorsque l’équipement le permet. Les flèches encadrent la position sous l’illustration.
+Dans **Contenu**, ouvrez **Consigne** et choisissez **Volet illustré** (`variant: illustrated`) pour afficher les lames du volet à sa position actuelle. Faites glisser le volet dans l’illustration pour régler sa position lorsque l’équipement le permet. Les flèches encadrent la position sous l’illustration.
 
 La carte occupe par défaut une demi-largeur dans une vue Sections.
 
@@ -157,7 +157,7 @@ sections:
 
 ### Détails
 
-Utilisez **Signature Détails** pour afficher des mesures, des états et des raccourcis dans des sections. Le champ `sections` utilise le même format que celui de la jauge. Dans l’éditeur, utilisez **Sections** pour créer, réordonner et supprimer des groupes et leurs lignes. Choisissez la disposition et donnez un titre à une section pour la rendre repliable. Chaque ligne a son propre sélecteur d’entité, son format et son action. L’icône, sa couleur et la précision par défaut sont également réglables. Les sections repliables démarrent fermées.
+Utilisez **Signature Détails** pour afficher des mesures, des états et des raccourcis dans des sections. Le champ `sections` utilise le même format que celui de la jauge. Dans **Contenu**, touchez une ligne pour régler son entité, son format et son action. Le bouton de réglage à côté du titre de chaque section permet de choisir sa disposition et de la rendre repliable si elle a un titre. Les commandes de déplacement et de suppression agissent sur la ligne ou la section ouverte. Dans **Apparence**, réglez le titre de la carte, son icône, sa couleur et les décimales par défaut. Les sections repliables démarrent fermées.
 
 ```yaml
 type: custom:signature-details

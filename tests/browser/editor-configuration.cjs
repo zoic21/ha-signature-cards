@@ -240,27 +240,45 @@ test('thermostat mode buttons can be added from the essential settings editor', 
     editor.setConfig(config);
     editor.addEventListener('config-changed',event=>{config=event.detail.config;});
     const root = editor.shadowRoot;
-    const modes = () => root.querySelector('.editor-options > details[data-key="mode_buttons"]');
-    const edit = (form, fields) => {
-      form.dispatchEvent(new CustomEvent('value-changed',{detail:{value:{...form.data,...fields}}}));
+    const open = key => root.querySelector('[data-focus="'+key+'"]').click();
+    const back = () => root.querySelector('.content-back').click();
+    const form = name => [...root.querySelectorAll('ha-form')].find(form=>form.schema.some(field=>field.name===name));
+    const edit = (name,fields) => {
+      const current = form(name);
+      current.dispatchEvent(new CustomEvent('value-changed',{detail:{value:{...current.data,...fields}}}));
+      editor.setConfig(structuredClone(config));
     };
-    const essentials = root.querySelector('ha-form');
-    const variant = essentials.schema.find(item => item.name === 'variant');
-    const variants = variant.selector.select.options.map(option => option.value);
+    open('setpoint');
+    const essentials = form('variant');
+    const variants = essentials.schema.find(item => item.name === 'variant').selector.select.options.map(o => o.value);
     const initialVariant = essentials.data.variant;
-    edit(essentials,{variant:'dial'});
-    modes().open = true;
-    edit(modes().querySelector('ha-form'),{mode_entity:'input_select.heating'});
-    modes().querySelector(':scope > button').click();
-    const button = modes().querySelector('details[data-key="mode_buttons0"]');
-    edit(button.querySelector('ha-form'),{name:'Auto',state:'auto',tap_action:{action:'more-info'}});
-    return {config,initialVariant,variants,rootGroupOpen:modes().open,buttonOpen:button.open};
+    edit('variant',{variant:'dial',climate_controls:true});
+    back();
+    open('mode_badge');
+    edit('automation_entity',{automation_entity:'input_boolean.automatic'});
+    edit('tap_action',{tap_action:{action:'toggle'}});
+    back();
+    const badgeSummary = root.querySelector('[data-focus="mode_badge"] small').textContent;
+    open('modes');
+    edit('mode_entity',{mode_entity:'input_select.heating'});
+    back();
+    open('add-mode');
+    edit('name',{name:'Auto',state:'auto'});
+    const draftWasLocal = !config.mode_buttons;
+    edit('tap_action',{tap_action:{action:'more-info'}});
+    back();
+    open('mode-0');
+    edit('name',{name:'Automatique'});
+    back();
+    open('appearance');
+    const name = form('name').data.name;
+    return {config,name,initialVariant,variants,draftWasLocal,badgeSummary};
   });
   assert.deepEqual(result,{
-    config:{type:'custom:signature-thermostat',entity:'climate.lounge',name:'Salon',variant:'dial',mode_entity:'input_select.heating',
-      mode_buttons:[{name:'Auto',state:'auto',tap_action:{action:'more-info'}}]},
-    initialVariant:'ruler',variants:['ruler','dial'],
-    rootGroupOpen:true,buttonOpen:true,
+    config:{type:'custom:signature-thermostat',entity:'climate.lounge',name:'Salon',variant:'dial',climate_controls:true,
+      automation_entity:'input_boolean.automatic',mode_badge:{tap_action:{action:'toggle'}},mode_entity:'input_select.heating',
+      mode_buttons:[{name:'Automatique',state:'auto',tap_action:{action:'more-info'}}]},
+    initialVariant:'ruler',variants:['ruler','dial'],name:'Salon',draftWasLocal:true,badgeSummary:'Basculer',
   });
 });
 
@@ -353,29 +371,44 @@ test('Gauge and Details visually edit measurements and nested sections without s
     const details = run({type:'custom:signature-details',name:'Circuit & eau chaude',sections:[
       {name:'Pompe',layout:'inline',custom_label:'préservé',items:[{entity:'sensor.pressure',precision:2,tap_action:{action:'more-info'}}]},
     ]});
-    const panel = () => details.group('reading-sections');
-    details.click(panel(),'Ajouter une section');
-    const second = () => details.group('reading-section-1');
-    details.change(details.field('name',second()),{name:'Diagnostic'});
-    details.change(details.field('collapsible',second()),{collapsible:true});
-    const rows = () => second().querySelector(':scope > section');
-    const draft = () => details.group('reading-section-1-0');
-    details.click(rows(),'Ajouter une ligne');
-    details.change(details.field('name',draft()),{name:'Historique'});
+    const open = key => details.root.querySelector('[data-focus="'+key+'"]').click();
+    const back = () => details.root.querySelector('.content-back').click();
+    const edit = (key,value) => details.change(details.field(key),{[key]:value});
+    const tool = name => [...details.root.querySelectorAll('.content-tools button')].find(b=>!b.hidden && b.title===name).click();
+    open('appearance');
+    const defaultPrecision = details.field('precision').data.precision;
+    open('content');
+    open('add-section');
+    edit('name','Diagnostic');
+    edit('collapsible',true);
+    back();
+    open('add-row-1');
+    const draftForm = details.field('name');
+    edit('name','Historique');
     const emptyUntilAction = details.config.sections[1].items.length === 0;
-    details.change(details.field('tap_action',draft()),{tap_action:{action:'navigate',navigation_path:'#history'}});
-    details.click(rows(),'Ajouter une ligne');
-    const next = details.group('reading-section-1-1');
-    details.change(details.field('entity',next),{entity:'sensor.starts',name:'Démarrages',precision:0});
-    details.click(details.group('reading-section-1-1'),'Monter');
-    details.click(second(),'Monter');
+    edit('tap_action',{action:'navigate',navigation_path:'#history'});
+    const sameForm = details.field('name') === draftForm;
+    back();
+    open('add-row-1');
+    edit('entity','sensor.starts');
+    edit('name','Démarrages');
+    edit('precision',0);
+    tool('Monter');
+    const focusedRow = details.root.activeElement.dataset.focus;
+    open('section-1');
+    tool('Monter');
+    const focusedSection = details.root.activeElement.dataset.focus;
     const sections = details.config.sections;
     const beforeCancel = details.emitted;
-    const reorderedRows = () => details.group('reading-section-0').querySelector(':scope > section');
-    details.click(reorderedRows(),'Ajouter une ligne');
-    details.click(details.group('reading-section-0-2'),'Annuler l’ajout');
+    open('add-row-0');
+    edit('name','Brouillon');
+    tool('Annuler l’ajout');
+    const cancelWasLocal = details.emitted === beforeCancel;
+    open('row-0-0');
+    tool('Supprimer');
+    const removedOnlyRow = details.config.sections[0].items.length===1 && details.config.sections[1].items.length===1;
     return {invalidWasLocal,bounds,noObjectPicker,nativeReadingPicker,draftWasLocal,maxThree,readings,gaugeCountAfterRemove,badge,
-      emptyUntilAction,sections,cancelWasLocal:details.emitted===beforeCancel};
+      emptyUntilAction,sections,cancelWasLocal,sameForm,focusedRow,focusedSection,defaultPrecision,removedOnlyRow};
   });
   assert.deepEqual(result,{
     invalidWasLocal:true,bounds:[120,200],noObjectPicker:true,nativeReadingPicker:true,draftWasLocal:true,maxThree:true,
@@ -390,6 +423,6 @@ test('Gauge and Details visually edit measurements and nested sections without s
         {name:'Historique',tap_action:{action:'navigate',navigation_path:'#history'}}],name:'Diagnostic',collapsible:true},
       {name:'Pompe',layout:'inline',custom_label:'préservé',items:[{entity:'sensor.pressure',precision:2,tap_action:{action:'more-info'}}]},
     ],
-    cancelWasLocal:true,
+    cancelWasLocal:true,sameForm:true,focusedRow:'row-1-0',focusedSection:'section-0',defaultPrecision:1,removedOnlyRow:true,
   });
 });

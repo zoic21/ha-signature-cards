@@ -63,6 +63,10 @@ export function stubConfig(kind, hass, entities = [], fallback = []) {
   }
 }
 
+export function validSectionItem(item) {
+  return item?.entity ? entityId(item.entity) : !!(item?.name && item.tap_action);
+}
+
 export function validateConfig(config, expectedKind = cardKind(config)) {
   const kind = cardKind(config);
   if (!kind || kind !== expectedKind) throw Error('Signature Cards: invalid card type.');
@@ -98,8 +102,7 @@ export function validateConfig(config, expectedKind = cardKind(config)) {
   }
   if (['gauge','details'].includes(kind) && config.sections != null
       && (!Array.isArray(config.sections) || config.sections.some(section =>
-        !Array.isArray(section?.items) || (section.collapsible && !section.name) || section.items.some(item =>
-          !(item?.entity ? entityId(item.entity) : item?.name && item.tap_action))))) {
+        !Array.isArray(section?.items) || (section.collapsible && !section.name) || section.items.some(item => !validSectionItem(item))))) {
     throw Error('Signature Cards: sections require reading entities or named actions.');
   }
   if (config.range) {
