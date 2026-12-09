@@ -47,7 +47,8 @@ button:focus-visible,.scale:has(input:focus-visible) { outline:2px solid var(--p
 .unit:empty { display:none }
 .scale { --knob:20px; position:relative; height:44px; margin-inline:5px }
 .ticks { position:absolute; inset:0 calc(var(--knob) / 2); pointer-events:none; direction:ltr }
-.ticks > * { position:absolute; top:50%; transform:translate(-50%,-50%) }
+.graduations { position:absolute; inset:0 }
+.mark,.knob { position:absolute; top:50%; transform:translate(-50%,-50%) }
 .mark { left:var(--mark); width:2px; height:7px; border-radius:2px; background:color-mix(in srgb,var(--ink) 33%,var(--surface)) }
 .mark[data-major] { height:13px }
 .mark[data-reached] { background:color-mix(in srgb,var(--tone) 81%,var(--surface)) }

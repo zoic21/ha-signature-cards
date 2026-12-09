@@ -89,6 +89,21 @@ test('humidifier has a graduated setpoint and keeps its optional light accessibl
   assert.equal(await host.locator('.device-row').first().getByRole('button').count(),1);
   assert.equal(await switches.count(),2);
   assert.equal(await host.locator('.light .palette').isVisible(),true);
+  const lightLayout = () => host.locator('.light .device-row').evaluate(row => {
+    const palette = row.querySelector('.palette').getBoundingClientRect();
+    const toggle = row.querySelector('.switch').getBoundingClientRect();
+    return {paletteTop:palette.top,toggleTop:toggle.top,hasOverflow:row.scrollWidth > row.clientWidth};
+  });
+  const narrow = await lightLayout();
+  assert.ok(narrow.paletteTop > narrow.toggleTop && !narrow.hasOverflow);
+  await page.setViewportSize({width:390,height:680});
+  const inline = await lightLayout();
+  assert.equal(inline.paletteTop,inline.toggleTop);
+  assert.equal(inline.hasOverflow,false);
+  assert.equal(await host.locator('.graduations .mark').count(),11);
+  assert.equal(await host.locator('.graduations [data-major]').count(),3);
+  assert.notEqual(await host.locator('.graduations').evaluate(el=>getComputedStyle(el).maskImage),'none');
+  assert.equal(await host.locator('.knob').evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
   const ruler = host.getByRole('slider',{name:'Consigne d’humidité'});
   assert.equal(await ruler.inputValue(),'55');
   assert.equal(await ruler.getAttribute('min'),'30');
