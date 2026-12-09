@@ -433,7 +433,11 @@ test('circular thermostat stays half-width and shares the normal temperature and
     if (frame.width >= 210) {
       assert.ok(decrease.x + decrease.width <= dial.x && dial.x + dial.width <= increase.x);
     } else {
-      assert.ok(decrease.y >= dial.y + dial.height && increase.y >= dial.y + dial.height);
+      assert.ok(dial.width >= Math.min(frame.width - 22,130));
+      assert.ok(decrease.x + decrease.width <= dial.x + dial.width / 2);
+      assert.ok(increase.x >= dial.x + dial.width / 2);
+      assert.equal(decrease.y,increase.y);
+      assert.ok(decrease.y < dial.y + dial.height && decrease.y + decrease.height > dial.y + dial.height);
     }
     const marksFollowDial = await card.locator('.dial-ticks').evaluate(ticks => {
       const marks = [...ticks.querySelectorAll('.dial-mark,.dial-orbit')];
@@ -496,6 +500,39 @@ test('circular thermostat stays half-width and shares the normal temperature and
   assert.equal((await commands()).at(-1).data.temperature,15);
   await report('heat',{temperature:15});
   assert.equal(await card.getByRole('button',{name:'Diminuer la consigne'}).isDisabled(),true);
+
+  await page.setViewportSize({width:320,height:480});
+  await page.locator('main').evaluate(main => { main.style.width = '300px'; });
+  const mobile = await card.locator('.dial-face').boundingBox();
+  const tapArcEnd = async mark => {
+    const position = await mark.evaluate(el => {
+      const {a, b} = new DOMMatrix(getComputedStyle(el).transform);
+      return {a, b};
+    });
+    const radius = mobile.width / 2 - 9;
+    await page.touchscreen.tap(
+      mobile.x + mobile.width / 2 + position.b * radius,
+      mobile.y + mobile.height / 2 - position.a * radius,
+    );
+  };
+  const tapStep = async name => {
+    const button = await card.getByRole('button',{name}).boundingBox();
+    assert.equal(button.width,44);
+    await page.touchscreen.tap(button.x + button.width / 2, button.y + button.height / 2);
+  };
+  const marks = card.locator('.dial-mark');
+  await tapArcEnd(marks.last());
+  assert.equal((await commands()).at(-1).data.temperature,25);
+  await report('heat',{temperature:25});
+  await tapStep('Diminuer la consigne');
+  assert.equal((await commands()).at(-1).data.temperature,24.5);
+  await report('heat',{temperature:24.5});
+  await tapArcEnd(marks.first());
+  assert.equal((await commands()).at(-1).data.temperature,15);
+  await report('heat',{temperature:15});
+  await tapStep('Augmenter la consigne');
+  assert.equal((await commands()).at(-1).data.temperature,15.5);
+
   await report('heat_cool',{supported_features:3,target_temp_low:18,target_temp_high:24});
   assert.equal(await slider.isVisible(),false);
   assert.equal(await card.locator('output').textContent(),'—');
