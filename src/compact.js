@@ -175,7 +175,8 @@ function mount(root, config) {
     chevron.className = 'compact-chevron';
     identity.append(chevron);
   }
-  const isPill = config.value_style === 'button' && !!config.entity;
+  const flatPill = config.value_style === 'button_flat';
+  const isPill = (config.value_style === 'button' || flatPill) && !!config.entity;
   const valueStack = config.value_secondary != null ? node('div','value-stack',card) : null;
   const value = node(config.entity ? 'button' : 'span','value',valueStack ?? card);
   const reading = node('span','reading',value); const unit = node('span','unit',value);
@@ -229,7 +230,7 @@ function mount(root, config) {
       parts = { text:custom,value:match ? match[1].trim() : custom,unit:match?.[2] || '',numeric:numericValue(custom) !== null || !!match };
     }
     value.hidden = !valueMode || config.show_state === false || ['number','climate','humidity'].includes(kind) || (!id && config.state == null);
-    value.classList.toggle('button',isPill); value.classList.toggle('flat',config.value_background === false);
+    value.classList.toggle('button',isPill); value.classList.toggle('flat',flatPill || config.value_background === false);
     value.classList.toggle('textual',!parts.numeric && !/^\d+:\d\d(:\d\d)?$/.test(parts.value));
     if (id) { bindActions(value,hass,root.host,id,{tap_action:moreInfo}); value.setAttribute('aria-label',`${primary} · ${parts.text}`); }
     setText(reading,parts.value); setText(unit,parts.unit); unit.hidden = !parts.unit;
@@ -252,9 +253,11 @@ function mount(root, config) {
     secondary.tabIndex = detail.entity ? 0 : -1;
     if (detail.entity) bindActions(secondary,hass,root.host,detail.entity,{tap_action:moreInfo});
     secondaryText(secondary,detail.text,config.secondary_bold);
-    const swatch = entity?.attributes?.[config.secondary_swatch_attribute];
-    if (config.secondary_swatch_attribute && detail.text && !['unknown','unavailable'].includes(entity?.state)
-      && entity?.attributes?.[config.secondary_swatch_empty_attribute] !== true && /^#[a-f\d]{6}([a-f\d]{2})?$/i.test(swatch)
+    const colorAttribute = config.show_spool_color ? 'color' : config.secondary_swatch_attribute;
+    const emptyAttribute = config.show_spool_color ? 'empty' : config.secondary_swatch_empty_attribute;
+    const swatch = entity?.attributes?.[colorAttribute];
+    if (config.show_spool_color !== false && colorAttribute && detail.text && !['unknown','unavailable'].includes(entity?.state)
+      && entity?.attributes?.[emptyAttribute] !== true && /^#[a-f\d]{6}([a-f\d]{2})?$/i.test(swatch)
       && !(swatch.length === 9 && swatch.endsWith('00'))) {
       const sample = node('span','secondary-swatch');
       sample.style.backgroundColor = swatch.slice(0,7);
@@ -274,7 +277,7 @@ function mount(root, config) {
     const rgb = config.icon_rgb && lightRgb(entity);
     const color = rgb ? 'rgb(' + rgb.join(', ') + ')' : undefined;
     applyIndicatorStyle(artwork,color ? {...config,color,icon_color:color} : compactIconOptions(config,entity,kind),hass,id);
-    artwork.style.stroke = config.icon_rgb_outline && rgb && needsRgbOutline(rgb) ? 'var(--primary-text-color)' : '';
+    artwork.style.stroke = rgb && needsRgbOutline(rgb) ? 'var(--primary-text-color)' : '';
     artwork.style.strokeWidth = artwork.style.stroke ? '1.5px' : '';
     artwork.hidden = config.show_icon === false;
     badge?.remove(); badge = makeAlertBadge(hass,config,ids);

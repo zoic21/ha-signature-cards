@@ -1,3 +1,4 @@
+import {upgradeAppearance} from './appearance.js';
 import {roomMeasurementEntity, roomMeasurementKey} from './tiles.js';
 import {setFormValues, renderedFormValues} from './form-values.js';
 import {cardEntityDomains,cardKind,validateConfig} from './cards.js';
@@ -72,6 +73,8 @@ function display(config, key) {
     case 'controls': return config.controls === false ? 'none' : config.controls ?? 'auto';
     case 'type': case 'compact_mode': return config[key] ?? 'default';
     case 'value_style': return config[key] ?? 'text';
+    case 'dim_unavailable_icon': return config.dim_unavailable_icon ?? (config.icon_opacity_unavailable != null);
+    case 'show_spool_color': return config.show_spool_color ?? !!config.secondary_swatch_attribute;
     case 'control': return config[key] ?? 'auto';
     default: return config[key];
   }
@@ -137,6 +140,19 @@ export function editField(config, key, value) {
       if (value !== 'off') assign(next,'transition',value === 'hard' ? 'hard' : undefined);
       break;
     case 'threshold_background': assign(next,'background',value === false ? false : undefined); break;
+    case 'value_style':
+      delete next.value_background;
+      assign(next,key,value === 'text' ? undefined : value);
+      break;
+    case 'dim_unavailable_icon':
+      delete next.icon_opacity_unavailable;
+      assign(next,key,value || undefined);
+      break;
+    case 'show_spool_color':
+      delete next.secondary_swatch_attribute;
+      delete next.secondary_swatch_empty_attribute;
+      assign(next,key,value || undefined);
+      break;
     case 'layout': assign(next,key,value === 'stacked' ? undefined : value); break;
     case 'title_size': assign(next,key,value === 'large' ? value : undefined); break;
     case 'controls': assign(next,key,value === 'auto' ? undefined : value === 'none' ? false : value); break;
@@ -172,11 +188,14 @@ function savedEditorConfig(config) {
   }
   const kind = cardKind(config);
   if (kind === 'hue' && config.mode === 'scene') delete next.color;
-  if (kind === 'square' && config.show_icon === false) {
+  if ((kind === 'square' && config.show_icon === false) || (kind === 'room' && config.room_measures_position === 'header')) {
     // A template can remove the illustration in some states.
     const fixedArtwork = [config.illustration,config.image].some(art => object(art) ||
       (typeof art === 'string' && art.length > 0 && !isTemplate(art)));
-    if (fixedArtwork) delete next.show_icon;
+    if (fixedArtwork) {
+      if (kind === 'square') delete next.show_icon;
+      else delete next.room_measures_position;
+    }
   }
   return next;
 }
@@ -229,7 +248,7 @@ const choices = {
     ['cover','Volet','Cover'],['climate','Thermostat','Thermostat'],['humidity',"Consigne d’humidité",'Target humidity'],
     ['media','Lecteur multimédia','Media player'],['select','Liste','Select']],
   compact_mode:[['default','Standard','Standard'],['value','Valeur en grand','Large value'],['metrics','Mesures','Measurements']],
-  value_style:[['text','Texte','Text'],['button','Bouton','Button']],
+  value_style:[['text','Texte','Text'],['button','Pastille avec fond','Pill with background'],['button_flat','Pastille sans fond','Pill without background']],
   square_mode:[['default','Standard','Standard'],['measure','Mesure','Measurement']],
   control:[['auto','Automatique','Automatic'],['none','Aucune','None'],['power','Marche / arrêt','Power'],
     ['play_pause','Lecture / pause','Play / pause'],['volume','Volume','Volume']],
@@ -257,7 +276,7 @@ function field(name, lng, valuesOverride) {
 }
 
 const actions = ['tap_action','hold_action','double_tap_action'];
-const defaultOn = new Set(['show_background','hover','value_background','enabled']);
+const defaultOn = new Set(['show_background','hover','enabled']);
 function formValue(source,name) {
   const value = display(source,name);
   if (value !== undefined) return value;
@@ -305,6 +324,7 @@ class SignatureCardEditor extends HTMLElement {
   }
 
   setConfig(config) {
+    config = upgradeAppearance(config,cardKind(config));
     if (!equal(this._config,config)) {
       if (this._contentEditor) this._structure = undefined;
       this._contentEditor = undefined;

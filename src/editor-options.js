@@ -18,12 +18,11 @@ export const options = {
   background:field('Couleur du fond','Background color'),
   border_color:field('Couleur de bordure','Border color'),
   icon_opacity:number('Opacité de l’icône','Icon opacity',0,1,.05),
-  icon_opacity_unavailable:number('Opacité si indisponible','Unavailable opacity',0,1,.05),
+  dim_unavailable_icon:toggle('Atténuer l’icône si l’entité est indisponible','Dim icon when entity is unavailable'),
   opacity:number('Opacité','Opacity',0,1,.05),
   color_background:toggle('Teinter le fond','Tint the background'),
   multiline:toggle('Texte sur plusieurs lignes','Wrap text'),
   secondary_bold:toggle('Autoriser le gras dans le texte secondaire','Allow bold secondary text'),
-  value_background:toggle('Afficher le fond de la valeur','Show value background'),
   name_lines:number('Lignes du nom','Name lines',1,2),
   flat_button_padding:number('Marge des commandes sans fond (px)','Flat control padding (px)',0,8),
   layout:field('Disposition','Layout'),
@@ -45,10 +44,8 @@ export const options = {
   card_only_action:toggle('Utiliser l’action de la carte entière','Use only the card action'),
   progress_max:number('Maximum de la progression','Progress maximum',0.01,null,'any'),
   icon_rgb:toggle('Reprendre la couleur de la lumière','Use the light color'),
-  icon_rgb_outline:toggle('Contour pour les couleurs peu contrastées','Outline low-contrast colors'),
   text_value_size:number('Taille de la valeur textuelle (px)','Text value size (px)',10,32),
-  secondary_swatch_attribute:field('Attribut de couleur du texte secondaire','Secondary color attribute'),
-  secondary_swatch_empty_attribute:field('Attribut signalant l’absence de couleur','Attribute signaling that the color is absent'),
+  show_spool_color:toggle('Afficher la couleur de la bobine','Show spool color'),
   title:field('Titre','Title'), title_detail:field('Texte à côté du titre','Text next to title'),
   title_size:select('Taille du titre','Title size',[
     ['standard','Standard','Standard'],['large','Grand adaptatif','Large adaptive']]),
@@ -84,7 +81,7 @@ export const options = {
   threshold_mode:select('Rendu des seuils','Threshold mode',[['smooth','Progressif','Smooth'],['hard','Par paliers','Stepped'],['off','Désactivé','Disabled']]),
   threshold_background:toggle('Teinter le fond','Tint the background'),
 };
-const iconAppearance = ['show_icon','color','icon_color','icon_opacity','icon_opacity_unavailable'];
+const iconAppearance = ['show_icon','color','icon_color','icon_opacity','dim_unavailable_icon'];
 const valueAppearance = ['show_name','show_state','state','image_url','hover'];
 const numeric = ['attribute','precision','color_thresholds'];
 const secondary = ['secondary_entity','secondary_text'];
@@ -92,8 +89,8 @@ const secondary = ['secondary_entity','secondary_text'];
 export function appearanceFields(kind, config) {
   switch (kind) {
     case 'compact':
-      return [...valueAppearance,...iconAppearance,...numeric,...secondary,'icon_rgb','icon_rgb_outline','color_background',
-        'name_lines','multiline','secondary_bold','value_background','text_value_size','secondary_swatch_attribute','secondary_swatch_empty_attribute',
+      return [...valueAppearance,...iconAppearance,...numeric,...secondary,'icon_rgb','color_background',
+        'name_lines','multiline','secondary_bold','text_value_size','show_spool_color',
         ...(config.compact_mode === 'value' ? ['value_secondary_entity','value_secondary_text'] : [])];
     case 'square':
       return [...valueAppearance,...iconAppearance,'color_thresholds',...secondary,'art_align','card_only_action','progress_max'];

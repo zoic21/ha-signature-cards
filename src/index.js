@@ -1,3 +1,4 @@
+import {upgradeAppearance} from './appearance.js';
 import {watchControlVisibility} from './visibility.js';
 import { renderCompact, disposeCompact } from "./compact.js";
 import { renderThermostat, disposeThermostat } from "./thermostat.js";
@@ -65,6 +66,7 @@ class SignatureCard extends HTMLElement {
   setConfig(config) {
     const kind = this.constructor.kind;
     validateConfig(config, kind);
+    config = upgradeAppearance(config,kind);
     this._stop();
     this._config = config;
     this._fields = compileTemplates(config);

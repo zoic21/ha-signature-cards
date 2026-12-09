@@ -22,8 +22,8 @@ const compactOptions = {
   fill:['enabled','reference_entity','max'],
   icon_actions:['label','tap_action','hold_action','double_tap_action'],
 };
-const iconFields = new Set(['show_icon','icon_color','icon_opacity','icon_opacity_unavailable','color','icon_rgb',
-  'icon_rgb_outline','color_background','border_color','metric_icon']);
+const iconFields = new Set(['show_icon','icon_color','icon_opacity','dim_unavailable_icon','color','icon_rgb',
+  'color_background','border_color','metric_icon']);
 const asItem = item => typeof item === 'string' ? {entity:item} : item ?? {};
 
 export class FamilyEditor extends ContentEditor {
