@@ -10,6 +10,7 @@ Pour convertir une carte Signature 1.x, repérez son ancien `layout`. Si elle co
 | Signature Thermostat | `custom:signature-thermostat` | Ajout ultérieur |
 | Signature Volet | `custom:signature-cover` | Ajout ultérieur |
 | Signature Humidificateur | `custom:signature-humidifier` | Ajout ultérieur |
+| Signature Imprimante 3D | `custom:signature-printer` | Ajout ultérieur |
 | Signature Carré | `custom:signature-square` | `square` |
 | Signature Pièce | `custom:signature-room` | `room` |
 | Signature Panneau | `custom:signature-panel` | `panel` |
@@ -21,7 +22,7 @@ Pour convertir une carte Signature 1.x, repérez son ancien `layout`. Si elle co
 | Signature Flux | `custom:signature-flow` | `flow` |
 | Signature Hue | `custom:signature-hue` | `preset: hue` |
 
-Les 16 éditeurs s’ouvrent sur **Contenu**. Touchez une activité, une destination, un sous-bouton, une mesure ou un emplacement de flux pour modifier ses réglages. **Apparence** regroupe les réglages visuels de la carte. Pour ouvrir une vue ou une popup depuis un sous-bouton, donnez-lui un nom ou une icône et configurez son appui. L’entité est facultative. Pour modifier un ensemble avancé, comme une planche d’illustrations, ouvrez **Afficher l’éditeur de code** sur la même carte.
+Les 17 éditeurs s’ouvrent sur **Contenu**. Touchez une activité, une destination, un sous-bouton, une mesure ou un emplacement de flux pour modifier ses réglages. **Apparence** regroupe les réglages visuels de la carte. Pour ouvrir une vue ou une popup depuis un sous-bouton, donnez-lui un nom ou une icône et configurez son appui. L’entité est facultative. Pour modifier un ensemble avancé, comme une planche d’illustrations, ouvrez **Afficher l’éditeur de code** sur la même carte.
 
 ## Tuiles et équipements
 
@@ -110,6 +111,57 @@ entity: humidifier.couloir_diffuseur_humidificateur
 name: Diffuseur
 light_entity: light.couloir_diffuseur_lumiere
 ```
+
+### Imprimante 3D
+
+**Signature Imprimante 3D** réunit le suivi et les commandes de l’imprimante sur une carte. Renseignez le capteur d’état d’impression dans **Contenu**, puis ajoutez les capteurs de progression, de température et de couche. Le temps et l’estimation de fin suivent les valeurs communiquées par Home Assistant.
+
+La carte affiche un aperçu si une entité `camera` ou `image` est renseignée. Un appui ouvre la fiche native de l’entité, avec le flux vidéo si la caméra le propose. Pour l’AMS, sélectionnez les capteurs de bobines dans l’ordre des emplacements. La carte lit leurs attributs `type`, `color`, `empty` et `active`. Le capteur d’humidité de l’AMS est facultatif.
+
+Dans **Actions**, configurez Pause, Reprendre et Arrêter avec les actions standard Home Assistant. L’action Arrêter demande une confirmation par défaut. Sélectionnez l’entité de lumière de l’enceinte pour ajouter sa bascule. Les sections et commandes s’affichent selon les entités et actions renseignées.
+
+Exemple à adapter aux identifiants de votre imprimante Bambu Lab.
+
+```yaml
+type: custom:signature-printer
+name: Bambu Lab H2S
+entity: sensor.h2s_print_status
+job_entity: sensor.h2s_task_name
+camera_entity: camera.h2s_camera
+progress_entity: sensor.h2s_print_progress
+remaining_time_entity: sensor.h2s_remaining_time
+end_time_entity: sensor.h2s_end_time
+elapsed_time_entity: sensor.h2s_print_elapsed_time
+nozzle_entity: sensor.h2s_nozzle_temperature
+bed_entity: sensor.h2s_bed_temperature
+chamber_entity: sensor.h2s_chamber_temperature
+layer_entity: sensor.h2s_current_layer
+total_layers_entity: sensor.h2s_total_layer_count
+ams_humidity_entity: sensor.h2s_ams_humidity
+ams_tray_entities:
+  - sensor.h2s_ams_tray_1
+  - sensor.h2s_ams_tray_2
+  - sensor.h2s_ams_tray_3
+  - sensor.h2s_ams_tray_4
+light_entity: light.h2s_chamber_light
+pause_action:
+  action: perform-action
+  perform_action: button.press
+  target:
+    entity_id: button.h2s_pause
+resume_action:
+  action: perform-action
+  perform_action: button.press
+  target:
+    entity_id: button.h2s_resume
+stop_action:
+  action: perform-action
+  perform_action: button.press
+  target:
+    entity_id: button.h2s_stop
+```
+
+Dans une popup Bubble, ajoutez cette carte après l’en-tête de la popup dans sa pile verticale. Renseignez le hash de la popup comme destination de l’action `navigate` de la tuile qui l’ouvre.
 
 ### Jauge
 

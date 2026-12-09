@@ -12,10 +12,12 @@ const words = {
   valueFormat:['Valeurs et libellés','Values and labels'], colors:['Couleurs et icône','Colors and icon'],
   buttonLayout:['Disposition des commandes','Control layout'], reading:['Mesure','Reading'],
   slots:['Emplacements','Slots'], emptySlot:['Inactif','Inactive'],
+  printerProgress:['Suivi de l’impression','Print progress'], printerReadings:['Températures et couche','Temperatures and layer'],
+  printerAms:['Filaments AMS','AMS filaments'],
 };
 const entityLabels = {
   cover:['Volet','Cover'], humidifier:['Humidificateur','Humidifier'], weather:['Entité météo','Weather entity'],
-  wind_rose:['Entité de direction du vent','Wind direction entity'],
+  wind_rose:['Entité de direction du vent','Wind direction entity'], printer:['État de l’impression','Print status'],
 };
 const compactOptions = {
   range:['entity','min','max','step','unit','label','end_value','color'],
@@ -57,6 +59,16 @@ export class FamilyEditor extends ContentEditor {
   overview(main) {
     const kind = this.kind, c = this.config;
     if (['details','thermostat'].includes(kind)) { super.overview(main); return; }
+    if (kind === 'printer') {
+      this.rootForm(main,['entity','job_entity','camera_entity'],{entity:entityLabels.printer[this.host._language]});
+      const groups = [
+        ['printerProgress',['progress_entity','remaining_time_entity','end_time_entity','elapsed_time_entity']],
+        ['printerReadings',['nozzle_entity','bed_entity','chamber_entity','layer_entity','total_layers_entity']],
+        ['printerAms',['ams_humidity_entity','ams_tray_entities']],
+      ];
+      for (const [key,fields] of groups) this.rootForm(this.host._details(main,this.t(key),key),fields);
+      return;
+    }
     const rootFields = [];
     if (!['activities','navigation','flow','gauge'].includes(kind) && (kind !== 'header' || c.entity)) rootFields.push('entity');
     if (kind === 'header') rootFields.push('name');
@@ -107,6 +119,7 @@ export class FamilyEditor extends ContentEditor {
   appearance(main) {
     const kind = this.kind, c = this.config;
     if (['details','thermostat'].includes(kind)) { super.appearance(main); return; }
+    if (kind === 'printer') { this.rootForm(main,['name','icon']); return; }
     const fields = appearanceFields(kind,c);
     const identity = [];
     // The header title is edited on Content alongside the header variant.
@@ -153,6 +166,10 @@ export class FamilyEditor extends ContentEditor {
     const read = () => this.config, save = next => this.host._emit(next);
     if (Object.hasOwn(compactOptions,page)) {
       this.host._nested(main,page,read,save,compactOptions[page]); return;
+    }
+    if (page === 'actions' && this.kind === 'printer') {
+      this.rootForm(main,['pause_action','resume_action','stop_action','light_entity']);
+      return;
     }
     switch (page) {
       case 'slot': this.dataForm(main,'slot'+this.route.index); break;

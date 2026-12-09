@@ -4,6 +4,7 @@ import { renderCompact, disposeCompact } from "./compact.js";
 import { renderThermostat, disposeThermostat } from "./thermostat.js";
 import { renderCover, disposeCover } from "./cover.js";
 import { renderHumidifier, disposeHumidifier } from "./humidifier.js";
+import { renderPrinter, disposePrinter } from "./printer.js";
 import { renderGauge } from "./gauge.js";
 import { renderDetails } from "./details.js";
 import { renderSquare } from "./square.js";
@@ -22,11 +23,11 @@ import { installPin, disposePin } from "./pin.js";
 import { updateReactions, disposeReactions } from "./reactions.js";
 import { cards, cardTag, stubConfig, validateConfig, gridOptions } from "./cards.js";
 
-const renderers = {compact:renderCompact, square:renderSquare, thermostat:renderThermostat, cover:renderCover, humidifier:renderHumidifier, gauge:renderGauge, details:renderDetails, activities:renderActivities,
+const renderers = {compact:renderCompact, square:renderSquare, thermostat:renderThermostat, cover:renderCover, humidifier:renderHumidifier, printer:renderPrinter, gauge:renderGauge, details:renderDetails, activities:renderActivities,
   room:renderRoom, panel:renderPanel, header:renderHeader, navigation:renderNavigation,
   weather:renderWeather, wind_rose:renderWindRose, flow:renderFlow,
   hue:renderHue};
-const disposers = {compact:disposeCompact, thermostat:disposeThermostat, cover:disposeCover, humidifier:disposeHumidifier, activities:disposeActivities, room:disposeTiles, panel:disposeTiles,
+const disposers = {compact:disposeCompact, thermostat:disposeThermostat, cover:disposeCover, humidifier:disposeHumidifier, printer:disposePrinter, activities:disposeActivities, room:disposeTiles, panel:disposeTiles,
   header:disposeStructure, navigation:disposeStructure, weather:disposeWeather, wind_rose:disposeWindRose,
   flow:disposeFlow, hue:disposeEquipment};
 const validEntity = id => typeof id === "string" && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(id);
@@ -99,6 +100,13 @@ class SignatureCard extends HTMLElement {
     const kind = this.constructor.kind;
     if (kind === 'compact' && this._config?.compact_mode === 'metrics') return 2;
     if (kind === 'humidifier') return this._config?.light_entity ? 4 : 2;
+    if (kind === 'printer') {
+      const c = this._config ?? {};
+      return 2 + (c.camera_entity ? 4 : 0) + (c.progress_entity || c.remaining_time_entity ? 2 : 0)
+        + (c.nozzle_entity || c.bed_entity || c.chamber_entity || c.layer_entity || c.total_layers_entity ? 2 : 0)
+        + Math.ceil((c.ams_tray_entities?.length ?? 0) / 2)
+        + (c.pause_action || c.resume_action || c.stop_action || c.light_entity ? 1 : 0);
+    }
     if (kind === 'thermostat') {
       const size = this._config?.variant === 'dial' ? 4 : 2;
       return size + (this._config?.mode_buttons?.length ? 1 : 0);

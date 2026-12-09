@@ -5,7 +5,7 @@ const pools = new WeakMap();
 const recentResults = new WeakMap();
 const resultLifetime = 60_000;
 const resultLimit = 1024;
-const actionKeys = new Set(["tap_action", "hold_action", "double_tap_action", "visibility", "alert_manager", "pin", "reactions"]);
+const actionKeys = new Set(["tap_action", "hold_action", "double_tap_action", "pause_action", "resume_action", "stop_action", "visibility", "alert_manager", "pin", "reactions"]);
 const hasTemplate = value => typeof value === "string" && /{[{%#]/.test(value);
 
 export function compileTemplates(config) {
