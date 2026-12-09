@@ -426,6 +426,13 @@ test('circular thermostat stays half-width and shares the normal temperature and
     assert.equal(frame.width,cover.width);
     assert.ok(frame.height >= 185 && dial.x >= frame.x && dial.x + dial.width <= frame.x + frame.width,
       JSON.stringify({width,frame,dial}));
+    const marksFollowDial = await card.locator('.dial-ticks').evaluate(ticks => {
+      const marks = [...ticks.querySelectorAll('.dial-mark,.dial-orbit')];
+      return marks.length > 1 && marks.every(mark =>
+        mark.offsetWidth === ticks.clientWidth && mark.offsetHeight === ticks.clientHeight &&
+        mark.offsetLeft === 0 && mark.offsetTop === 0);
+    });
+    assert.ok(marksFollowDial, `Graduations and cursor follow the dial at ${width}px`);
   }
   assert.equal((await card.locator('.heading').textContent()).trim(),'AChauffage');
   assert.deepEqual(await card.locator('.dial-bounds span').allTextContents(),['15°','25°']);
