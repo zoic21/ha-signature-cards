@@ -3,6 +3,7 @@ import {setFormValues, renderedFormValues} from './form-values.js';
 import {cardEntityDomains,cardKind,validateConfig} from './cards.js';
 import {options,appearanceFields} from './editor-options.js';
 import {editorStyles} from './editor-styles.js';
+import {ContentEditor} from './content-editor.js';
 import {equipmentLabels, equipmentFields, equipmentChoices} from './equipment-fields.js';
 import './pin-editor.js';
 import './reactions-editor.js';
@@ -53,8 +54,9 @@ function display(config, key) {
     case 'layout': return config.layout ?? 'stacked';
     case 'media_layout': return config.media_layout ?? 'classic';
     case 'mode': return config.mode ?? 'light';
-    case 'min': case 'max': case 'precision':
-      return config[key] ?? (cardKind(config) === 'gauge' ? {min:0,max:100,precision:1}[key] : undefined);
+    case 'precision': return config.precision ?? (['gauge','details'].includes(cardKind(config)) ? 1 : undefined);
+    case 'min': case 'max':
+      return config[key] ?? (cardKind(config) === 'gauge' ? {min:0,max:100}[key] : undefined);
     case 'threshold_background': return config.background !== false;
     case 'transition': return config.transition ?? 'smooth';
     case 'header_buttons': case 'title_size': return config[key] ?? 'standard';
@@ -269,6 +271,8 @@ class SignatureCardEditor extends HTMLElement {
 
   setConfig(config) {
     if (!equal(this._config,config)) {
+      if (this._contentEditor) this._structure = undefined;
+      this._contentEditor = undefined;
       this._draft = this._rangeDraft = this._readingDraft = this._gaugeBoundsDraft = undefined;
     }
     this._config = config;
@@ -281,6 +285,7 @@ class SignatureCardEditor extends HTMLElement {
     this._language = language;
     if (!this._structure) this._render();
     else {
+      this._contentEditor?.refresh();
       for (const {form} of this._forms) form.hass = value;
       this._custom?.forEach(({element}) => { element.hass = value; });
       this._conditionEditors?.forEach(({editor}) => { editor.hass = value; });
@@ -346,7 +351,7 @@ class SignatureCardEditor extends HTMLElement {
     form.computeLabel = schema => fieldLabels[schema.name] ?? schema.label;
     form.addEventListener('value-changed', event => {
       event.stopPropagation();
-      if (event.target !== form || !event.detail?.value) return;
+      if (!form.isConnected || event.target !== form || !event.detail?.value) return;
       const before = read();
       let next = before;
       for (const {name} of form.schema) {
@@ -426,6 +431,7 @@ class SignatureCardEditor extends HTMLElement {
     } else button.textContent = text;
     button.addEventListener('click', action);
     parent.append(button);
+    return button;
   }
 
   _roomMeasurements(parent, read, save, measurements) {
@@ -511,18 +517,13 @@ class SignatureCardEditor extends HTMLElement {
   _list(parent, key, measurements) {
     const nav = key === 'items' && cardKind(this._config) === 'navigation';
     const activities = key === 'items' && !nav;
-    const modes = key === 'mode_buttons';
     const list = this._config[key] || [];
     if (!Array.isArray(list)) return;
     const t = key => labels[key][this._language];
-    const section = modes ? this._details(parent,t(key),key) : document.createElement('section');
-    if (modes) {
-      this._form(section,['mode_entity','mode_state'],() => this._config,next => this._emit(next));
-    } else {
-      const heading = document.createElement('h3');
-      heading.textContent = t(nav ? 'links' : key);
-      section.append(heading); parent.append(section);
-    }
+    const section = document.createElement('section');
+    const heading = document.createElement('h3');
+    heading.textContent = t(nav ? 'links' : key);
+    section.append(heading); parent.append(section);
     const draft = activities && this._draft;
     const indices = Array.from({length:list.length + Number(!!draft)},(_,index) => index)
       .filter(index => !measurements.has(index));
@@ -530,7 +531,7 @@ class SignatureCardEditor extends HTMLElement {
       const fresh = index >= list.length;
       const read = () => asItem(fresh ? this._draft : this._config[key]?.[index]);
       const row = read();
-      const fallback = t(modes ? 'newMode' : nav ? 'newLink' : activities ? 'newItem' : 'newSub');
+      const fallback = t(nav ? 'newLink' : activities ? 'newItem' : 'newSub');
       const group = this._details(section, itemTitle(row,this._hass,fallback), key + index);
       group.firstElementChild.dataset.row = String(index);
       if (fresh) group.open = true;
@@ -544,35 +545,31 @@ class SignatureCardEditor extends HTMLElement {
         if (fresh) this._draft = undefined;
         this._emit({...this._config, [key]:next});
       };
-      if (modes) {
-        this._form(group,['name','state','tap_action'],read,save,{state:t('mode_value')});
-      } else {
-        const kind = cardKind(this._config);
-        const extras = {
-          compact:[['switch','Interrupteur','Switch'],['mode_badge','Badge de mode','Mode badge'],['select','Liste','Select']],
-          square:[['switch','Interrupteur','Switch'],['badge','Badge','Badge']],
-          header:[['metric','Mesure','Reading'],['select','Liste','Select']],
-          room:[['badge','Badge','Badge'],['command','Commande','Command'],['switch','Interrupteur','Switch'],['select','Liste','Select']],
-          panel:[['badge','Badge','Badge'],['command','Commande','Command'],['switch','Interrupteur','Switch'],['select','Liste','Select']],
-        };
-        const fields = nav ? ['destination_mode',...(display(row,'destination_mode') === 'navigate' ? ['path'] : []),'entity']
-          : activities ? ['entity','control'] : ['entity',['type',[choices.type[0],...(extras[kind] || [])]],'show_state'];
-        this._form(group, fields, read, save);
-        const appearance = this._details(group,t('appearance'),key+index+'appearance');
-        if (nav || activities) this._form(appearance,activities ? ['name','icon','image_url','secondary_text'] : ['name','icon'],read,save);
-        if (activities) this._visibility(group,key+index,read,save,true);
-        if (!nav && !activities) {
-          this._form(appearance,['name','icon','show_name','show_icon','show_background','color','icon_color','background',
-            ...(['compact','header'].includes(kind) ? ['opacity'] : []),
-            'attribute','precision','fixed_precision','numeric_only',
-            ...(kind === 'header' ? ['badge_start','badge_end','badge_start_color','badge_end_color','feedback_entity','feedback_seconds','feedback_color'] : []),
-            ...(kind === 'compact' ? ['group_name','image_url','width','subtitle','border_color'] : []),
-            ...(kind === 'panel' ? ['active','disabled'] : [])],read,save);
-          this._thresholds(appearance,key+index,read,save);
-          this._visibility(group,key+index,read,save);
-        }
-        this._form(this._details(group,t('actions'),key + index + 'actions'), nav && display(row,'destination_mode') === 'navigate' ? actions.slice(1) : actions, read, save);
+      const kind = cardKind(this._config);
+      const extras = {
+        compact:[['switch','Interrupteur','Switch'],['mode_badge','Badge de mode','Mode badge'],['select','Liste','Select']],
+        square:[['switch','Interrupteur','Switch'],['badge','Badge','Badge']],
+        header:[['metric','Mesure','Reading'],['select','Liste','Select']],
+        room:[['badge','Badge','Badge'],['command','Commande','Command'],['switch','Interrupteur','Switch'],['select','Liste','Select']],
+        panel:[['badge','Badge','Badge'],['command','Commande','Command'],['switch','Interrupteur','Switch'],['select','Liste','Select']],
+      };
+      const fields = nav ? ['destination_mode',...(display(row,'destination_mode') === 'navigate' ? ['path'] : []),'entity']
+        : activities ? ['entity','control'] : ['entity',['type',[choices.type[0],...(extras[kind] || [])]],'show_state'];
+      this._form(group, fields, read, save);
+      const appearance = this._details(group,t('appearance'),key+index+'appearance');
+      if (nav || activities) this._form(appearance,activities ? ['name','icon','image_url','secondary_text'] : ['name','icon'],read,save);
+      if (activities) this._visibility(group,key+index,read,save,true);
+      if (!nav && !activities) {
+        this._form(appearance,['name','icon','show_name','show_icon','show_background','color','icon_color','background',
+          ...(['compact','header'].includes(kind) ? ['opacity'] : []),
+          'attribute','precision','fixed_precision','numeric_only',
+          ...(kind === 'header' ? ['badge_start','badge_end','badge_start_color','badge_end_color','feedback_entity','feedback_seconds','feedback_color'] : []),
+          ...(kind === 'compact' ? ['group_name','image_url','width','subtitle','border_color'] : []),
+          ...(kind === 'panel' ? ['active','disabled'] : [])],read,save);
+        this._thresholds(appearance,key+index,read,save);
+        this._visibility(group,key+index,read,save);
       }
+      this._form(this._details(group,t('actions'),key + index + 'actions'), nav && display(row,'destination_mode') === 'navigate' ? actions.slice(1) : actions, read, save);
       const bar = document.createElement('div'); bar.className = 'tools'; group.append(bar);
       const change = direction => {
         if (fresh) { this._draft = undefined; this._render(); return; }
@@ -590,7 +587,7 @@ class SignatureCardEditor extends HTMLElement {
       }
       this._button(bar,t('remove'),() => change(0),{icon:'mdi:delete-outline'});
     }
-    this._button(section,t(modes ? 'addMode' : nav ? 'addLink' : activities ? 'addItem' : 'addSub'),() => {
+    this._button(section,t(nav ? 'addLink' : activities ? 'addItem' : 'addSub'),() => {
       if (activities) {
         this._draft = {};
         this._render();
@@ -759,13 +756,22 @@ class SignatureCardEditor extends HTMLElement {
     if (!customElements.get('ha-form')) { this._loadForm(); return; }
     const config = this._config;
     const kind = cardKind(config);
+    if (kind === 'details' || kind === 'thermostat') {
+      this._contentEditor ??= new ContentEditor(this);
+      const content = this._contentEditor;
+      const body = this._editorBody(content.structure(kind));
+      if (body) content.build(body,kind,key => labels[key][this._language],
+        (row,fallback) => itemTitle(row,this._hass,fallback));
+      this._refreshForms();
+      content.refresh();
+      return;
+    }
     const activities = kind === 'activities';
     const nav = kind === 'navigation';
-    const modes = kind === 'thermostat';
-    const listKey = modes ? 'mode_buttons' : activities || nav ? 'items' : 'sub_buttons';
+    const listKey = activities || nav ? 'items' : 'sub_buttons';
     const dataView = ['weather','wind_rose','flow'].includes(kind);
     if (!activities) this._draft = undefined;
-    if (!['details','gauge'].includes(kind)) this._readingDraft = undefined;
+    if (kind !== 'gauge') this._readingDraft = undefined;
     const list = config[listKey];
     const measurements = new Map();
     if (kind === 'room' && Array.isArray(list)) {
@@ -776,7 +782,7 @@ class SignatureCardEditor extends HTMLElement {
     }
     const activityStructure = item => activities && visibilityPreset(item?.visibility) === 'custom';
     const fields = appearanceFields(kind,config);
-    const showPin = ['compact','header','panel','thermostat','cover','humidifier'].includes(kind) || config.pin != null;
+    const showPin = ['compact','header','panel','cover','humidifier'].includes(kind) || config.pin != null;
     const showReactions = ['header','navigation'].includes(kind) || config.reactions != null;
     const structure = JSON.stringify([this._language, kind, config.mode,
       fields, showPin, showReactions, kind === 'header' && !!config.entity,
@@ -785,32 +791,20 @@ class SignatureCardEditor extends HTMLElement {
         nav && !!row?.tap_action && row.tap_action.action !== 'navigate',isTemplate(row?.icon),row?.color_thresholds?.values?.length,measurements.get(index)]) : typeof list,
       this._draft && activityStructure(this._draft),
       kind === 'gauge' && config.information?.length,
-      ['details','gauge'].includes(kind) && config.sections?.map(section => [section.items.length,!!section.name]),
+      kind === 'gauge' && config.sections?.map(section => [section.items.length,!!section.name]),
       this._readingDraft?.key]);
     const read = () => this._config;
     const save = next => this._emit(next);
-    if (this._structure !== structure) {
-      this._open = new Set([...this.shadowRoot.querySelectorAll('details[open]')].map(el => el.dataset.key));
-      this._structure = structure;
-      this._forms = [];
-      this._custom = [];
-      this._conditionEditors = [];
-      this._readingTitles = [];
-      this._gaugeBoundsError = undefined;
-      const style = document.createElement('style');
-      style.textContent = editorStyles;
-      const body = document.createElement('div');
-      this.shadowRoot.replaceChildren(style,body);
+    const body = this._editorBody(structure);
+    if (body) {
       const t = key => labels[key][this._language];
       const essentials = [];
-      if (!activities && !nav && !['flow','details'].includes(kind) && (kind !== 'header' || config.entity)) essentials.push('entity');
+      if (!activities && !nav && kind !== 'flow' && (kind !== 'header' || config.entity)) essentials.push('entity');
       if (kind === 'header') essentials.push('name');
-      if (kind === 'thermostat' || kind === 'cover') essentials.push('automation_entity');
-      if (modes) essentials.push(['variant', [['ruler','Réglette','Ruler'],['dial','Cadran circulaire','Circular dial']]],'climate_controls');
+      if (kind === 'cover') essentials.push('automation_entity');
       if (kind === 'cover') essentials.push(['variant', [['ruler','Réglette','Ruler'],['illustrated','Volet illustré','Illustrated cover']]]);
       if (kind === 'humidifier') essentials.push('light_entity');
       if (kind === 'gauge') essentials.push('precision','unit','label');
-      if (kind === 'details') essentials.push('name','precision');
       if (kind === 'compact') essentials.push('compact_mode','controls');
       if (kind === 'square') essentials.push('square_mode');
       const extras = equipmentFields(kind, config);
@@ -821,25 +815,22 @@ class SignatureCardEditor extends HTMLElement {
         const readings = this._details(body,t('gaugeReadings'),'gauge-readings');
         this._readingList(readings,'information',() => read().information ?? [],information => save({...read(),information}),true);
       }
-      if (kind === 'details') this._readingSections(body,read,save);
       if (kind === 'room') this._roomMeasurements(body,read,save,measurements);
       if (dataView) this._component(body,'signature-data-editor');
-      const usesButtons = !dataView && !['thermostat','cover','humidifier','gauge','details'].includes(kind) && (kind !== 'hue' || config.mode === 'animation');
+      const usesButtons = !dataView && !['cover','humidifier','gauge'].includes(kind) && (kind !== 'hue' || config.mode === 'animation');
       if (usesButtons) this._list(body,listKey,measurements);
 
       const groups = document.createElement('div');
       groups.className = 'editor-options';
       body.append(groups);
-      if (modes) this._list(groups,listKey,measurements);
       const appearance = this._details(groups,t('appearance'),'appearance','mdi:palette-outline');
-      const identity = ['header','details'].includes(kind) ? [] : ['name'];
+      const identity = kind === 'header' ? [] : ['name'];
       if (!dataView && !activities && !nav && !(kind === 'hue' && config.mode === 'scene')) identity.push('icon');
       if (kind === 'cover') identity.push('subtitle');
       const displayFields = [...identity,...fields.filter(name => name !== 'color_thresholds')];
       if (kind === 'room') displayFields.push(...extras);
       if (kind === 'compact') displayFields.push('value_style');
       if (kind === 'gauge') displayFields.push('subtitle','color','attribute');
-      if (kind === 'details') displayFields.push('color');
       if (kind === 'square') displayFields.push('auto_height');
       this._form(appearance,displayFields,read,save,{name:this._language ? 'Display name (optional)' : 'Nom affiché (facultatif)'});
       if (fields.includes('color_thresholds')) this._thresholds(appearance,kind,read,save);
@@ -847,8 +838,8 @@ class SignatureCardEditor extends HTMLElement {
 
       const advanced = this._details(groups,t('advanced'),'advanced','mdi:tune-variant');
       this._form(advanced,activities ? ['hide_empty','alert_badge'] : ['alert_badge'],read,save);
-      if (!activities && !nav && kind !== 'details') this._form(this._details(advanced,t('actions'),'actions'),['panel','gauge'].includes(kind) ? [...actions,'value_tap_action'] : actions,read,save);
-      if (kind === 'thermostat' || kind === 'cover') this._nested(advanced,'mode_badge',kind,read,save,['state','tap_action']);
+      if (!activities && !nav) this._form(this._details(advanced,t('actions'),'actions'),['panel','gauge'].includes(kind) ? [...actions,'value_tap_action'] : actions,read,save);
+      if (kind === 'cover') this._nested(advanced,'mode_badge',kind,read,save,['state','tap_action']);
       if (kind === 'gauge') {
         this._nested(advanced,'badge',kind,read,save,['entity','name','color','tap_action']);
         this._readingSections(advanced,read,save);
@@ -871,6 +862,32 @@ class SignatureCardEditor extends HTMLElement {
         make();
       }
     }
+    this._refreshForms();
+    this._refreshConditions();
+    if (this._gaugeBoundsError) this._gaugeBoundsError.hidden = !this._gaugeBoundsDraft;
+    for (const {summary,title} of this._readingTitles) summary.textContent = title();
+    for (const summary of this.shadowRoot.querySelectorAll('summary[data-row]')) {
+      const row = asItem(list?.[Number(summary.dataset.row)] || this._draft);
+      summary.textContent = itemTitle(row,this._hass,labels[nav ? 'newLink' : activities ? 'newItem' : 'newSub'][this._language]);
+      summary.title = summary.textContent;
+    }
+  }
+  _editorBody(structure) {
+    if (this._structure === structure) return;
+    this._open = new Set([...this.shadowRoot.querySelectorAll('details[open]')].map(el => el.dataset.key));
+    this._structure = structure;
+    this._forms = [];
+    this._custom = [];
+    this._conditionEditors = [];
+    this._readingTitles = [];
+    this._gaugeBoundsError = undefined;
+    const style = document.createElement('style');
+    style.textContent = editorStyles;
+    const body = document.createElement('div');
+    this.shadowRoot.replaceChildren(style,body);
+    return body;
+  }
+  _refreshForms() {
     for (const {form,read} of this._forms) {
       const data = {};
       const source = read();
@@ -881,14 +898,6 @@ class SignatureCardEditor extends HTMLElement {
       setFormValues(form, data);
     }
     this._refreshCustom();
-    this._refreshConditions();
-    if (this._gaugeBoundsError) this._gaugeBoundsError.hidden = !this._gaugeBoundsDraft;
-    for (const {summary,title} of this._readingTitles) summary.textContent = title();
-    for (const summary of this.shadowRoot.querySelectorAll('summary[data-row]')) {
-      const row = asItem(list?.[Number(summary.dataset.row)] || this._draft);
-      summary.textContent = itemTitle(row,this._hass,labels[modes ? 'newMode' : nav ? 'newLink' : activities ? 'newItem' : 'newSub'][this._language]);
-      summary.title = summary.textContent;
-    }
   }
   _refreshCustom() {
     this._custom?.forEach(({element,option}) => {

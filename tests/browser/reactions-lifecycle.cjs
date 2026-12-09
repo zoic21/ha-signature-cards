@@ -152,15 +152,31 @@ test('the card picker opens and saves the dedicated editors', {skip:!source}, as
       document.body.append(editor);
       let config;
       editor.addEventListener('config-changed',event => { config = event.detail.config; });
+      const root = editor.shadowRoot;
+      const contentEditor = root.querySelector('.content-tabs') != null;
+      const openPage = key => root.querySelector('[data-focus="'+key+'"]').click();
+      if (contentEditor) openPage('appearance');
       const forms = [...editor.shadowRoot.querySelectorAll('ha-form')];
       const fields = forms.flatMap(form => form.schema.map(field => field.name));
       const form = forms.find(form => !form.closest('section') && form.schema.some(field => field.name === 'name'));
       form.dispatchEvent(new CustomEvent('value-changed',
         {detail:{value:{...form.data,name:'Renamed'}},bubbles:true,composed:true}));
+      if (contentEditor) {
+        openPage('content');
+        if (entry.type === 'signature-thermostat') {
+          openPage('mode_badge');
+          for (const f of root.querySelectorAll('ha-form')) fields.push(...f.schema.map(field=>field.name));
+          root.querySelector('.content-back').click();
+        }
+      }
       for (const option of ['pin','reactions']) {
-        const group=editor.shadowRoot.querySelector('details[data-key="'+option+'"]');
-        group.open=true;group.dispatchEvent(new Event('toggle'));
-        if(!group.querySelector('signature-'+option+'-editor'))throw Error('Missing '+option);
+        if (contentEditor) openPage(option);
+        else {
+          const group=root.querySelector('details[data-key="'+option+'"]');
+          group.open=true;group.dispatchEvent(new Event('toggle'));
+        }
+        if(!root.querySelector('signature-'+option+'-editor'))throw Error('Missing '+option);
+        if (contentEditor) root.querySelector('.content-back').click();
       }
       cards.push({
         type:entry.type, name:entry.name, rendered, fields,
