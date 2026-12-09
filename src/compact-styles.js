@@ -134,7 +134,8 @@ input[type=range] { width:clamp(50px,15vw,80px); margin:0; accent-color:var(--ac
 .has-range .range-error { color:var(--error-color);font-size:var(--signature-caption-font-size,12px) }
 .has-range .subs { display:flex;flex-direction:column;align-items:stretch;width:100%;margin:0 }
 .has-range .lane:not([hidden]) { width:100% }
-.has-range .lane:first-child:not([hidden]) { display:flex;justify-content:flex-end }
+.has-range .lane:first-child:not([hidden]) { justify-content:flex-end }
+.has-range .lane:first-child:not([hidden]):has(> :only-child) { display:flex }
 .has-range .range-input::-webkit-slider-runnable-track { height:6px;border-radius:6px;background:linear-gradient(to right,currentColor var(--range-fill),var(--divider-color) var(--range-fill)) }
 .has-range .range-input::-webkit-slider-thumb { appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;background:var(--signature-switch-thumb-color,#fff);box-shadow:0 1px 5px #0003 }
 .has-range .range-input::-moz-range-track { height:6px;border-radius:6px;background:var(--divider-color) }

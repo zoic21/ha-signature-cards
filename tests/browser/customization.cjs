@@ -49,6 +49,36 @@ test('icon gestures, options and a terminal range value survive state changes', 
   assert.equal(await first.locator('output').innerText(),'Auto');
 });
 
+test('a range card keeps a three-button first group in equal columns', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  await page.setContent('<signature-compact style="width:280px"></signature-compact>');
+  await page.addScriptTag({path:path.resolve(__dirname,'../../dist/ha-signature-cards.js'),type:'module'});
+  await page.evaluate(() => {
+    const card = document.querySelector('signature-compact');
+    const entity = 'input_text.target';
+    card.setConfig({
+      type:'custom:signature-compact', entity, sub_button_columns:3,
+      range:{entity,min:5,max:20,step:5},
+      sub_buttons:['Tomorrow','In 2 days','In 3 days'].map(name => ({name,group_name:'days'})),
+    });
+    card.hass = {connection:{},states:{[entity]:{entity_id:entity,state:'10',attributes:{}}}};
+  });
+  const row = page.locator('.lane');
+  const {columns, buttons} = await row.evaluate(lane => ({
+    columns:getComputedStyle(lane).display,
+    buttons:[...lane.children].map(button => {
+      const {top,width} = button.getBoundingClientRect();
+      return {top,width};
+    }),
+  }));
+  assert.equal(columns,'grid');
+  assert.equal(buttons.length,3);
+  for (const button of buttons.slice(1)) {
+    assert.equal(button.top,buttons[0].top);
+    assert.equal(button.width,buttons[0].width);
+  }
+});
+
 test('two cards share a template subscription and show a sub-button on the first true result', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
   await page.setContent('<signature-compact></signature-compact><signature-compact></signature-compact>');
