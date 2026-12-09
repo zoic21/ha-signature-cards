@@ -198,11 +198,13 @@ function customReading(input, unit) {
   return match ? {value:match[1].trim(), unit:match[2]} : {value:raw, unit:''};
 }
 function formatStatistic(hass, spec, raw) {
+  if (raw === null) return {value:'—', unit:''};
   const digits = Math.max(0,Math.min(6,Math.trunc(numericValue(spec.decimals) ?? 2)));
-  const value = raw === null ? '—' : new Intl.NumberFormat(hass.locale?.language || hass.language, {
+  const displayValue = Math.abs(raw) < 0.5 / 10 ** digits ? 0 : raw;
+  const value = new Intl.NumberFormat(hass.locale?.language || hass.language, {
     minimumFractionDigits:digits, maximumFractionDigits:digits
-  }).format(raw);
-  return {value,unit:raw === null ? '' : spec.unit || ''};
+  }).format(displayValue);
+  return {value,unit:spec.unit || ''};
 }
 function paintMetric(row, v, item, changes) {
   const {hass} = v;
