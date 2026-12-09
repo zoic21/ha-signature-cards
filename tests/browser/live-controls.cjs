@@ -360,6 +360,11 @@ test('thermostat climate controls keep the ruler and follow reported HVAC and fa
   assert.equal(await fan.locator('output').textContent(),'Faible');
   assert.equal(await card.locator('.mode-badge').textContent(),'A');
 
+  const fill = button => button.evaluate(el => getComputedStyle(el, '::before').backgroundColor);
+  assert.notEqual(await fill(off),'rgba(0, 0, 0, 0)');
+  assert.equal(await fill(off),await fill(heat));
+  assert.notEqual(await fill(cool),await fill(off));
+
   for (const width of [145, 210, 320, 420]) {
     await card.evaluate((element,width) => { element.style.width = width + 'px'; },width);
     assert.ok(await hvac.evaluate(hvac => {
@@ -387,6 +392,8 @@ test('thermostat climate controls keep the ruler and follow reported HVAC and fa
   assert.equal(await cool.getAttribute('aria-pressed'),'true');
   await report('heat','high');
   assert.equal(await heat.getAttribute('aria-pressed'),'true');
+  assert.equal(await fill(cool),await fill(off));
+  assert.notEqual(await fill(heat),await fill(off));
   await off.click();
   await report('off','high');
   assert.equal(await off.getAttribute('aria-pressed'),'true');
@@ -829,6 +836,22 @@ test('Gauge actions open the meter and secondary entity dialogs independently', 
   const host = page.locator('signature-gauge');
   const meter = host.getByRole('meter',{name:'Modulation demandée'});
   assert.equal(await meter.getAttribute('aria-valuetext'),'28,3 %');
+  for (const width of [230, 320, 525]) {
+    await page.setViewportSize({width,height:680});
+    const layout = await host.locator('.measurements').evaluate(strip => {
+      const names = [...strip.querySelectorAll('dt')];
+      const readings = [...strip.querySelectorAll('dd')];
+      return {
+        labelWraps:names[1].getBoundingClientRect().height > names[0].getBoundingClientRect().height,
+        aligned:new Set(readings.map(reading => reading.firstElementChild.getBoundingClientRect().bottom)).size === 1,
+        smallerUnits:readings.every(reading =>
+          parseFloat(getComputedStyle(reading.querySelector('.unit')).fontSize) < parseFloat(getComputedStyle(reading).fontSize)),
+      };
+    });
+    if (width === 230) assert.equal(layout.labelWraps,true);
+    assert.ok(layout.aligned && layout.smallerUnits, `readings align with smaller units at ${width}px`);
+  }
+  await page.setViewportSize({width:320,height:680});
   await host.getByRole('button',{name:'Modulation demandée · 28,3 %'}).click();
   await host.getByRole('button',{name:'Départ · 55,5 °C'}).click();
   await host.getByRole('button',{name:'Cible chauffage · 55 °C'}).press('Enter');

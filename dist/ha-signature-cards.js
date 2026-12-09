@@ -299,29 +299,40 @@ ha-card[data-state=idle] { --device-tone:light-dark(#267060,#75b9a7) }
 ${ht} { position:relative; isolation:isolate; --mdc-icon-size:16px }
 ${ht}::before {
   content:""; position:absolute; inset:0 4px; z-index:-1;
-  box-sizing:border-box; max-width:36px; height:32px; margin:auto; border-radius:9px; background:var(--control-surface);
+  box-sizing:border-box; max-width:36px; height:32px; margin:auto;
+  border-radius:var(--climate-control-radius,9px); background:var(--control-surface);
 }
 ${ht}:active { background:transparent }
 ${ht}:active::before { background:color-mix(in srgb,var(--ink) 11%,var(--surface)) }
 ${ht} ha-icon { transform:none }
-ha-card:has(.climate-footer:not([hidden])) { --climate-control-size:38px; padding-bottom:6px }
+ha-card:has(.climate-footer:not([hidden])) {
+  --climate-control-size:38px;
+  --climate-control-radius:var(--signature-control-border-radius,11px);
+  --control-surface:var(--signature-control-background,color-mix(in srgb,var(--ink) 5%,var(--surface)));
+  padding-bottom:6px;
+}
 ha-card:not([data-dial]):has(.climate-footer:not([hidden])) :is(.controls,.step) {
   min-height:var(--climate-control-size);
 }
 ha-card:not([data-dial]):has(.climate-footer:not([hidden])) .scale { height:32px }
 .climate-footer { margin-inline:4px; --climate-line:color-mix(in srgb,var(--ink) 10%,var(--surface)) }
-.hvac-modes { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); border-bottom:1px solid var(--climate-line) }
+.hvac-modes { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:4px }
 .hvac-mode-button {
-  position:relative; display:flex; flex-wrap:wrap; align-content:center; align-items:center;
-  justify-content:center; gap:0 5px; min-height:var(--climate-control-size); padding:3px 1px; border-radius:8px;
+  position:relative; isolation:isolate; display:flex; flex-wrap:wrap; align-content:center; align-items:center;
+  justify-content:center; gap:0 5px; min-height:var(--climate-control-size); padding:3px 1px;
+  color:var(--quiet); border-radius:var(--climate-control-radius);
   font-size:var(--signature-caption-font-size,12px); font-weight:var(--signature-font-weight-semibold,600);
   overflow-wrap:anywhere; --mdc-icon-size:15px; --hvac-tone:var(--quiet);
+}
+.hvac-mode-button::before {
+  content:""; position:absolute; inset:3px 0; z-index:-1;
+  border-radius:inherit; background:var(--control-surface);
 }
 .hvac-mode-button[data-mode=cool] { --hvac-tone:var(--cooling-tone) }
 .hvac-mode-button[data-mode=heat] { --hvac-tone:var(--heating-tone) }
 .hvac-mode-button[aria-pressed=true] { color:var(--hvac-tone) }
-.hvac-mode-button[aria-pressed=true]::after {
-  content:""; position:absolute; inset:auto 17% -1px; height:2px; border-radius:2px; background:currentColor;
+.hvac-mode-button[aria-pressed=true]::before {
+  background:color-mix(in srgb,var(--hvac-tone) 17%,var(--surface));
 }
 .fan-footer { display:flex; align-items:center; justify-content:space-between; gap:5px 8px; margin-top:4px }
 .fan-footer[data-disabled] { opacity:.55 }
@@ -332,7 +343,7 @@ ha-card:not([data-dial]):has(.climate-footer:not([hidden])) .scale { height:32px
 .fan-stepper {
   display:grid; grid-template-columns:var(--climate-control-size) minmax(0,1fr) var(--climate-control-size);
   align-items:center; min-width:0;
-  border-radius:11px; background:color-mix(in srgb,var(--ink) 5%,var(--surface));
+  border-radius:var(--climate-control-radius); background:var(--control-surface);
 }
 .fan-step { min-height:var(--climate-control-size); border-radius:8px; color:var(--quiet); --mdc-icon-size:15px }
 .fan-level {
@@ -433,6 +444,7 @@ ha-card[data-dial] {
 }
 @media(forced-colors:active) {
   .mode-button[aria-pressed=true] span { border:1px solid ButtonText }
+  .hvac-mode-button[aria-pressed=true]::before { border:1px solid Highlight }
   .dial-scale .dial-input { opacity:0 }
   .dial-knob { border-color:Highlight; background:Canvas; box-shadow:none }
   ${ht}::before { border:1px solid ButtonText }
@@ -657,15 +669,19 @@ button.badge:focus-visible { outline:2px solid var(--primary-color,#2196f3) }
   width:74%; margin:-23px auto 0; overflow-wrap:anywhere;
 }
 .measurements {
-  display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr);
-  margin:2px 0 0; padding:7px 4px; gap:4px; text-align:center;
+  display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); grid-template-rows:auto auto;
+  margin:2px 0 0; padding:7px 4px; gap:3px 4px; text-align:center;
   border-radius:var(--signature-icon-border-radius,11px);
   background:color-mix(in srgb,var(--ink) 5%,var(--surface));
 }
-.measurements > div { position:relative; min-width:0 }
+.measurements > div { position:relative; display:grid; grid-row:span 2; grid-template-rows:subgrid; min-width:0 }
 .measurement-name,.measurement-value { margin:0; line-height:1.2 }
-.measurement-value { margin-top:3px; font-size:14px; font-weight:var(--signature-font-weight-semibold,600); overflow-wrap:anywhere }
-.measurement-value .unit { font-size:.78em }
+.measurement-name { align-self:end }
+.measurement-value {
+  font-size:var(--signature-value-unit-font-size,16px);
+  font-weight:var(--signature-font-weight-semibold,600); overflow-wrap:anywhere;
+}
+.measurement-value .unit { font-size:var(--signature-caption-font-size,12px) }
 `,Pa=new WeakMap,ui=t=>t&&(t.action??t)!=="none";function Fa(t,e){if(ui(e))return f("button","measure-action",t)}function ja(t,e,n,i,a,r,o){t&&(t.setAttribute("aria-label",[r,o].filter(Boolean).join(" · ")),ee(t,e,n,i,{tap_action:a}))}function Rs(t,e){let n=f("style");n.textContent=Is;let i=f("ha-card");t.replaceChildren(n,i);let a=f("div","heading",i),r=[e.tap_action,e.hold_action,e.double_tap_action].some(ui),o=f(r?"button":"div","identity",a),s=f("span","icon",o),l=U("mdi:gauge");s.append(l);let c=f("span",null,o),d=f("span","name",c),h=f("span","subtitle",c),p=f(ui(e.badge?.tap_action)?"button":"span","badge",a),m=f("div","gauge-area",i),y=f("div","gauge",m),x=Fa(m,e.value_tap_action),g=f("div","face",y),{paintDial:v}=nn(g),k=f("div","reading",g),z=f("span","label",k),M=f("div","number",k),A=f("span",null,M),S=f("span","unit",M),E=f("div","bounds",y),u=f("span",null,E),N=f("span",null,E),b=f("dl","measurements",i),T=(e.information??[]).map(C=>{let L=f("div",null,b),P=f("dt","measurement-name",L),W=f("dd","measurement-value",L);return{description:P,value:f("span",null,W),unit:f("span","unit",W),action:Fa(L,C.tap_action)}});b.hidden=!T.length;let w=dn(i,e.sections??[]);return{config:e,card:i,identity:o,icon:s,glyph:l,name:d,subtitle:h,badge:p,gauge:y,paintDial:v,label:z,value:A,unit:S,lower:u,upper:N,gaugeAction:x,measurements:T,sections:w}}function Ia(t,e,n,i){let a=Ne(e,n.entity,n.attribute,i,n.fixed_precision);F(t.value,a.numeric?a.value:"—");let r=a.numeric?n.unit??a.unit:"";return F(t.unit,r),r}function Ra(t,e,n,i){let a=Pa.get(t);(!a||a.config!==i)&&(a=Rs(t,i),Pa.set(t,a));let r=n.states[e.entity],o=r?.attributes.friendly_name??e.entity,s=(n.language||n.locale?.language||"").startsWith("fr"),l=e.name||o||(s?"Jauge":"Gauge"),c=e.label||o||l;a.card.style.setProperty("--tone",K(e.color)),a.glyph.icon=e.icon||r?.attributes.icon||"mdi:gauge",F(a.name,l),F(a.subtitle,e.subtitle),a.subtitle.hidden=!e.subtitle,a.icon.querySelector(".signature-alert-badge")?.remove();let d=me(n,e);d&&a.icon.append(d),a.identity.localName==="button"&&ee(a.identity,n,t.host,e.entity,e);let h=e.badge,p=h?.name||(h?.entity?Le(n,h.entity):"");F(a.badge,p),a.badge.hidden=!p,a.badge.style.setProperty("--badge-tone",K(h?.color,"var(--quiet)")),a.badge.localName==="button"&&ee(a.badge,n,t.host,h.entity??e.entity,h);let{min:m=0,max:y=100,precision:x=1}=e,g=e.attribute?r?.attributes[e.attribute]:r?.state,v=V(g),k=v===null?null:Math.max(0,Math.min(1,(v-m)/(y-m)));a.paintDial(k||null),F(a.label,c);let z=Ia(a,n,e,x),M=[a.value.textContent,z].filter(Boolean).join(" ");ja(a.gaugeAction,n,t.host,e.entity,e.value_tap_action,c,M);let A=e.unit??(e.attribute?"":r?.attributes.unit_of_measurement??""),S=new Intl.NumberFormat(n.locale?.language||n.language,{maximumFractionDigits:6}),E=u=>[S.format(u),A].filter(Boolean).join(" ");if(F(a.lower,E(m)),F(a.upper,E(y)),v===null)for(let u of["role","aria-label","aria-valuemin","aria-valuemax","aria-valuenow","aria-valuetext"])a.gauge.removeAttribute(u);else a.gauge.setAttribute("role","meter"),a.gauge.setAttribute("aria-label",c),a.gauge.setAttribute("aria-valuemin",m),a.gauge.setAttribute("aria-valuemax",y),a.gauge.setAttribute("aria-valuenow",Math.max(m,Math.min(y,v))),a.gauge.setAttribute("aria-valuetext",M);a.measurements.forEach((u,N)=>{let b=e.information[N],T=b.name||n.states[b.entity]?.attributes.friendly_name||b.entity;F(u.description,T);let w=Ia(u,n,b,b.precision??x),C=[u.value.textContent,w].filter(Boolean).join(" ");ja(u.action,n,t.host,b.entity,b.tap_action,T,C)}),un(a.sections,e,n,t.host)}var Bs=cn+`
 .details-heading { display:flex; align-items:center; gap:8px; min-width:0 }
 .details-name {
