@@ -19,6 +19,7 @@ button,input { font:inherit; color:inherit }
 button { min-width:0; border:0; background:transparent; padding:0; cursor:pointer }
 button:disabled { opacity:.42; cursor:default }
 button:focus-visible,.scale:has(input:focus-visible) { outline:2px solid var(--primary-color,#2196f3); outline-offset:-2px; border-radius:8px }
+.heading-row { display:grid; position:relative; min-width:0 }
 .heading { display:flex; align-items:center; gap:7px; padding-inline:3px; min-height:25px; text-align:start }
 .name { min-width:0; white-space:normal; overflow-wrap:anywhere; line-height:1.15; font-size:var(--signature-name-font-size,13px); font-weight:var(--signature-font-weight-semibold,600) }
 .icon-box { position:relative; flex:none }
@@ -33,6 +34,10 @@ button:focus-visible,.scale:has(input:focus-visible) { outline:2px solid var(--p
   background:var(--surface); color:var(--quiet); box-shadow:0 0 0 1px var(--quiet);
 }
 .mode-badge[data-auto=true] { background:#76bf89; color:#14251a; box-shadow:none }
+.mode-toggle {
+  position:absolute; z-index:1; inset-inline-start:0; top:50%; transform:translateY(-50%);
+  width:34px; height:min(38px, 100%); border-radius:8px;
+}
 .controls { display:grid; align-items:center; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); min-height:44px }
 .step { min-height:44px; display:grid; place-items:center; border-radius:10px; color:var(--quiet); --mdc-icon-size:13px }
 .step:active { background:color-mix(in srgb,var(--ink) 7%,transparent) }

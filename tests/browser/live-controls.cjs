@@ -26,7 +26,13 @@ async function dashboard(t) {
       'media_player.lounge':make('media_player.lounge','playing',{media_title:'Concert',supported_features:16389,volume_level:.4,
         media_position:60,media_duration:150,media_position_updated_at:new Date(Date.now()-65000).toISOString()}),
     };
-    const hass={states,user:{id:'qa'},connection:{},language:'fr'};
+    const templates = new Map();
+    const connection = {subscribeMessage(callback, {template}) {
+      templates.set(template, callback);
+      return Promise.resolve(() => templates.delete(template));
+    }};
+    const hass={states,user:{id:'qa'},connection,language:'fr'};
+    window.templateResult = (template, result) => templates.get(template)({result});
     window.mount = config => {
       const tag = config.type.slice(7);
       if (host?.localName !== tag) {
@@ -271,6 +277,37 @@ test('thermostat mode buttons dispatch their configured actions and follow repor
   await page.evaluate(entity => window.state(entity,'unavailable',{}),entity);
   assert.equal(await manual.isDisabled(),true);
   assert.equal(await auto.isDisabled(),true);
+});
+
+test('thermostat and cover badges follow the reported mode and toggle independently of the heading', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  const template = '{{ states("input_select.mode") }}';
+  const fixtures = [
+    ['cover', 'cover.lounge', {action:'call-service', service:'script.toggle_cover_mode'}],
+    ['thermostat', 'climate.lounge', {action:'call-service', service:'script.toggle_climate_mode'}],
+  ];
+  for (const [kind, entity, action] of fixtures) {
+    const card = page.locator(`signature-${kind}`);
+    const badge = card.locator('.mode-badge');
+    await page.evaluate(({kind, entity, action, template}) => {
+      window.commands.length = 0;
+      window.mount({type:`custom:signature-${kind}`, entity, name:'Séjour', mode_badge:{state:template, tap_action:action},
+        ...(kind === 'thermostat' ? {mode_buttons:[{name:'Chauffage', state:'heat', tap_action:action}]} : {})});
+    }, {kind, entity, action, template});
+    assert.equal(await badge.isVisible(), false);
+    await page.evaluate(template => window.templateResult(template, 'Auto'), template);
+    assert.equal(await badge.textContent(), 'A');
+    const area = await badge.boundingBox();
+    await page.mouse.click(area.x + area.width / 2, area.y + area.height / 2);
+    assert.equal(await badge.textContent(), 'A');
+    await page.evaluate(template => window.templateResult(template, 'Manuel'), template);
+    assert.equal(await badge.textContent(), 'M');
+    await card.getByRole('button', {name:'Manuel · Basculer le mode'}).press('Enter');
+    await card.getByRole('button', {name:'Séjour', exact:true}).click();
+    assert.deepEqual(await page.evaluate(() => window.commands), [action, action, {action:'more-info'}]);
+    await page.evaluate(template => window.templateResult(template, 'unknown'), template);
+    assert.equal(await badge.isVisible(), false);
+  }
 });
 
 test('the cover ruler sends positions and the center stops a moving cover', {skip:!source}, async t => {

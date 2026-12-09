@@ -4,6 +4,7 @@ import { node, text } from './card-dom.js';
 import { bindActions, createIcon, runAction } from './common.js';
 import { climateTarget, supportsSingleTarget } from './compact-controls.js';
 import { mountGraduatedRuler } from './graduated-ruler.js';
+import { mountModeBadge } from './mode-badge.js';
 import { thermostatStyles } from './thermostat-styles.js';
 
 const views = new WeakMap();
@@ -19,12 +20,12 @@ function mount(root, config) {
   const card = node('ha-card', 'thermostat');
   root.replaceChildren(style, card);
 
-  const heading = node('button', 'heading', card);
+  const row = node('div', 'heading-row', card);
+  const heading = node('button', 'heading', row);
   const iconBox = node('span', 'icon-box', heading);
   const icon = createIcon('mdi:radiator');
   node('span', 'icon', iconBox).append(icon);
-  const mode = node('span', 'mode-badge', iconBox);
-  mode.setAttribute('role', 'img');
+  const updateModeBadge = mountModeBadge(row, iconBox, host, config);
   const label = node('span', 'name', heading);
 
   const controls = node('div', 'controls', card);
@@ -161,11 +162,7 @@ function mount(root, config) {
       current.title = current.getAttribute('aria-label');
     }
 
-    const auto = hass.states?.[config.automation_entity]?.state;
-    mode.hidden = !!modeControls || (auto !== 'on' && auto !== 'off');
-    mode.dataset.auto = auto === 'on' ? 'true' : 'false';
-    text(mode, auto === 'on' ? 'A' : 'M');
-    mode.setAttribute('aria-label', auto === 'on' ? (french ? 'Automatique' : 'Automatic') : (french ? 'Manuel' : 'Manual'));
+    updateModeBadge(hass, french, !!modeControls);
     if (modeControls) {
       const source = hass.states?.[config.mode_entity || config.automation_entity || id];
       const selected = String(config.mode_state ?? source?.state ?? '').trim();

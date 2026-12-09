@@ -48,7 +48,9 @@ name: Séjour
 automation_entity: input_boolean.lab_lounge_auto
 ```
 
-Dans **Boutons de mode**, ajoutez un bouton par mode souhaité. Indiquez son nom, la valeur qui le marque comme actif et l’action à exécuter. Les boutons s’affichent sous la réglette et remplacent le badge A/M. La carte met en évidence le mode confirmé par Home Assistant. Appuyer sur le mode déjà actif conserve l’état courant.
+Sur les cartes Thermostat et Volet, ouvrez **Options avancées → Badge Auto / Manuel** pour ajouter une action à l’icône et au badge. Le badge lit l’entité `automation_entity` par défaut. Le champ `mode_badge.state` accepte aussi un état calculé en Jinja, par exemple `Auto` ou `Manuel`. Le champ `mode_badge.tap_action` configure l’appui.
+
+Dans **Boutons de mode**, ajoutez un bouton par mode souhaité. Indiquez son nom, la valeur qui le marque comme actif et l’action à exécuter. Les boutons s’affichent sous la réglette. Pour afficher aussi le badge A/M, renseignez `mode_badge` explicitement. La carte met en évidence le mode confirmé par Home Assistant. Appuyer sur le mode déjà actif conserve l’état courant.
 
 `mode_entity` choisit l’entité qui indique le mode. Par défaut, la carte lit `automation_entity` si elle est renseignée, puis l’entité du thermostat. `mode_state` permet de fournir à la place une valeur calculée en Jinja, par exemple pour déterminer si la consigne suit un scénario de chauffage.
 

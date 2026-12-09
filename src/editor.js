@@ -150,6 +150,8 @@ const labels = {
   newSub:['Nouveau sous-bouton','New sub-button'], remove:['Supprimer','Remove'], up:['Monter','Move up'], down:['Descendre','Move down'],
   mode_buttons:['Boutons de mode','Mode buttons'], addMode:['Ajouter un mode','Add mode'], newMode:['Nouveau mode','New mode'],
   mode_value:['État correspondant à ce mode','State matching this mode'],
+  mode_badge:['Badge Auto / Manuel','Auto / Manual badge'],
+  state:['État','State'],
 };
 
 const entityLabels = {
@@ -666,6 +668,7 @@ class SignatureCardEditor extends HTMLElement {
       const advanced = this._details(groups,t('advanced'),'advanced','mdi:tune-variant');
       this._form(advanced,activities ? ['hide_empty','alert_badge'] : ['alert_badge'],read,save);
       if (!activities && !nav) this._form(this._details(advanced,t('actions'),'actions'),kind === 'panel' ? [...actions,'value_tap_action'] : actions,read,save);
+      if (kind === 'thermostat' || kind === 'cover') this._nested(advanced,'mode_badge',kind,read,save,['state','tap_action']);
       if (kind === 'compact') {
         const controls = this._details(advanced,t('controls'),'compact-controls');
         this._form(controls,['commands_only','presence_indicators','control_layout','sub_button_layout','sub_button_columns','sub_buttons_position','flat_button_padding'],read,save);

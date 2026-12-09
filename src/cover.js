@@ -4,6 +4,7 @@ import { node, text } from './card-dom.js';
 import { bindActions, createIcon, runAction } from './common.js';
 import { coverStyles } from './cover-styles.js';
 import { mountGraduatedRuler } from './graduated-ruler.js';
+import { mountModeBadge } from './mode-badge.js';
 
 const views = new WeakMap();
 const openFeature = 1;
@@ -48,12 +49,12 @@ function mount(root, config) {
   const card = node('ha-card', 'cover');
   root.replaceChildren(style, card);
 
-  const heading = node('button', 'heading', card);
+  const row = node('div', 'heading-row', card);
+  const heading = node('button', 'heading', row);
   const iconBox = node('span', 'icon-box', heading);
   const icon = createIcon('mdi:window-shutter');
   node('span', 'icon', iconBox).append(icon);
-  const mode = node('span', 'mode-badge', iconBox);
-  mode.setAttribute('role', 'img');
+  const updateModeBadge = mountModeBadge(row, iconBox, host, config);
   const words = node('span', 'words', heading);
   const name = node('span', 'name', words);
   const subtitle = node('span', 'subtitle', words);
@@ -169,11 +170,7 @@ function mount(root, config) {
     card.style.setProperty('--accent-override', resolveAccent(config.color, ''));
     icon.style.color = resolveAccent(config.icon_color, '');
     icon.icon = config.icon || entity?.attributes?.icon || (cover.state === 'open' ? 'mdi:window-shutter-open' : 'mdi:window-shutter');
-    const auto = hass.states?.[config.automation_entity]?.state;
-    mode.hidden = auto !== 'on' && auto !== 'off';
-    mode.dataset.auto = auto === 'on' ? 'true' : 'false';
-    text(mode, auto === 'on' ? 'A' : 'M');
-    mode.setAttribute('aria-label', auto === 'on' ? (french ? 'Automatique' : 'Automatic') : (french ? 'Manuel' : 'Manual'));
+    updateModeBadge(hass, french);
     badge?.remove();
     badge = makeAlertBadge(hass, config, ids);
     if (badge) iconBox.append(badge);
