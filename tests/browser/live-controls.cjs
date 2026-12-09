@@ -827,3 +827,27 @@ test('Details renders shared sections independently of a gauge and opens each re
   assert.equal(await starts.textContent(),'—');
   assert.equal(await starts.isVisible(),true);
 });
+
+test('Gauge badge opens its own entity history through more-info in both burner states', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  await page.setViewportSize({width:320,height:680});
+  const label = "{{ 'Brûleur actif' if is_state(entity, 'on') else 'Brûleur à l’arrêt' }}";
+  await page.evaluate(label => {
+    window.mount({type:'custom:signature-gauge',entity:'sensor.modulation',name:'Chaudière',
+      badge:{entity:'binary_sensor.flame',name:label,tap_action:{action:'more-info'}},
+      value_tap_action:{action:'more-info'}});
+    window.state('sensor.modulation','0',{unit_of_measurement:'%'});
+    window.state('binary_sensor.flame','off',{});
+  },label);
+  const host = page.locator('signature-gauge');
+  await page.evaluate(label => window.templateResult(label,'Brûleur à l’arrêt'),label);
+  const badge = host.getByRole('button',{name:'Brûleur à l’arrêt'});
+  await badge.click();
+  await page.evaluate(label => {
+    window.state('binary_sensor.flame','on',{});
+    window.templateResult(label,'Brûleur actif');
+  },label);
+  await host.getByRole('button',{name:'Brûleur actif'}).press('Enter');
+  assert.deepEqual(await page.evaluate(() => window.actionTargets),['binary_sensor.flame','binary_sensor.flame']);
+  assert.deepEqual(await page.evaluate(() => window.commands),[{action:'more-info'},{action:'more-info'}]);
+});

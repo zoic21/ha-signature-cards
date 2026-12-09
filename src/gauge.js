@@ -26,6 +26,11 @@ button.identity:focus-visible { outline:2px solid var(--primary-color,#2196f3); 
   background:color-mix(in srgb,var(--badge-tone,var(--quiet)) 15%,var(--surface));
   font-size:var(--signature-caption-font-size,12px); font-weight:var(--signature-font-weight-semibold,600);
 }
+button.badge { position:relative; border:0; color:inherit; font-family:inherit; cursor:pointer }
+button.badge:focus-visible { outline:2px solid var(--primary-color,#2196f3) }
+@media (pointer:coarse) {
+  button.badge::before { content:""; position:absolute; inset:50% 0 auto; height:44px; transform:translateY(-50%) }
+}
 .gauge-area { position:relative; width:min(100%,174px); margin-inline:auto }
 .gauge { text-align:center; container-type:inline-size }
 .measure-action {
@@ -55,9 +60,10 @@ button.identity:focus-visible { outline:2px solid var(--primary-color,#2196f3); 
 `;
 
 const views = new WeakMap();
+const hasAction = action => action && (action.action ?? action) !== 'none';
 
 function mountMeasureAction(parent, action) {
-  if (action && (action.action ?? action) !== 'none') return node('button', 'measure-action', parent);
+  if (hasAction(action)) return node('button', 'measure-action', parent);
 }
 
 function paintMeasureAction(button, hass, host, entity, action, label, reading) {
@@ -72,7 +78,7 @@ function mount(root, config) {
   const card = node('ha-card');
   root.replaceChildren(style, card);
   const heading = node('div', 'heading', card);
-  const actionable = [config.tap_action, config.hold_action, config.double_tap_action].some(action => action && (action.action ?? action) !== 'none');
+  const actionable = [config.tap_action, config.hold_action, config.double_tap_action].some(hasAction);
   const identity = node(actionable ? 'button' : 'div', 'identity', heading);
   const icon = node('span', 'icon', identity);
   const glyph = createIcon('mdi:gauge');
@@ -80,7 +86,7 @@ function mount(root, config) {
   const identityText = node('span', null, identity);
   const name = node('span', 'name', identityText);
   const subtitle = node('span', 'subtitle', identityText);
-  const badge = node('span', 'badge', heading);
+  const badge = node(hasAction(config.badge?.tap_action) ? 'button' : 'span', 'badge', heading);
   const gaugeArea = node('div', 'gauge-area', card);
   const gauge = node('div', 'gauge', gaugeArea);
   const gaugeAction = mountMeasureAction(gaugeArea, config.value_tap_action);
@@ -142,6 +148,7 @@ export function renderGauge(root, config, hass, rawConfig) {
   text(view.badge, statusText);
   view.badge.hidden = !statusText;
   view.badge.style.setProperty('--badge-tone', resolveAccent(status?.color, 'var(--quiet)'));
+  if (view.badge.localName === 'button') bindActions(view.badge, hass, root.host, status.entity ?? config.entity, status);
 
   const {min = 0, max = 100, precision = 1} = config;
   const raw = config.attribute ? state?.attributes[config.attribute] : state?.state;
