@@ -58,7 +58,7 @@ function display(config, key) {
     case 'min': case 'max':
       return config[key] ?? (cardKind(config) === 'gauge' ? {min:0,max:100}[key] : undefined);
     case 'threshold_background': return config.background !== false;
-    case 'transition': return config.transition ?? 'smooth';
+    case 'threshold_mode': return config.enabled === false ? 'off' : config.transition ?? 'smooth';
     case 'header_buttons': case 'title_size': return config[key] ?? 'standard';
     case 'control_layout': case 'sub_button_layout': return config[key] ?? 'inline';
     case 'art_align': case 'light_reading': return config[key] ?? 'default';
@@ -126,6 +126,10 @@ export function editField(config, key, value) {
       else if (value) next.sub_buttons.push(button);
       break;
     }
+    case 'threshold_mode':
+      assign(next,'enabled',value === 'off' ? false : undefined);
+      if (value !== 'off') assign(next,'transition',value === 'hard' ? 'hard' : undefined);
+      break;
     case 'threshold_background': assign(next,'background',value === false ? false : undefined); break;
     case 'layout': assign(next,key,value === 'stacked' ? undefined : value); break;
     case 'title_size': assign(next,key,value === 'large' ? value : undefined); break;
@@ -137,6 +141,36 @@ export function editField(config, key, value) {
       else if (value === 'on' || value === 'playing') next.visibility = [{ condition:'state', state:value }];
       break;
     default: assign(next, key, value);
+  }
+  return next;
+}
+
+function omitThresholdDefaults(item) {
+  const scale = item?.color_thresholds;
+  if (scale?.enabled !== true && scale?.transition !== 'smooth') return item;
+  const reduced = {...scale};
+  if (reduced.enabled === true) delete reduced.enabled;
+  if (reduced.transition === 'smooth') delete reduced.transition;
+  return {...item,color_thresholds:reduced};
+}
+
+// Only canonicalize Signature options when emitting an edit. Action payloads
+// and templates can contain similarly named keys with different meanings.
+function savedEditorConfig(config) {
+  const next = {...omitThresholdDefaults(config)};
+  for (const key of ['sub_buttons','information']) {
+    const items = next[key];
+    if (!Array.isArray(items)) continue;
+    const updated = items.map(omitThresholdDefaults);
+    if (updated.some((item,index) => item !== items[index])) next[key] = updated;
+  }
+  const kind = cardKind(config);
+  if (kind === 'hue' && config.mode === 'scene') delete next.color;
+  if (kind === 'square' && config.show_icon === false) {
+    // A template can remove the illustration in some states.
+    const fixedArtwork = [config.illustration,config.image].some(art => object(art) ||
+      (typeof art === 'string' && art.length > 0 && !isTemplate(art)));
+    if (fixedArtwork) delete next.show_icon;
   }
   return next;
 }
@@ -310,6 +344,8 @@ class SignatureCardEditor extends HTMLElement {
 
   _emit(config) {
     if (equal(this._config, config)) return false;
+    config = savedEditorConfig(config);
+    if (equal(this._config, config)) return false;
     this._config = config;
     this._render();
     this.dispatchEvent(new CustomEvent('config-changed', {detail:{config}, bubbles:true, composed:true}));
@@ -393,7 +429,7 @@ class SignatureCardEditor extends HTMLElement {
 
   _thresholds(group,read,save) {
     const {get,update} = this._nested(group,'color_thresholds',read,save,
-      ['enabled','entity','transition','threshold_background']);
+      ['threshold_mode','entity','threshold_background']);
     const values = () => Array.isArray(get().values) ? get().values : [];
     const set = entries => {
       this._structure = undefined;

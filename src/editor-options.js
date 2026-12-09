@@ -78,7 +78,7 @@ export const options = {
   step:number('Pas','Step',0.000001,null,'any'), unit:field('Unité','Unit'),
   label:field('Libellé accessible','Accessible label'), end_value:field('Libellé du dernier cran','Final step label'),
   reference_entity:source('Entité de référence','Reference entity'), value:number('Valeur','Value',null,null,'any'),
-  transition:select('Transition','Transition',[['smooth','Progressive','Smooth'],['hard','Par paliers','Stepped']]),
+  threshold_mode:select('Rendu des seuils','Threshold mode',[['smooth','Progressif','Smooth'],['hard','Par paliers','Stepped'],['off','Désactivé','Disabled']]),
   threshold_background:toggle('Teinter le fond','Tint the background'),
 };
 const iconAppearance = ['show_icon','color','icon_color','icon_opacity','icon_opacity_unavailable'];
