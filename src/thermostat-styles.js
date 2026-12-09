@@ -7,12 +7,16 @@ ha-card[data-state=cooling] { --device-tone:var(--cooling-tone) }
 ha-card[data-state=idle] { --device-tone:light-dark(#267060,#75b9a7) }
 .current { color:var(--quiet); font-size:var(--signature-caption-font-size,11px); font-weight:400; line-height:1; white-space:nowrap }
 .step ha-icon { transform:translateY(-5px) }
-ha-card:has(.climate-footer:not([hidden])) { padding-bottom:7px }
+ha-card:has(.climate-footer:not([hidden])) { --climate-control-size:38px; padding-bottom:6px }
+ha-card:not([data-dial]):has(.climate-footer:not([hidden])) :is(.controls,.step) {
+  min-height:var(--climate-control-size);
+}
+ha-card:not([data-dial]):has(.climate-footer:not([hidden])) .scale { height:32px }
 .climate-footer { margin-inline:4px; --climate-line:color-mix(in srgb,var(--ink) 10%,var(--surface)) }
 .hvac-modes { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); border-bottom:1px solid var(--climate-line) }
 .hvac-mode-button {
   position:relative; display:flex; flex-wrap:wrap; align-content:center; align-items:center;
-  justify-content:center; gap:0 5px; min-height:44px; padding:3px 1px; border-radius:8px;
+  justify-content:center; gap:0 5px; min-height:var(--climate-control-size); padding:3px 1px; border-radius:8px;
   font-size:var(--signature-caption-font-size,12px); font-weight:var(--signature-font-weight-semibold,600);
   overflow-wrap:anywhere; --mdc-icon-size:15px; --hvac-tone:var(--quiet);
 }
@@ -22,17 +26,18 @@ ha-card:has(.climate-footer:not([hidden])) { padding-bottom:7px }
 .hvac-mode-button[aria-pressed=true]::after {
   content:""; position:absolute; inset:auto 17% -1px; height:2px; border-radius:2px; background:currentColor;
 }
-.fan-footer { display:flex; align-items:center; justify-content:space-between; gap:5px 8px; margin-top:5px }
+.fan-footer { display:flex; align-items:center; justify-content:space-between; gap:5px 8px; margin-top:4px }
 .fan-footer[data-disabled] { opacity:.55 }
 .fan-label {
   display:flex; align-items:center; gap:5px; color:var(--quiet);
   font-size:var(--signature-caption-font-size,12px); --mdc-icon-size:15px;
 }
 .fan-stepper {
-  display:grid; grid-template-columns:44px minmax(0,1fr) 44px; align-items:center; min-width:0;
+  display:grid; grid-template-columns:var(--climate-control-size) minmax(0,1fr) var(--climate-control-size);
+  align-items:center; min-width:0;
   border-radius:11px; background:color-mix(in srgb,var(--ink) 5%,var(--surface));
 }
-.fan-step { min-height:44px; border-radius:8px; color:var(--quiet); --mdc-icon-size:15px }
+.fan-step { min-height:var(--climate-control-size); border-radius:8px; color:var(--quiet); --mdc-icon-size:15px }
 .fan-level {
   display:grid; justify-items:center; gap:3px; min-width:0; line-height:1.15; text-align:center;
   font-size:var(--signature-caption-font-size,12px); font-weight:var(--signature-font-weight-semibold,600);
