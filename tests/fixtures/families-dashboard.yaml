@@ -727,15 +727,6 @@ views:
   - type: grid
     cards:
     - type: custom:signature-panel
-      name: heading
-      entity: sensor.qa_power
-      variant: heading
-      grid_options:
-        columns: 12
-        rows: auto
-  - type: grid
-    cards:
-    - type: custom:signature-panel
       name: strip
       entity: sensor.qa_power
       variant: strip
@@ -1043,22 +1034,6 @@ views:
         mode: popup
         lights:
         - light.qa_hue
-      grid_options:
-        columns: 12
-        rows: auto
-  - type: grid
-    cards:
-    - type: custom:bubble-card
-      card_type: button
-      button_type: state
-      name: heading
-      card_layout: large
-      modules:
-      - signature_panel
-      show_state: true
-      entity: sensor.qa_power
-      signature_panel:
-        variant: heading
       grid_options:
         columns: 12
         rows: auto

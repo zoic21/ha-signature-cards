@@ -19,7 +19,7 @@ export function equipmentFields(kind, config) {
     case 'room': return ['room_control_columns'];
     case 'panel':
       if (config.entity?.startsWith('media_player.')) return config.media_layout === 'aligned' ? ['media_layout','media_progress'] : ['media_layout'];
-      return [['variant',opt(['classic','Classique','Classic'],['heading','Titre','Heading'],['strip','Bandeau','Strip'])],'information'];
+      return [['variant',opt(['classic','Classique','Classic'],['strip','Bandeau','Strip'])],'information'];
     case 'header': return [['variant',opt(['page','Page','Page'],['section','Section','Section'])]];
     case 'hue': return ['mode',...(config.mode === 'scene' ? ['palette','selection_entity','selection_light'] : config.mode === 'light' ? ['light_reading'] : [])];
     default:return [];

@@ -152,26 +152,6 @@ progress::-webkit-progress-value {background:var(--accent);border-radius:inherit
   & .commands .command .glyph {width:18px;height:18px}
   & .commands .command .caption {font-size:var(--signature-legend-font-size,11px);line-height:16px}
 }
-.panel.heading {min-height:100px;padding:8px 18px}
-.heading .body {grid-template-rows:minmax(32px,max-content) auto auto;gap:0 8px;align-content:center}
-.heading .name {font-size:calc(var(--signature-name-font-size,14px) + 12px);letter-spacing:-.2px;white-space:normal;overflow-wrap:anywhere}
-.heading .body:has(.header[hidden]) .label {line-height:20px}
-.heading .value {min-height:44px;align-items:center;gap:4px;font-weight:400;color:var(--muted)}
-.heading .number {font-size:calc(var(--signature-secondary-font-size,13px) + 3px)}
-.heading .value ha-icon {--mdc-icon-size:14px}
-.heading .number,.heading .unit {line-height:1.15}
-.heading .badges {background:none;padding:0;height:44px}
-.heading .body.has-art>.badges {top:-8px;right:-12px}
-.heading .body.has-art>.badges.with-alert {right:20px}
-.heading .badges .sub,.heading .badges .sub .glyph {width:44px;max-width:44px;height:44px;--mdc-icon-size:18px}
-@container(min-width:521px) and (max-width:760px) {
-  .panel.heading {min-height:114px;--art:var(--signature-panel-heading-illustration-size,96px)}
-  .heading .body {grid-template-rows:minmax(32px,max-content) minmax(44px,1fr) auto;align-content:stretch}
-  .heading .metrics {align-self:end}
-}
-@container(min-width:761px) {
-  .heading .metric {display:flex;align-items:center;gap:8px}
-}
 .panel.strip {min-height:108px;padding:11px 15px}
 .panel.strip .body {display:flex;flex-direction:column;align-items:stretch;gap:0}
 .panel.strip .metrics {align-items:stretch;align-self:stretch;column-gap:20px}
@@ -206,11 +186,6 @@ progress::-webkit-progress-value {background:var(--accent);border-radius:inherit
 .media.art-tint::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,var(--surface),transparent),var(--media-image) center/cover;opacity:.13;border-radius:inherit;pointer-events:none}
 .multiline :is(.name,.detail,.label,.caption) {white-space:normal;overflow-wrap:anywhere}
 @container(max-width:520px) {
-  .panel.heading {padding-inline:12px;min-height:98px}
-  .heading .body {grid-template-rows:minmax(28px,max-content) minmax(44px,1fr) auto;align-content:stretch}
-  .heading .metrics {align-self:end}
-  .heading .name {font-size:calc(var(--signature-name-font-size,14px) + 8px)}
-  .panel.heading:has(.metrics[hidden]) {min-height:100px}
   .panel.strip {padding-block:13px}
   .panel.strip .metrics {display:grid;gap:4px}
   .strip .metric {grid-template-columns:minmax(0,1fr) auto;grid-template-rows:16px minmax(36px,max-content);gap:4px}
@@ -219,17 +194,8 @@ progress::-webkit-progress-value {background:var(--accent);border-radius:inherit
   .strip .inline-commands {grid-row:2}
 }
 @container(max-width:300px){.room:not(.illustrated),.panel:not(.expanded){--art:min(var(--signature-illustration-size,80px),25cqw)}.metrics{gap:4px}}
-.heading .body:has(.metrics[hidden]) {grid-template-rows:1fr}
-.heading .body:has(.metrics[hidden]) .art {grid-row:1}
 
 .title-detail { margin-inline-start:auto;white-space:nowrap;color:var(--secondary-text-color);font-size:var(--signature-caption-font-size,12px) }
 ha-card.panel.muted { min-height:0;padding:0 0 9px;background:transparent!important;border:0;box-shadow:none }
-.panel.muted.heading .body { grid-template-rows:auto auto;row-gap:8px }
-.panel.muted.heading .name { font-size:var(--signature-name-font-size,14px) }
-.panel.muted.heading .metric { display:flex;flex-direction:column;align-items:flex-start;gap:2px }
-.panel.muted.heading .value { order:-1;min-height:0;color:var(--primary-text-color);white-space:nowrap }
-.panel.muted.heading .number { font-size:var(--signature-value-unit-font-size,16px);font-weight:var(--signature-font-weight-semibold,600) }
-.panel.muted.heading :is(.unit,.label) { color:var(--secondary-text-color);font-size:var(--signature-caption-font-size,12px) }
-.panel.muted.heading .label { white-space:normal }
 
 `;
