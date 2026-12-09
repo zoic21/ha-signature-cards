@@ -78,20 +78,25 @@ ha-card[data-dial] {
   --dial-surface:color-mix(in srgb,var(--ink) 4%,var(--surface));
   --dial-tick:color-mix(in srgb,var(--ink) 22%,var(--surface));
   --dial-heading-height:32px;
-  grid-template-rows:minmax(var(--dial-heading-height),1fr) auto auto; padding:6px 10px 9px;
+  grid-template-rows:minmax(var(--dial-heading-height),1fr) auto; padding:6px 10px 7px;
 }
-ha-card[data-dial]:has(.mode-footer) { grid-template-rows:minmax(var(--dial-heading-height),1fr) auto auto auto }
 [data-dial] .heading { min-height:var(--dial-heading-height); padding-inline:5px; gap:9px }
 [data-dial] .icon { width:30px; height:30px; --mdc-icon-size:16px }
 [data-dial] .mode-toggle { width:44px; height:44px }
-.dial-meter { width:min(100%,150px); margin:4px auto 0 }
+.dial-controls {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-areas:"dial dial" "decrease increase";
+  align-items:center; width:min(100%,100px); margin:3px auto 0;
+}
+.dial-meter { grid-area:dial; min-width:0 }
+.dial-controls .decrease { grid-area:decrease; justify-self:end }
+.dial-controls .increase { grid-area:increase; justify-self:start }
 .dial-face { position:relative; isolation:isolate; aspect-ratio:1 }
 .dial-face .readings {
-  position:absolute; inset:17%; align-content:center; justify-items:center; gap:4px;
+  position:absolute; inset:14%; align-content:center; justify-items:center; gap:3px;
   border:1px solid color-mix(in srgb,var(--ink) 10%,var(--surface));
   border-radius:50%; background:var(--dial-surface); pointer-events:none;
 }
-.dial-face .setpoint { font-size:clamp(16px,16cqi,28px); letter-spacing:-.05em }
+.dial-face .setpoint { font-size:22px; letter-spacing:-.05em }
 .dial-face .unit { font-size:.45em; vertical-align:baseline }
 .dial-face .current { font-size:var(--signature-caption-font-size,12px) }
 .dial-scale { position:absolute; inset:0; height:auto; margin:0; z-index:1; border-radius:50% }
@@ -111,29 +116,27 @@ ha-card[data-dial]:has(.mode-footer) { grid-template-rows:minmax(var(--dial-head
 .dial-mark[data-reached]::before { background:var(--tone) }
 .dial-knob {
   position:absolute; left:50%; top:1px; transform:translateX(-50%);
-  width:19px; height:19px; border:1.5px solid var(--tone); border-radius:50%;
+  width:16px; height:16px; border:1.5px solid var(--tone); border-radius:50%;
   background:radial-gradient(circle,var(--tone) 0 2.4px,var(--surface) 3.1px);
   box-shadow:0 0 0 3px var(--surface),0 2px 6px rgb(0 0 0 / 19%);
 }
-.dial-bounds {
-  display:flex; justify-content:space-between; gap:5px; width:64%; margin:-9px auto 0;
-  color:var(--quiet); font-size:var(--signature-caption-font-size,11px); white-space:nowrap; line-height:1.2;
-}
-.dial-meter:has(.dial-scale[hidden]) .dial-bounds { visibility:hidden }
-[data-dial] .controls { grid-template-columns:repeat(2,44px); justify-content:center; margin-top:4px }
 [data-dial] .step {
-  position:relative; isolation:isolate; min-width:44px; --mdc-icon-size:16px;
+  position:relative; isolation:isolate; width:min(100%,44px); --mdc-icon-size:16px;
 }
 [data-dial] .step::before {
-  content:""; position:absolute; inset:6px 0; z-index:-1;
-  border-radius:10px 0 0 10px; background:var(--dial-surface);
-}
-[data-dial] .step + .step::before {
-  border-inline-start:1px solid color-mix(in srgb,var(--ink) 10%,var(--surface)); border-radius:0 10px 10px 0;
+  content:""; position:absolute; inset:6px 4px; z-index:-1;
+  border-radius:9px; background:var(--dial-surface);
 }
 [data-dial] .step:active { background:transparent }
 [data-dial] .step:active::before { background:color-mix(in srgb,var(--ink) 11%,var(--surface)) }
 [data-dial] .step ha-icon { transform:none }
+@container (min-width:210px) {
+  .dial-controls {
+    width:min(100%,208px); grid-template-columns:44px minmax(0,1fr) 44px;
+    grid-template-areas:"decrease dial increase";
+  }
+  .dial-face .setpoint { font-size:25px }
+}
 @container (max-width:120px) {
   ha-card[data-dial] { padding-inline:6px }
   [data-dial] .heading { padding-inline:1px; gap:7px }

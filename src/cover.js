@@ -52,7 +52,7 @@ function mountIllustration(card) {
   input.type = 'range';
 
   return {
-    figure, frame, scale, input,
+    frame, scale, input,
     setBounds(min, max, step) {
       input.min = String(min);
       input.max = String(max);
@@ -89,7 +89,7 @@ function mount(root, config) {
   const controls = node('div', 'controls', card);
   const close = node('button', 'step', controls);
   close.append(createIcon('mdi:chevron-down'));
-  const stop = node('button', 'position', illustration?.figure ?? controls);
+  const stop = node('button', 'position', controls);
   const display = node('span', 'setpoint', stop);
   const value = node('span', 'reading', display);
   const unit = node('span', 'unit', display);

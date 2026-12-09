@@ -418,14 +418,23 @@ test('circular thermostat stays half-width and shares the normal temperature and
     document.querySelector('main').style.cssText = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:8px';
   });
   assert.equal(await card.evaluate(el => el.getGridOptions().columns), 6);
-  for (const width of [216, 300, 370]) {
+  for (const width of [216, 300, 370, 430, 500]) {
     await page.locator('main').evaluate((main,width) => { main.style.width = width + 'px'; }, width);
     const frame = await card.locator('ha-card').boundingBox();
     const cover = await page.locator('signature-cover ha-card').boundingBox();
     const dial = await card.locator('.dial-face').boundingBox();
     assert.equal(frame.width,cover.width);
-    assert.ok(frame.height >= 185 && dial.x >= frame.x && dial.x + dial.width <= frame.x + frame.width,
+    assert.ok(frame.height <= 200 && dial.x >= frame.x && dial.x + dial.width <= frame.x + frame.width,
       JSON.stringify({width,frame,dial}));
+    const decrease = await card.getByRole('button',{name:'Diminuer la consigne'}).boundingBox();
+    const increase = await card.getByRole('button',{name:'Augmenter la consigne'}).boundingBox();
+    assert.equal(decrease.height,44);
+    assert.equal(increase.height,44);
+    if (frame.width >= 210) {
+      assert.ok(decrease.x + decrease.width <= dial.x && dial.x + dial.width <= increase.x);
+    } else {
+      assert.ok(decrease.y >= dial.y + dial.height && increase.y >= dial.y + dial.height);
+    }
     const marksFollowDial = await card.locator('.dial-ticks').evaluate(ticks => {
       const marks = [...ticks.querySelectorAll('.dial-mark,.dial-orbit')];
       return marks.length > 1 && marks.every(mark =>
@@ -435,7 +444,9 @@ test('circular thermostat stays half-width and shares the normal temperature and
     assert.ok(marksFollowDial, `Graduations and cursor follow the dial at ${width}px`);
   }
   assert.equal((await card.locator('.heading').textContent()).trim(),'AChauffage');
-  assert.deepEqual(await card.locator('.dial-bounds span').allTextContents(),['15°','25°']);
+  assert.equal(await card.locator('.dial-bounds').count(),0);
+  assert.equal(await slider.getAttribute('min'),'15');
+  assert.equal(await slider.getAttribute('max'),'25');
   assert.equal(await card.locator('.current').textContent(),'20,4°');
   await card.getByRole('button',{name:'Automatique · Basculer le mode'}).click();
   await card.getByRole('button',{name:'Chauffage',exact:true}).click();
@@ -562,13 +573,20 @@ test('the illustrated cover matches the thermostat row and moves with the report
     document.querySelector('main').append(thermostat);
     document.querySelector('main').style.cssText = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px';
   });
-  for (const width of [216, 300, 350]) {
+  for (const width of [216, 300, 350, 500]) {
     await page.locator('main').evaluate((main,width) => { main.style.width = width + 'px'; }, width);
     const cover = await card.locator('ha-card').boundingBox();
     const thermostat = await page.locator('signature-thermostat ha-card').boundingBox();
     const window = await frame.boundingBox();
     assert.deepEqual([cover.width,cover.height], [thermostat.width,thermostat.height]);
+    assert.ok(cover.height <= 200);
     assert.ok(window.x >= cover.x && window.x + window.width <= cover.x + cover.width);
+    const close = await card.getByRole('button',{name:'Fermer',exact:true}).boundingBox();
+    const open = await card.getByRole('button',{name:'Ouvrir',exact:true}).boundingBox();
+    const reading = await position.boundingBox();
+    assert.ok(close.x + close.width <= reading.x && reading.x + reading.width <= open.x);
+    assert.equal(close.y,reading.y);
+    assert.equal(open.y,reading.y);
   }
   assert.equal(await position.textContent(),'44%');
   assert.equal(await opening(),'44%');
