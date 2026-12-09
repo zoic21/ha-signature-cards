@@ -53,7 +53,7 @@ function display(config, key) {
       const kind = cardKind(config);
       if (kind === 'thermostat') return config.variant === 'dial' ? 'dial' : 'ruler';
       if (kind === 'cover') return config.variant === 'illustrated' ? 'illustrated' : 'ruler';
-      if (kind === 'panel') return config.variant === 'strip' ? 'strip' : 'classic';
+      if (kind === 'panel') return ['strip','room_header'].includes(config.variant) ? config.variant : 'classic';
       return config.variant ?? (kind === 'header' ? 'page' : 'classic');
     }
     case 'layout': return config.layout ?? 'stacked';

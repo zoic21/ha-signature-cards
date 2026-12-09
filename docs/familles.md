@@ -214,6 +214,8 @@ sub_buttons:
 
 ### Panneau
 
+Le style **En-tête de pièce** (`variant: room_header`) occupe toute la largeur de la section. À partir de 600 px de largeur de carte, l’illustration et le titre se placent à gauche, les mesures et les raccourcis à droite. En dessous, le panneau reprend la disposition classique sur deux lignes. Dans une vue à deux colonnes, donnez à la section une portée de deux colonnes et à la carte la largeur complète avec une hauteur automatique.
+
 Dans un panneau classique de mesures, ouvrez **Apparence → Valeurs et libellés → Taille du titre**. Le réglage **Grand adaptatif** (`title_size: large`) agrandit le titre de 18 à 24 px selon la largeur de la carte. Un titre long peut prendre deux lignes. **Standard** conserve la taille habituelle.
 
 Pour plusieurs mesures, configurez l’entité principale et jusqu’à deux entrées supplémentaires dans `information`. Chaque entrée accepte par exemple `entity`, `name`, `unit` ou `tap_action`. Appliquez `precision: 1` à la carte ou à une entrée pour limiter les décimales de l’état numérique de son entité. `show_state: false` masque la mesure principale. Le style par défaut est **Classique** (`classic`). Sélectionnez **Bandeau** (`strip`) pour la présentation en bandeau. Une mesure peut aussi lire les variations cumulées du jour via `statistics.statistic_ids` et soustraire des compteurs via `subtract_statistic_ids`. Utilisez des compteurs que Recorder suit dans une même unité.

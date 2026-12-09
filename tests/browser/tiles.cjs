@@ -174,6 +174,51 @@ test('Large panel titles adapt to card width and keep readings and artwork separ
   }
 });
 
+test('Room headers follow their container and keep their controls when resized', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  await page.route('https://rooms.example.invalid/**',route => route.fulfill({contentType:'text/html',body:'<!doctype html>'}));
+  await page.goto('https://rooms.example.invalid/');
+  await page.addScriptTag({path:path.resolve(__dirname,'../../dist/ha-signature-cards.js')});
+  const result = await page.evaluate(async () => {
+    const panel = document.createElement('signature-panel');
+    const config = {type:'custom:signature-panel',variant:'room_header',title_size:'large',
+      title:'Chambre principale',entity:'sensor.temp',illustration:{image:'/local/room.png'},
+      information:[{entity:'sensor.humidity'}],sub_buttons:[
+        {type:'badge',icon:'mdi:cog',tap_action:{action:'navigate',navigation_path:'#scenarios'}}]};
+    panel.hass = {connection:{},states:{
+      'sensor.temp':{state:'19.8',attributes:{unit_of_measurement:'°C'}},
+      'sensor.humidity':{state:'62',attributes:{unit_of_measurement:'%'}},
+    }};
+    panel.setConfig(config);
+    document.body.append(panel);
+    await Promise.resolve();
+    const root = panel.shadowRoot;
+    const box = selector => root.querySelector(selector).getBoundingClientRect();
+    function measure(width) {
+      panel.style.width = width + 'px';
+      const art = box('.art'), title = box('.name'), readings = box('.metrics'), badges = box('.badges');
+      return {inline:art.right <= title.left && title.right <= readings.left && readings.right <= badges.left,
+        stacked:readings.top >= title.bottom && art.left >= title.right,
+        height:box('ha-card').height,overflow:root.querySelector('ha-card').scrollWidth > width};
+    }
+    const layout = [390,599,600,1024,320].map(measure);
+    const actions = [];
+    panel.addEventListener('hass-action',event => actions.push(event.detail.config.tap_action));
+    panel.style.width = '900px';
+    root.querySelectorAll('.value')[1].click();
+    root.querySelector('.badges button').click();
+    panel.setConfig({...config,variant:'classic'});
+    await Promise.resolve();
+    return {layout,actions,classic:measure(900)};
+  });
+  assert.deepEqual(result.layout.map(size=>size.inline),[false,false,true,true,false]);
+  assert.deepEqual(result.layout.map(size=>size.stacked),[true,true,false,false,true]);
+  assert.ok(result.layout.every(size=>!size.overflow));
+  assert.ok(result.layout[2].height < result.layout[0].height);
+  assert.ok(result.classic.stacked);
+  assert.deepEqual(result.actions,[{action:'more-info'},{action:'navigate',navigation_path:'#scenarios'}]);
+});
+
 test('Recorder-only panel changes day without hass updates and resumes exactly once after a hidden tab', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
   const dir = path.resolve(__dirname,'../../src');

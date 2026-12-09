@@ -460,6 +460,7 @@ export function renderPanel(root, config, hass) {
   const v = view(root,config,hass,'panel'), media = config.entity?.startsWith('media_player.');
   const variant = !media && config.variant === 'strip' ? 'strip' : 'classic';
   v.card.classList.add(variant);
+  v.card.classList.toggle('room-banner',!media && config.variant === 'room_header');
   if (!media && variant === 'classic' && config.title_size === 'large') v.card.classList.add('large-title');
   v.card.classList.toggle('muted',config.muted === true);
   v.card.style.minHeight = '';

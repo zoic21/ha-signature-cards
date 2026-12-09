@@ -136,7 +136,7 @@ progress::-webkit-progress-value {background:var(--accent);border-radius:inherit
 .panel.classic:not(.media) .metrics:has(>.metric:nth-child(3)) .label {white-space:normal;overflow-wrap:anywhere}
 .panel.classic:not(.media) .metrics:has(>.metric:nth-child(3)) .metric-icon {display:inline-flex;flex:none;align-self:center}
 .panel.classic:not(.media) .metrics:has(>.metric:nth-child(3)) .metric-icon ha-icon {--mdc-icon-size:14px}
-.panel.classic:not(.media):has(.commands .command) {
+.panel.classic:not(.media,.room-banner):has(.commands .command) {
   --art-width:calc(var(--art) * var(--art-ratio,1));
   grid-template-rows:minmax(min-content,1fr) auto;gap:0;padding:7px 11px;
   & .body {grid-template-rows:16px minmax(0,1fr) auto;row-gap:0}
@@ -151,6 +151,25 @@ progress::-webkit-progress-value {background:var(--accent);border-radius:inherit
   & .commands .command {flex:1 1 44px;min-height:44px;gap:2px;font-weight:var(--signature-font-weight-normal,400)}
   & .commands .command .glyph {width:18px;height:18px}
   & .commands .command .caption {font-size:var(--signature-legend-font-size,11px);line-height:16px}
+}
+@container(min-width:600px) {
+  .panel.room-banner {
+    --art:min(var(--signature-illustration-size,80px),56px);
+    min-height:76px;padding:8px 16px;
+  }
+  .room-banner .body {display:flex;align-items:center;gap:clamp(10px,2cqw,20px)}
+  .room-banner .header {display:contents}
+  .room-banner .art {order:-2;flex:none}
+  .room-banner .name {order:-1;flex:1}
+  .panel.room-banner .metrics {
+    order:1;flex:0 1 auto;margin-inline-start:auto;grid-auto-columns:minmax(0,max-content);
+    column-gap:clamp(10px,2.4cqw,28px);
+  }
+  .room-banner .number {font-size:min(24px,var(--signature-value-font-size,28px))}
+  .room-banner .body .badges,.room-banner .alert {position:static;order:2}
+  .room-banner .alert:empty {display:none}
+  .room-banner .badges,.room-banner .badges .sub {height:32px}
+  .room-banner .badges .sub {width:36px;max-width:none}
 }
 .panel.strip {min-height:108px;padding:11px 15px}
 .panel.strip .body {display:flex;flex-direction:column;align-items:stretch;gap:0}

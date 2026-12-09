@@ -74,7 +74,7 @@ test('equipment forms show controls used by the selected presentation', async ()
   const keys = (kind, config) => equipmentFields(kind, config).map(field=>Array.isArray(field) ? field[0] : field);
   assert.deepEqual(keys('panel',{entity:'sensor.temperature'}),['variant','information']);
   const [[, variants]] = equipmentFields('panel',{entity:'sensor.temperature'});
-  assert.deepEqual(variants.map(([value]) => value),['classic','strip']);
+  assert.deepEqual(variants.map(([value]) => value),['classic','strip','room_header']);
   assert.deepEqual(keys('panel',{entity:'media_player.tv'}),['media_layout']);
   assert.deepEqual(keys('panel',{entity:'media_player.tv',media_layout:'aligned'}),['media_layout','media_progress']);
 });
