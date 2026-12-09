@@ -644,7 +644,7 @@ class SignatureCardEditor extends HTMLElement {
       if (!activities && !nav && kind !== 'flow' && (kind !== 'header' || config.entity)) essentials.push('entity');
       if (kind === 'header') essentials.push('name');
       if (kind === 'thermostat' || kind === 'cover') essentials.push('automation_entity');
-      if (modes) essentials.push(['variant', [['ruler','Réglette','Ruler'],['dial','Cadran circulaire','Circular dial']]]);
+      if (modes) essentials.push(['variant', [['ruler','Réglette','Ruler'],['dial','Cadran circulaire','Circular dial']]],'climate_controls');
       if (kind === 'cover') essentials.push(['variant', [['ruler','Réglette','Ruler'],['illustrated','Volet illustré','Illustrated cover']]]);
       if (kind === 'humidifier') essentials.push('light_entity');
       if (kind === 'compact') essentials.push('compact_mode','controls');

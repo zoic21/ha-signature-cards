@@ -67,6 +67,9 @@ export function validateConfig(config, expectedKind = cardKind(config)) {
   }
   if (kind === 'thermostat') {
     if (config.mode_entity && !entityId(config.mode_entity)) throw Error('Signature Cards: invalid mode entity.');
+    if (config.climate_controls != null && typeof config.climate_controls !== 'boolean') {
+      throw Error('Signature Cards: climate controls must be a boolean.');
+    }
     if (config.mode_buttons != null && (!Array.isArray(config.mode_buttons) || config.mode_buttons.some(button =>
       !button || typeof button !== 'object' || Array.isArray(button) || (button.name != null && typeof button.name !== 'string')))) {
       throw Error('Signature Cards: mode buttons must be a list of objects.');

@@ -279,6 +279,78 @@ test('thermostat mode buttons dispatch their configured actions and follow repor
   assert.equal(await auto.isDisabled(),true);
 });
 
+test('thermostat climate controls keep the ruler and follow reported HVAC and fan modes', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  const card = page.locator('signature-thermostat');
+  const entity = 'climate.lounge';
+  const config = {type:'custom:signature-thermostat',entity,name:'Climatisation',climate_controls:true,
+    mode_badge:{state:'Auto',tap_action:{action:'call-service',service:'script.toggle_climate_mode'}}};
+  const attrs = {current_temperature:20.4,temperature:20.5,min_temp:15,max_temp:30,target_temp_step:.5,supported_features:9,
+    hvac_modes:['off','cool','heat','fan_only'],fan_modes:['auto','high','medium','low','quiet']};
+  const report = (state, fan, attributes = attrs) =>
+    page.evaluate(({entity,state,fan,attributes}) => window.state(entity,state,{...attributes,fan_mode:fan}), {entity,state,fan,attributes});
+
+  await page.evaluate(config => { window.mount(config); },config);
+  await report('cool','low');
+  const ruler = card.getByRole('slider');
+  const hvac = card.getByRole('group',{name:'Mode de la climatisation'});
+  const fan = card.getByRole('group',{name:'Ventilation'});
+  const off = hvac.getByRole('button',{name:'Off'});
+  const cool = hvac.getByRole('button',{name:'Froid'});
+  const heat = hvac.getByRole('button',{name:'Chaud'});
+  const up = fan.getByRole('button',{name:'Augmenter la ventilation'});
+  assert.equal(await ruler.inputValue(),'20.5');
+  assert.equal(await cool.getAttribute('aria-pressed'),'true');
+  assert.deepEqual(await hvac.getByRole('button').allTextContents(),['Off','Froid','Chaud']);
+  assert.equal(await fan.locator('output').textContent(),'Faible');
+  assert.equal(await card.locator('.mode-badge').textContent(),'A');
+
+  for (const width of [145, 210, 320, 420]) {
+    await card.evaluate((element,width) => { element.style.width = width + 'px'; },width);
+    assert.ok(await hvac.evaluate(hvac => {
+      const body = hvac.closest('ha-card').getBoundingClientRect();
+      const scale = hvac.getRootNode().querySelector('.scale').getBoundingClientRect();
+      const fan = hvac.nextElementSibling;
+      return hvac.getBoundingClientRect().top >= scale.bottom &&
+        fan.getBoundingClientRect().top >= hvac.getBoundingClientRect().bottom &&
+        [...hvac.children,...fan.querySelectorAll('button,output')].every(control => {
+          const box = control.getBoundingClientRect();
+          return box.left >= body.left && box.right <= body.right;
+        });
+    }), `controls fit ${width}px`);
+  }
+
+  await up.press('Enter');
+  assert.equal(await up.isDisabled(),true);
+  assert.equal(await fan.locator('output').textContent(),'Faible');
+  await report('cool','medium');
+  assert.equal(await fan.locator('output').textContent(),'Moyenne');
+  await up.click();
+  await report('cool','high');
+  assert.equal(await up.isDisabled(),true);
+  await heat.click();
+  assert.equal(await cool.getAttribute('aria-pressed'),'true');
+  await report('heat','high');
+  assert.equal(await heat.getAttribute('aria-pressed'),'true');
+  await off.click();
+  await report('off','high');
+  assert.equal(await off.getAttribute('aria-pressed'),'true');
+  assert.equal(await fan.getByRole('button',{name:'Réduire la ventilation'}).isDisabled(),true);
+  assert.equal(await up.isDisabled(),true);
+  await report('unavailable','high',{...attrs,hvac_modes:['off','heat'],fan_modes:[]});
+  assert.equal(await cool.isVisible(),false);
+  assert.equal(await heat.isDisabled(),true);
+  assert.equal(await fan.isVisible(),false);
+  assert.deepEqual(await page.evaluate(() => window.commands),[
+    {action:'perform-action',perform_action:'climate.set_fan_mode',target:{entity_id:entity},data:{fan_mode:'medium'}},
+    {action:'perform-action',perform_action:'climate.set_fan_mode',target:{entity_id:entity},data:{fan_mode:'high'}},
+    {action:'perform-action',perform_action:'climate.set_hvac_mode',target:{entity_id:entity},data:{hvac_mode:'heat'}},
+    {action:'perform-action',perform_action:'climate.set_hvac_mode',target:{entity_id:entity},data:{hvac_mode:'off'}},
+  ]);
+  await page.evaluate(({climate_controls,...legacy}) => window.mount(legacy),config);
+  assert.equal(await card.locator('.climate-footer').count(),0);
+});
+
 test('thermostat and cover badges follow the reported mode and toggle independently of the heading', {skip:!source}, async t => {
   const page = await dashboard(t);
   const template = '{{ states("input_select.mode") }}';

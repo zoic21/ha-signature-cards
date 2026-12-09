@@ -50,6 +50,8 @@ automation_entity: input_boolean.lab_lounge_auto
 
 Dans **Variante**, choisissez **Cadran circulaire** (`variant: dial`) pour régler la consigne en tournant le curseur ou avec les boutons − et +. Le cadran affiche la consigne au-dessus de la température actuelle et utilise les bornes du thermostat. Il garde la demi-largeur de la réglette et prend davantage de hauteur. La réglette reste la variante par défaut.
 
+Activez **Commandes de climatisation** (`climate_controls: true`) pour afficher les modes **Off**, **Froid** et **Chaud** pris en charge par l’équipement, puis la ventilation par paliers. Les boutons − et + parcourent les vitesses déclarées par Home Assistant. La vitesse affichée suit l’état confirmé par l’entité et les boutons de ventilation sont désactivés à l’arrêt. Cette option est désactivée par défaut.
+
 Sur les cartes Thermostat et Volet, ouvrez **Options avancées → Badge Auto / Manuel** pour ajouter une action à l’icône et au badge. Le badge lit l’entité `automation_entity` par défaut. Le champ `mode_badge.state` accepte aussi un état calculé en Jinja, par exemple `Auto` ou `Manuel`. Le champ `mode_badge.tap_action` configure l’appui.
 
 Dans **Boutons de mode**, ajoutez un bouton par mode souhaité. Indiquez son nom, la valeur qui le marque comme actif et l’action à exécuter. Les boutons s’affichent sous la réglette. Pour afficher aussi le badge A/M, renseignez `mode_badge` explicitement. La carte met en évidence le mode confirmé par Home Assistant. Appuyer sur le mode déjà actif conserve l’état courant.

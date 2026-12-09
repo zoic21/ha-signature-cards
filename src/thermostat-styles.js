@@ -1,11 +1,50 @@
 import { graduatedTileStyles } from './graduated-tile-styles.js';
 
 export const thermostatStyles = graduatedTileStyles + `
-ha-card[data-state=heating] { --device-tone:light-dark(#a64239,#ec9382) }
-ha-card[data-state=cooling] { --device-tone:light-dark(#26679d,#8fbfe4) }
+ha-card { --heating-tone:light-dark(#a64239,#ec9382); --cooling-tone:light-dark(#26679d,#8fbfe4) }
+ha-card[data-state=heating] { --device-tone:var(--heating-tone) }
+ha-card[data-state=cooling] { --device-tone:var(--cooling-tone) }
 ha-card[data-state=idle] { --device-tone:light-dark(#267060,#75b9a7) }
 .current { color:var(--quiet); font-size:var(--signature-caption-font-size,11px); font-weight:400; line-height:1; white-space:nowrap }
 .step ha-icon { transform:translateY(-5px) }
+ha-card:has(.climate-footer:not([hidden])) { padding-bottom:7px }
+.climate-footer { margin-inline:4px; --climate-line:color-mix(in srgb,var(--ink) 10%,var(--surface)) }
+.hvac-modes { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); border-bottom:1px solid var(--climate-line) }
+.hvac-mode-button {
+  position:relative; display:flex; flex-wrap:wrap; align-content:center; align-items:center;
+  justify-content:center; gap:0 5px; min-height:44px; padding:3px 1px; border-radius:8px;
+  font-size:var(--signature-caption-font-size,12px); font-weight:var(--signature-font-weight-semibold,600);
+  overflow-wrap:anywhere; --mdc-icon-size:15px; --hvac-tone:var(--quiet);
+}
+.hvac-mode-button[data-mode=cool] { --hvac-tone:var(--cooling-tone) }
+.hvac-mode-button[data-mode=heat] { --hvac-tone:var(--heating-tone) }
+.hvac-mode-button[aria-pressed=true] { color:var(--hvac-tone) }
+.hvac-mode-button[aria-pressed=true]::after {
+  content:""; position:absolute; inset:auto 17% -1px; height:2px; border-radius:2px; background:currentColor;
+}
+.fan-footer { display:flex; align-items:center; justify-content:space-between; gap:5px 8px; margin-top:5px }
+.fan-footer[data-disabled] { opacity:.55 }
+.fan-label {
+  display:flex; align-items:center; gap:5px; color:var(--quiet);
+  font-size:var(--signature-caption-font-size,12px); --mdc-icon-size:15px;
+}
+.fan-stepper {
+  display:grid; grid-template-columns:44px minmax(0,1fr) 44px; align-items:center; min-width:0;
+  border-radius:11px; background:color-mix(in srgb,var(--ink) 5%,var(--surface));
+}
+.fan-step { min-height:44px; border-radius:8px; color:var(--quiet); --mdc-icon-size:15px }
+.fan-level {
+  display:grid; justify-items:center; gap:3px; min-width:0; line-height:1.15; text-align:center;
+  font-size:var(--signature-caption-font-size,12px); font-weight:var(--signature-font-weight-semibold,600);
+}
+.fan-value { min-width:min(100%,59px); overflow-wrap:anywhere }
+.fan-bars { display:flex; gap:3px }
+.fan-bars > span { width:8px; height:3px; border-radius:2px; background:var(--climate-line) }
+.fan-bars > span[data-filled] { background:var(--quiet) }
+@container (max-width:245px) {
+  .fan-footer { flex-wrap:wrap }
+  .fan-stepper { flex:1 1 100% }
+}
 ha-card:has(.mode-footer) { grid-template-rows:1fr auto auto auto; padding-bottom:7px }
 .mode-footer {
   margin-inline:4px; padding-top:3px;

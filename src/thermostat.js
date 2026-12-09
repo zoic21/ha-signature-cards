@@ -5,6 +5,7 @@ import { bindActions, createIcon, runAction } from './common.js';
 import { climateTarget, supportsSingleTarget } from './compact-controls.js';
 import { mountGraduatedRuler } from './graduated-ruler.js';
 import { mountModeBadge } from './mode-badge.js';
+import { mountThermostatClimate } from './thermostat-climate.js';
 import { mountThermostatDial } from './thermostat-dial.js';
 import { thermostatStyles } from './thermostat-styles.js';
 
@@ -44,6 +45,7 @@ function mount(root, config) {
 
   const ruler = dial ?? mountGraduatedRuler(card);
   const {scale, input} = ruler;
+  const climate = config.climate_controls ? mountThermostatClimate(card, host, id) : null;
 
   let hass, target, reported, unit, format, formatSetpoint, badge, pending, timer, draft;
   const modes = (config.mode_buttons ?? []).flatMap(({name, state, tap_action:action}, index) => {
@@ -171,6 +173,7 @@ function mount(root, config) {
     }
 
     updateModeBadge(hass, french, !!modeControls);
+    climate?.update(hass, entity, available, french);
     if (modeControls) {
       const source = hass.states?.[config.mode_entity || config.automation_entity || id];
       const selected = String(config.mode_state ?? source?.state ?? '').trim();
@@ -188,7 +191,10 @@ function mount(root, config) {
     paint();
   }
 
-  return {config, card, update, dispose:cancelPending};
+  return {config, card, update, dispose() {
+    cancelPending();
+    climate?.dispose();
+  }};
 }
 
 export function renderThermostat(root, config, hass) {
