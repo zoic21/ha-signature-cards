@@ -123,7 +123,7 @@ export function gridOptions(kind, config = {}) {
   if (['thermostat','cover'].includes(kind)) return {columns:6, rows:'auto', min_columns:4, min_rows:1};
   if (['gauge','details'].includes(kind)) return {columns:12, rows:'auto', min_columns:4, min_rows:1};
   if (kind === 'room') return {columns:6, rows:'auto', min_columns:3, min_rows:1};
-  const compact = kind === 'compact' && !(config.commands_only || config.range || config.multiline || config.control_layout === 'stacked' || config.sub_button_layout === 'below'
+  const compact = kind === 'compact' && !(config.compact_mode === 'metrics' || config.commands_only || config.range || config.multiline || config.control_layout === 'stacked' || config.sub_button_layout === 'below'
     || (Array.isArray(config.sub_buttons) && config.sub_buttons.some(item => /^bottom-/.test(item?.group_name ?? ''))));
   const fixed = compact || kind === 'activities'
     || (kind === 'weather' && (config.presentation ?? 'strip') === 'strip');

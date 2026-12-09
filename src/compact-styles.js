@@ -103,6 +103,32 @@ input[type=range] { width:clamp(50px,15vw,80px); margin:0; accent-color:var(--ac
 .subs-columns .subs,.subs-columns .lane { display:grid;grid-template-columns:repeat(var(--sub-columns),minmax(0,1fr));gap:4px }
 .subs-columns .lane { grid-column:1/-1 }
 .subs-columns .sub { min-height:44px;padding-inline:2px }
+.compact-metrics { padding:9px 12px; gap:7px }
+.compact-metrics .identity { flex:1 0 100% }
+.compact-chevron { flex:none; margin-inline-start:auto; color:var(--secondary-text-color); --mdc-icon-size:16px }
+.compact-metrics .subs,.compact-metrics .lane {
+  display:grid; grid-template-columns:repeat(var(--sub-columns,2),minmax(0,1fr)); gap:5px 12px;
+}
+.compact-metrics .subs {
+  flex:1 0 100%; width:100%; margin-inline:0; padding-block-start:5px;
+  border-block-start:1px solid var(--divider-color,color-mix(in srgb,currentColor 10%,transparent));
+}
+.compact-metrics .lane { grid-column:1/-1; min-width:0 }
+.compact-metrics .sub.measurement {
+  min-height:36px; padding:2px 6px; flex-direction:column; align-items:flex-start;
+  justify-content:center; gap:2px; text-align:start; white-space:normal;
+}
+.compact-metrics .sub.measurement.flat { padding-inline:0 }
+.measurement-label,.measurement-reading { max-width:100%; overflow-wrap:anywhere; line-height:1.2 }
+.measurement-label { color:var(--secondary-text-color,#777); font-size:var(--signature-caption-font-size,12px) }
+.measurement-reading {
+  font-size:var(--signature-value-unit-font-size,16px);
+  font-weight:var(--signature-font-weight-semibold,600); font-variant-numeric:tabular-nums;
+}
+.measurement-unit {
+  margin-inline-start:.26em; font-weight:400;
+  font-size:var(--signature-caption-font-size,12px); color:var(--secondary-text-color,#777);
+}
 .controls-stacked[data-control-kind=number]:has(.subs[hidden]) { display:grid;grid-template-columns:minmax(0,1fr);align-content:space-between;min-height:84px;padding:10px 10px 6px }
 .controls-stacked[data-control-kind=number] .controls { display:grid;grid-template-columns:minmax(26px,1fr) max-content minmax(26px,1fr);width:100%;margin:0 }
 .controls-stacked[data-control-kind=number] .control:nth-child(2) { font-size:clamp(14px,11cqi,var(--signature-compact-value-font-size,20px)) }

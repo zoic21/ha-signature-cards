@@ -27,7 +27,7 @@ L’éditeur permet d’ajouter et d’ordonner les activités, les destinations
 
 ### Compact
 
-Choisissez `compact_mode: value` pour aligner la valeur à droite. En mode `default`, l’état apparaît sous le nom. Par défaut, la carte adapte les commandes au domaine. Un interrupteur peut présenter une bascule et un `input_number` ses boutons − et +. `controls: false` masque les commandes intégrées.
+Choisissez `compact_mode: value` pour aligner la valeur à droite. En mode `default`, l’état apparaît sous le nom. Le mode **Mesures** (`compact_mode: metrics`) ajoute un bandeau avec le libellé, la valeur et l’unité de chaque sous-bouton lié à un capteur. Par défaut, la carte adapte les commandes au domaine. Un interrupteur peut présenter une bascule et un `input_number` ses boutons − et +. `controls: false` masque les commandes intégrées.
 
 ```yaml
 type: custom:signature-compact

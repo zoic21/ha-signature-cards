@@ -190,7 +190,7 @@ const choices = {
   controls:[['auto','Automatiques','Automatic'],['none','Aucune','None'],['toggle','Interrupteur','Switch'],['number','Nombre','Number'],
     ['cover','Volet','Cover'],['climate','Thermostat','Thermostat'],['humidity',"Consigne d’humidité",'Target humidity'],
     ['media','Lecteur multimédia','Media player'],['select','Liste','Select']],
-  compact_mode:[['default','Standard','Standard'],['value','Valeur en grand','Large value']],
+  compact_mode:[['default','Standard','Standard'],['value','Valeur en grand','Large value'],['metrics','Mesures','Measurements']],
   value_style:[['text','Texte','Text'],['button','Bouton','Button']],
   square_mode:[['default','Standard','Standard'],['measure','Mesure','Measurement']],
   control:[['auto','Automatique','Automatic'],['none','Aucune','None'],['power','Marche / arrêt','Power'],

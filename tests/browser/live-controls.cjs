@@ -881,3 +881,50 @@ test('Details centers inline rows between dividers and aligns touch targets with
     assert.ok(layout.centers.every(center => Math.abs(center - layout.middle) < 1),JSON.stringify({width,...layout}));
   }
 });
+
+test('Compact measurements show separate labels and units and keep the whole tile actionable', {skip:!source}, async t => {
+  const page = await dashboard(t,{hasTouch:true});
+  await page.evaluate(() => {
+    const tap = {action:'navigate',navigation_path:'#chaudiere-details'};
+    window.mount({type:'custom:signature-compact',entity:'binary_sensor.flame',name:'Chaudière',
+      state:'Brûleur à l’arrêt',compact_mode:'metrics',controls:false,tap_action:tap,sub_buttons:[
+        {entity:'sensor.flow',name:'Départ',show_background:false,precision:1,numeric_only:true,tap_action:tap},
+        {entity:'sensor.pressure',name:'Pression',show_background:false,precision:2,numeric_only:true,tap_action:tap},
+      ]});
+    window.state('binary_sensor.flame','off',{});
+    window.state('sensor.flow','50.5',{unit_of_measurement:'°C'});
+    window.state('sensor.pressure','1.27',{unit_of_measurement:'bar'});
+  });
+  const tile = page.locator('signature-compact');
+  assert.equal(await tile.evaluate(el => el.getGridOptions().rows),'auto');
+  assert.deepEqual(await tile.locator('.measurement-label').allTextContents(),['Départ','Pression']);
+  assert.deepEqual(await tile.locator('.measurement-unit').allTextContents(),['°C','bar']);
+  assert.equal(await tile.locator('.compact-chevron').evaluate(el => el.icon),'mdi:chevron-right');
+  for (const width of [238,320,520]) {
+    await page.setViewportSize({width,height:720});
+    const layout = await tile.evaluate(el => {
+      const root = el.shadowRoot;
+      const panel = root.querySelector('ha-card');
+      const readings = [...root.querySelectorAll('.measurement')];
+      const bounds = readings.map(node => node.getBoundingClientRect());
+      return {
+        gap:bounds[1].left - bounds[0].right,
+        widthDifference:Math.abs(bounds[0].width - bounds[1].width),
+        sameRow:bounds[0].top === bounds[1].top,
+        valuesBelowLabels:readings.every(node => node.querySelector('.measurement-label').getBoundingClientRect().bottom
+          <= node.querySelector('.measurement-reading').getBoundingClientRect().top),
+        contained:panel.scrollWidth <= panel.clientWidth,
+      };
+    });
+    assert.ok(layout.gap > 0 && layout.widthDifference < 1 && layout.sameRow && layout.valuesBelowLabels && layout.contained,
+      JSON.stringify({width,...layout}));
+  }
+  await tile.getByRole('button',{name:'Chaudière',exact:true}).click({position:{x:25,y:24}});
+  await tile.getByRole('button',{name:'Départ 50,5 °C'}).click();
+  await tile.getByRole('button',{name:'Pression 1,27 bar'}).click();
+  assert.deepEqual(await page.evaluate(() => window.commands.map(action => action.navigation_path)),
+    ['#chaudiere-details','#chaudiere-details','#chaudiere-details']);
+  await page.evaluate(() => window.state('sensor.pressure','unavailable',{unit_of_measurement:'bar'}));
+  await tile.getByRole('button',{name:'Pression —'}).waitFor();
+  assert.equal(await tile.locator('.measurement-unit').last().isVisible(),false);
+});

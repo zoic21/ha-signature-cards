@@ -95,6 +95,7 @@ class SignatureCard extends HTMLElement {
   }
   getCardSize() {
     const kind = this.constructor.kind;
+    if (kind === 'compact' && this._config?.compact_mode === 'metrics') return 2;
     if (kind === 'humidifier') return this._config?.light_entity ? 4 : 2;
     if (kind === 'thermostat') {
       const size = this._config?.variant === 'dial' ? 4 : 2;

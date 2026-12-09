@@ -1,6 +1,6 @@
 import {entitySelect} from './entity-select.js';
 import { node, setCardVisible, text as setText } from './card-dom.js';
-import { bindActions, collectEntityIds, createArtwork, makeAlertBadge } from './common.js';
+import { bindActions, collectEntityIds, createArtwork, createIcon, makeAlertBadge } from './common.js';
 import { applyAlertTint } from './alerts.js';
 import { applyIndicatorStyle, lightRgb, needsRgbOutline, numericValue, resolveAccent } from './appearance.js';
 import { stateParts, readSecondary, subButtonReading } from './value.js';
@@ -74,12 +74,17 @@ function mountSub(parent, iconBox, opts, host, config, index) {
   }
   const mode = opts.type === 'mode_badge' && config.show_icon !== false;
   const toggle = opts.type === 'switch';
+  const metric = config.compact_mode === 'metrics' && !mode && !toggle && !!opts.entity && opts.show_state !== false;
   const sub = node('button',mode ? 'mode-badge' : toggle ? 'switch' : 'sub',mode ? iconBox : parent);
   sub.dataset.classes = opts.css_class || '';
   sub.dataset.pinIndex = String(index + 1);
   if (Number.isFinite(opts.width)) sub.style.width = opts.width+'px';
   const graphic = !toggle && !mode && opts.show_icon !== false && (opts.icon || opts.image || opts.illustration || opts.show_icon === true || (!opts.show_state && !opts.name)) ? node('span','sub-icon',sub) : null;
-  const caption = !toggle ? node('span','caption',sub) : null;
+  const caption = !toggle ? node('span',metric ? 'measurement-label' : 'caption',sub) : null;
+  const reading = metric ? node('span','measurement-reading',sub) : null;
+  const number = reading && node('span',null,reading);
+  const unit = reading && node('span','measurement-unit',reading);
+  sub.classList.toggle('measurement',metric);
   const detail = !toggle && !mode && opts.subtitle ? node('span','sub-detail',sub) : null;
   if (detail) setText(detail,opts.subtitle);
   let lastArt;
@@ -90,10 +95,22 @@ function mountSub(parent, iconBox, opts, host, config, index) {
     if (sub.hidden) return;
     const entity = hass.states?.[id];
 
-    let name = opts.name ?? ((opts.show_name || mode) ? entity?.attributes?.friendly_name : '');
+    let name = opts.name ?? ((opts.show_name || mode || metric) ? entity?.attributes?.friendly_name : '');
     if (mode && !opts.name) name = entity?.state === 'on' ? 'Auto' : entity?.state === 'off' ? ((hass.language || '').startsWith('fr') ? 'Manuel' : 'Manual') : '—';
     const showState = opts.show_state ?? (!graphic && !name && !toggle);
-    const text = [opts.show_name === false ? '' : name, showState ? subButtonReading(hass,id,opts) : ''].filter(Boolean).join(' ');
+    const visibleName = opts.show_name === false ? '' : name;
+    let stateText;
+    if (metric) {
+      const reading = stateParts(hass,id,opts.attribute,opts.precision,opts.fixed_precision);
+      const unavailable = opts.numeric_only && !reading.numeric;
+      stateText = unavailable ? '—' : reading.text;
+      setText(caption,visibleName);
+      caption.hidden = !visibleName;
+      setText(number,unavailable ? '—' : reading.value);
+      setText(unit,reading.unit);
+      unit.hidden = !reading.unit || unavailable;
+    } else stateText = showState ? subButtonReading(hass,id,opts) : '';
+    const text = [visibleName,stateText].filter(Boolean).join(' ');
     const label = String(text || name || entity?.attributes?.friendly_name || id || '—');
     const opacity = numericValue(opts.opacity);
     sub.style.opacity = opacity === null ? '' : String(Math.max(0,Math.min(1,opacity)));
@@ -102,7 +119,7 @@ function mountSub(parent, iconBox, opts, host, config, index) {
     if (!mode && !toggle && opts.show_background !== false && opts.background) sub.style.backgroundColor = resolveAccent(opts.background,'');
     sub.style.setProperty('--sub-border',resolveAccent(opts.border_color,'transparent'));
     sub.setAttribute('aria-label',[label,opts.subtitle].filter(Boolean).join(' · ')); sub.title = label;
-    if (caption) setText(caption,mode ? label.charAt(0) : text);
+    if (caption && !metric) setText(caption,mode ? label.charAt(0) : text);
     if (toggle) sub.setAttribute('aria-checked',String(entity?.state === 'on' || entity?.state === 'locked'));
     if (graphic) {
       const key = [opts.image,opts.illustration,hass.themes?.darkMode,opts.icon || entity?.attributes?.icon,entity?.attributes?.entity_picture,!!entity];
@@ -128,6 +145,8 @@ function mountSub(parent, iconBox, opts, host, config, index) {
 function mount(root, config) {
   const style = node('style'); style.textContent = compactStyles;
   const card = node('ha-card');
+  const metricsMode = config.compact_mode === 'metrics';
+  card.classList.toggle('compact-metrics',metricsMode);
   card.classList.toggle('commands-only',config.commands_only === true);
   card.classList.toggle('presence-indicators',config.presence_indicators === true);
   card.classList.toggle('controls-stacked',config.control_layout === 'stacked');
@@ -147,6 +166,12 @@ function mount(root, config) {
   const words = node('span','words',identity);
   const name = node('span','name',words);
   const secondary = node('button','secondary',words);
+  const primaryAction = config.tap_action?.action ?? config.tap_action ?? (config.entity ? 'more-info' : 'none');
+  if (metricsMode && ['navigate','more-info'].includes(primaryAction)) {
+    const chevron = createIcon('mdi:chevron-right');
+    chevron.className = 'compact-chevron';
+    identity.append(chevron);
+  }
   const isPill = config.value_style === 'button' && !!config.entity;
   const value = node(config.entity ? 'button' : 'span','value',card);
   const reading = node('span','reading',value); const unit = node('span','unit',value);
