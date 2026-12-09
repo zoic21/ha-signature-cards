@@ -138,6 +138,8 @@ sub_buttons:
 
 ### Panneau
 
+Dans un panneau classique de mesures, ouvrez **Apparence → Taille du titre**. Le réglage **Grand adaptatif** (`title_size: large`) agrandit le titre de 18 à 24 px selon la largeur de la carte. Un titre long peut prendre deux lignes. **Standard** conserve la taille habituelle.
+
 Pour plusieurs mesures, configurez l’entité principale et jusqu’à deux entrées supplémentaires dans `information`. Chaque entrée accepte par exemple `entity`, `name`, `unit` ou `tap_action`. Appliquez `precision: 1` à la carte ou à une entrée pour limiter les décimales de l’état numérique de son entité. `show_state: false` masque la mesure principale. `variant` accepte `classic`, `heading` pour ajouter un titre, ou `strip` pour un bandeau. Une mesure peut aussi lire les variations cumulées du jour via `statistics.statistic_ids` et soustraire des compteurs via `subtract_statistic_ids`. Utilisez des compteurs que Recorder suit dans une même unité.
 
 Avec un `media_player`, choisissez `media_layout: classic`, `aligned` ou `expanded`. La disposition alignée peut ajouter la position et la durée transmises par l’appareil avec `media_progress: true`. La pochette suit `entity_picture` si la source en fournit une. Les commandes dépendent des capacités déclarées par le lecteur.

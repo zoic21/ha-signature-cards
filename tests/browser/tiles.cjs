@@ -118,6 +118,58 @@ test('Narrow panels align readings with missing labels and room columns align th
   assert.deepEqual(layout.controls.slice(0,3),layout.controls.slice(3));
 });
 
+test('Large panel titles adapt to card width and keep readings and artwork separate', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  await page.addScriptTag({path:path.resolve(__dirname,'../../dist/ha-signature-cards.js')});
+  await page.route('https://tiles.example.invalid/title.svg',route => route.fulfill({
+    contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"/>',
+  }));
+  const result = await page.evaluate(async () => {
+    const panel = document.createElement('signature-panel');
+    const config = {type:'custom:signature-panel',title:'Chambre principale',entity:'sensor.temperature',
+      illustration:{image:'https://tiles.example.invalid/title.svg'},information:[{entity:'sensor.humidity'}]};
+    panel.hass = {connection:{},states:{
+      'sensor.temperature':{state:'19.6',attributes:{unit_of_measurement:'°C'}},
+      'sensor.humidity':{state:'62',attributes:{unit_of_measurement:'%'}},
+    }};
+    document.body.append(panel);
+    async function measure(width, extra) {
+      panel.style.width = width + 'px';
+      panel.setConfig({...config,...extra});
+      await Promise.resolve();
+      const {shadowRoot:root} = panel;
+      const title = root.querySelector('.name');
+      const style = getComputedStyle(title);
+      const rect = title.getBoundingClientRect();
+      return {
+        size:parseFloat(style.fontSize),
+        lines:Math.round(rect.height / parseFloat(style.lineHeight)),
+        fits:rect.right <= root.querySelector('.art').getBoundingClientRect().left
+          && rect.bottom <= root.querySelector('.metrics').getBoundingClientRect().top + 1,
+        reading:getComputedStyle(root.querySelector('.number')).fontSize,
+        artwork:root.querySelector('.art').getBoundingClientRect().width,
+      };
+    }
+    return {
+      standard:await measure(304,{}),
+      narrow:await measure(304,{title_size:'large'}),
+      wide:await measure(512,{title_size:'large'}),
+      wrapped:await measure(304,{title_size:'large',title:'Chambre principale avec un intitulé très long'}),
+      reset:await measure(304,{title_size:'standard'}),
+    };
+  });
+  assert.ok(result.narrow.size >= 18 && result.narrow.size < result.wide.size);
+  assert.equal(result.wide.size,24);
+  assert.equal(result.wrapped.lines,2);
+  assert.equal(result.standard.artwork,80);
+  assert.deepEqual(result.reset,result.standard);
+  for (const key of ['narrow','wide','wrapped']) {
+    assert.equal(result[key].fits,true,key);
+    assert.equal(result[key].reading,result.standard.reading);
+    assert.equal(result[key].artwork,result.standard.artwork);
+  }
+});
+
 test('Recorder-only panel changes day without hass updates and resumes exactly once after a hidden tab', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
   const dir = path.resolve(__dirname,'../../src');
