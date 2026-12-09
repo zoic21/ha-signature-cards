@@ -214,3 +214,28 @@ test('Recorder-only panel changes day without hass updates and resumes exactly o
   await page.clock.fastForward(120000);
   assert.equal((await result()).starts.length,3);
 });
+
+test('panel statistics omit the minus sign when a value rounds to zero', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  const entry = path.resolve(__dirname,'../../src/index.js');
+  const bundle = esbuild.buildSync({entryPoints:[entry],format:'iife',bundle:true,write:false});
+  await page.addScriptTag({content:bundle.outputFiles[0].text});
+  await page.evaluate(() => {
+    const statistic = (id, unit, negate = false) => ({statistic_ids:[id], decimals:1, unit, negate});
+    const changes = {'utility:import':13.2, 'utility:export':0, 'utility:balance':-0.05, 'utility:credit':0.049};
+    const panel = document.createElement('signature-panel');
+    panel.setConfig({type:'custom:signature-panel', information:[{
+      statistics:statistic('utility:import','kWh'),
+      secondary_statistics:statistic('utility:export','kWh',true),
+    },{
+      statistics:statistic('utility:balance','€'),
+      secondary_statistics:statistic('utility:credit','€',true),
+    }]});
+    panel.hass = {connection:{},states:{},themes:{},language:'fr',config:{time_zone:'UTC'},
+      callWS:async message => Object.fromEntries(message.statistic_ids.map(id =>
+        [id,[{start:message.start_time,change:changes[id]}]]))};
+    document.body.append(panel);
+  });
+  assert.deepEqual(await page.locator('signature-panel .metric .number').allTextContents(),['13,2','-0,1']);
+  assert.deepEqual(await page.locator('signature-panel .metric .detail').allTextContents(),['0,0 kWh','0,0 €']);
+});
