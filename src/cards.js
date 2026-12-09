@@ -2,6 +2,7 @@ export const cards = {
   compact: ['Compact', 'Compact', 'État et commandes sur une ligne.', 'State and controls on one line.'],
   thermostat: ['Thermostat', 'Thermostat', 'Consigne graduée et température de la pièce.', 'Graduated setpoint and room temperature.'],
   cover: ['Volet', 'Cover', 'Position graduée et commandes d’ouverture du volet.', 'Graduated position and cover controls.'],
+  gauge: ['Jauge', 'Gauge', 'Mesure en lecture seule sur un cadran gradué.', 'Read-only measurement on a graduated dial.'],
   humidifier: ['Humidificateur', 'Humidifier', 'Consigne graduée et lumière multicolore facultative.', 'Graduated humidity setpoint and optional multicolor light.'],
   square: ['Carré', 'Square', 'Tuile de grille pour une mesure ou un état.', 'Grid tile for a measurement or state.'],
   room: ['Pièce', 'Room', 'Mesures et commandes d’une pièce.', 'Room measurements and controls.'],
@@ -31,6 +32,10 @@ export function stubConfig(kind, hass, entities = [], fallback = []) {
   if (cardEntityDomains[kind]) return withEntity(domain(cardEntityDomains[kind]));
   switch (kind) {
     case 'compact': return withEntity(entities.find(entityId) ?? domain('sensor') ?? ids[0]);
+    case 'gauge': return withEntity(ids.find(id => {
+      const reading = states[id]?.state;
+      return typeof reading === 'string' && reading.trim() && Number.isFinite(Number(reading));
+    }) ?? domain('sensor') ?? ids[0]);
     case 'square':
     case 'panel': return withEntity(domain('sensor') ?? ids[0]);
     case 'room': return {...withEntity(byClass('temperature'), 'temperature_entity'), ...withEntity(byClass('humidity'), 'humidity_entity')};
@@ -75,6 +80,17 @@ export function validateConfig(config, expectedKind = cardKind(config)) {
       throw Error('Signature Cards: mode buttons must be a list of objects.');
     }
   }
+  if (kind === 'gauge') {
+    const {min = 0, max = 100, information, badge} = config;
+    if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min || !Number.isFinite(max - min)) {
+      throw Error('Signature Cards: gauge bounds must be finite numbers, with the maximum greater than the minimum.');
+    }
+    if (information != null && (!Array.isArray(information) || information.length > 3
+        || information.some(item => !entityId(item?.entity)))) {
+      throw Error('Signature Cards: a gauge accepts up to three secondary readings with an entity.');
+    }
+    if (badge?.entity && !entityId(badge.entity)) throw Error('Signature Cards: invalid gauge badge entity.');
+  }
   if (config.range) {
     const {entity, min, max, step = 1, end_value} = config.range;
     if (!['compact','hue'].includes(kind) || !/^(?:input_text|input_number|number)\.[a-z0-9_]+$/.test(entity)
@@ -93,7 +109,7 @@ export function gridOptions(kind, config = {}) {
   if (kind === 'square') {
     return {columns:6, rows:2, min_columns:3, min_rows:2};
   }
-  if (['thermostat','cover'].includes(kind)) return {columns:6, rows:'auto', min_columns:4, min_rows:1};
+  if (['thermostat','cover','gauge'].includes(kind)) return {columns:6, rows:'auto', min_columns:4, min_rows:1};
   if (kind === 'room') return {columns:6, rows:'auto', min_columns:3, min_rows:1};
   const compact = kind === 'compact' && !(config.commands_only || config.range || config.multiline || config.control_layout === 'stacked' || config.sub_button_layout === 'below'
     || (Array.isArray(config.sub_buttons) && config.sub_buttons.some(item => /^bottom-/.test(item?.group_name ?? ''))));

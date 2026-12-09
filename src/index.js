@@ -3,6 +3,7 @@ import { renderCompact, disposeCompact } from "./compact.js";
 import { renderThermostat, disposeThermostat } from "./thermostat.js";
 import { renderCover, disposeCover } from "./cover.js";
 import { renderHumidifier, disposeHumidifier } from "./humidifier.js";
+import { renderGauge } from "./gauge.js";
 import { renderSquare } from "./square.js";
 import { renderActivities, disposeActivities } from "./activities.js";
 import { collectEntityIds, alertSourceIds, retainTemplateEntities } from "./alerts.js";
@@ -19,7 +20,7 @@ import { installPin, disposePin } from "./pin.js";
 import { updateReactions, disposeReactions } from "./reactions.js";
 import { cards, cardTag, stubConfig, validateConfig, gridOptions } from "./cards.js";
 
-const renderers = {compact:renderCompact, square:renderSquare, thermostat:renderThermostat, cover:renderCover, humidifier:renderHumidifier, activities:renderActivities,
+const renderers = {compact:renderCompact, square:renderSquare, thermostat:renderThermostat, cover:renderCover, humidifier:renderHumidifier, gauge:renderGauge, activities:renderActivities,
   room:renderRoom, panel:renderPanel, header:renderHeader, navigation:renderNavigation,
   weather:renderWeather, wind_rose:renderWindRose, flow:renderFlow,
   hue:renderHue};

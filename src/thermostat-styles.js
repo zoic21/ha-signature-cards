@@ -1,6 +1,7 @@
 import { graduatedTileStyles } from './graduated-tile-styles.js';
+import { dialScaleStyles } from './dial-scale.js';
 
-export const thermostatStyles = graduatedTileStyles + `
+export const thermostatStyles = graduatedTileStyles + dialScaleStyles + `
 ha-card { --heating-tone:light-dark(#a64239,#ec9382); --cooling-tone:light-dark(#26679d,#8fbfe4) }
 ha-card[data-state=heating] { --device-tone:var(--heating-tone) }
 ha-card[data-state=cooling] { --device-tone:var(--cooling-tone) }
@@ -99,21 +100,10 @@ ha-card[data-dial] {
 .dial-face .setpoint { font-size:22px; letter-spacing:-.05em }
 .dial-face .unit { font-size:.45em; vertical-align:baseline }
 .dial-face .current { font-size:var(--signature-caption-font-size,12px) }
-.dial-scale { position:absolute; inset:0; height:auto; margin:0; z-index:1; border-radius:50% }
 .dial-scale:has(input:focus-visible) { border-radius:50% }
 .dial-input { pointer-events:none }
 .dial-hit { position:absolute; inset:0; touch-action:none; cursor:pointer }
 .dial-scale:has(input:disabled) .dial-hit { pointer-events:none }
-.dial-ticks { inset:0 }
-.dial-ticks > .dial-mark,.dial-ticks > .dial-orbit {
-  position:absolute; inset:0; transform:rotate(var(--tick-angle,var(--dial-angle)));
-}
-.dial-mark::before {
-  content:""; position:absolute; left:50%; top:8px; transform:translateX(-50%);
-  width:2px; height:6px; border-radius:2px; background:var(--dial-tick);
-}
-.dial-mark[data-major]::before { top:6px; height:9px }
-.dial-mark[data-reached]::before { background:var(--tone) }
 .dial-knob {
   position:absolute; left:50%; top:1px; transform:translateX(-50%);
   width:16px; height:16px; border:1.5px solid var(--tone); border-radius:50%;
@@ -145,10 +135,7 @@ ha-card[data-dial] {
 }
 @media(forced-colors:active) {
   .mode-button[aria-pressed=true] span { border:1px solid ButtonText }
-  .dial-ticks { display:block; forced-color-adjust:none }
   .dial-scale .dial-input { opacity:0 }
-  .dial-mark::before { background:GrayText }
-  .dial-mark[data-reached]::before { background:Highlight }
   .dial-knob { border-color:Highlight; background:Canvas; box-shadow:none }
   [data-dial] .step::before { border:1px solid ButtonText }
 }

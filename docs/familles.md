@@ -111,6 +111,32 @@ name: Diffuseur
 light_entity: light.couloir_diffuseur_lumiere
 ```
 
+### Jauge
+
+La jauge affiche une entité numérique sur un cadran en lecture seule. Par défaut, les bornes sont `0` et `100` et la valeur affiche au plus une décimale. L’unité vient du capteur ou de `unit`. `attribute` permet de lire un attribut numérique. Une valeur indisponible affiche un tiret et un cadran neutre. Une valeur hors échelle reste lisible et le cadran s’arrête à sa borne.
+
+La pastille `badge` et les trois mesures au maximum de `information` sont facultatives. La pastille peut afficher l’état de son entité ou un texte personnalisé dans `name`. Les mesures acceptent notamment `name`, `unit` et `precision`. Un `tap_action` configuré agit sur l’en-tête.
+
+```yaml
+type: custom:signature-gauge
+entity: sensor.lab_boiler_modulation
+name: Chaudière
+label: Modulation demandée
+icon: mdi:water-boiler
+color: amber
+badge:
+  entity: binary_sensor.lab_boiler_flame
+  name: "{{ 'Brûleur actif' if is_state(entity, 'on') else 'Brûleur arrêté' }}"
+  color: amber
+information:
+  - entity: sensor.lab_boiler_flow
+    name: Départ
+  - entity: sensor.lab_boiler_target
+    name: Cible
+  - entity: sensor.lab_boiler_return
+    name: Retour
+```
+
 ### Carré
 
 Une tuile Carré présente une mesure, son unité et une ligne secondaire facultative. Dans **Apparence**, choisissez son **Entité secondaire**, ou renseignez **Texte secondaire personnalisé** pour afficher un libellé. `controls: measure` réserve les coins de droite aux deux premiers sous-boutons. `auto_height: true` laisse la hauteur suivre le contenu. Pour réutiliser une illustration, renseignez `image` ou donnez à `illustration` un fichier, un nombre de lignes et de colonnes et un index à partir de zéro. [Exemples d’illustrations et de seuils de couleur](cartes.md)

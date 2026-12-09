@@ -659,3 +659,42 @@ test('compact reserves space for wrapped commands and bounds portraits before st
   assert.equal(result.icons,1);
   assert.equal(result.transparent,'rgba(0, 0, 0, 0)');
 });
+
+test('Gauge renders a read-only graduated value and recovers after missing readings', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  await page.setViewportSize({width:320,height:680});
+  await page.evaluate(() => {
+    window.mount({type:'custom:signature-gauge',entity:'sensor.modulation',name:'Chaudière',
+      label:'Modulation demandée',badge:{entity:'binary_sensor.flame',name:'Brûleur actif'},
+      information:[{entity:'sensor.flow',name:'Départ'},{entity:'sensor.target',name:'Cible'},{entity:'sensor.return',name:'Retour'}]});
+    window.state('sensor.modulation','28.3',{unit_of_measurement:'%'});
+    window.state('sensor.flow','55.5',{unit_of_measurement:'°C'});
+    window.state('sensor.target','55',{unit_of_measurement:'°C'});
+    window.state('sensor.return','49.5',{unit_of_measurement:'°C'});
+  });
+  const host = page.locator('signature-gauge');
+  const meter = host.getByRole('meter',{name:'Modulation demandée'});
+  assert.equal(await meter.getAttribute('aria-valuetext'),'28,3 %');
+  assert.equal(await meter.locator('.dial-mark[data-reached]').count(),11);
+  assert.deepEqual(await meter.locator('.bounds span').allTextContents(),['0 %','100 %']);
+  assert.deepEqual(await host.locator('.measurement-name').allTextContents(),['Départ','Cible','Retour']);
+  assert.equal(await host.locator('.badge').textContent(),'Brûleur actif');
+  assert.equal(await host.getByRole('slider').count(),0);
+  assert.equal(await host.locator('ha-card').evaluate(el => el.scrollWidth <= el.clientWidth),true);
+  await meter.click();
+
+  await page.evaluate(() => window.state('sensor.modulation','unknown',{unit_of_measurement:'%'}));
+  assert.equal(await host.locator('.number').textContent(),'—');
+  assert.equal(await host.locator('.dial-mark[data-reached]').count(),0);
+  assert.equal(await meter.count(),0);
+
+  await page.evaluate(() => window.state('sensor.modulation','0',{unit_of_measurement:'%'}));
+  assert.equal(await meter.getAttribute('aria-valuetext'),'0 %');
+  assert.equal(await host.locator('.dial-mark[data-reached]').count(),0);
+
+  await page.evaluate(() => window.state('sensor.modulation','112',{unit_of_measurement:'%'}));
+  assert.equal(await meter.getAttribute('aria-valuetext'),'112 %');
+  assert.equal(await meter.getAttribute('aria-valuenow'),'100');
+  assert.equal(await host.locator('.dial-mark[data-reached]').count(),37);
+  assert.deepEqual(await page.evaluate(() => window.commands),[]);
+});

@@ -52,6 +52,8 @@ function display(config, key) {
     }
     case 'media_layout': return config.media_layout ?? 'classic';
     case 'mode': return config.mode ?? 'light';
+    case 'min': case 'max': case 'precision':
+      return config[key] ?? (cardKind(config) === 'gauge' ? {min:0,max:100,precision:1}[key] : undefined);
     case 'threshold_background': return config.background !== false;
     case 'transition': return config.transition ?? 'smooth';
     case 'header_buttons': case 'title_size': return config[key] ?? 'standard';
@@ -137,6 +139,7 @@ export function editField(config, key, value) {
 
 const labels = {
   ...equipmentLabels,
+  badge:['Pastille d’état','Status badge'],
   destination_mode:['Comportement du bouton','Button behavior'],
   presentation:['Présentation','Presentation'], entity:['Entité','Entity'], automation_entity:['Entité du mode automatique','Automatic mode entity'], name:['Nom','Name'], icon:['Icône','Icon'],
   variant:['Variante','Variant'],
@@ -648,6 +651,7 @@ class SignatureCardEditor extends HTMLElement {
       if (modes) essentials.push(['variant', [['ruler','Réglette','Ruler'],['dial','Cadran circulaire','Circular dial']]],'climate_controls');
       if (kind === 'cover') essentials.push(['variant', [['ruler','Réglette','Ruler'],['illustrated','Volet illustré','Illustrated cover']]]);
       if (kind === 'humidifier') essentials.push('light_entity');
+      if (kind === 'gauge') essentials.push('min','max','precision','unit','label','information');
       if (kind === 'compact') essentials.push('compact_mode','controls');
       if (kind === 'square') essentials.push('square_mode');
       const extras = equipmentFields(kind, config);
@@ -655,7 +659,7 @@ class SignatureCardEditor extends HTMLElement {
       if (essentials.length) this._form(body,essentials,read,save,{entity:entityLabels[kind]?.[this._language]});
       if (kind === 'room') this._roomMeasurements(body,read,save,measurements);
       if (dataView) this._component(body,'signature-data-editor');
-      const usesButtons = !dataView && !['thermostat','cover','humidifier'].includes(kind) && (kind !== 'hue' || config.mode === 'animation');
+      const usesButtons = !dataView && !['thermostat','cover','humidifier','gauge'].includes(kind) && (kind !== 'hue' || config.mode === 'animation');
       if (usesButtons) this._list(body,listKey,measurements);
 
       const groups = document.createElement('div');
@@ -669,6 +673,7 @@ class SignatureCardEditor extends HTMLElement {
       const displayFields = [...identity,...fields.filter(name => name !== 'color_thresholds')];
       if (kind === 'room') displayFields.push(...extras);
       if (kind === 'compact') displayFields.push('value_style');
+      if (kind === 'gauge') displayFields.push('subtitle','color','attribute');
       if (kind === 'square') displayFields.push('auto_height');
       this._form(appearance,displayFields,read,save,{name:this._language ? 'Display name (optional)' : 'Nom affiché (facultatif)'});
       if (fields.includes('color_thresholds')) this._thresholds(appearance,kind,read,save);
@@ -678,6 +683,7 @@ class SignatureCardEditor extends HTMLElement {
       this._form(advanced,activities ? ['hide_empty','alert_badge'] : ['alert_badge'],read,save);
       if (!activities && !nav) this._form(this._details(advanced,t('actions'),'actions'),kind === 'panel' ? [...actions,'value_tap_action'] : actions,read,save);
       if (kind === 'thermostat' || kind === 'cover') this._nested(advanced,'mode_badge',kind,read,save,['state','tap_action']);
+      if (kind === 'gauge') this._nested(advanced,'badge',kind,read,save,['entity','name','color']);
       if (kind === 'compact') {
         const controls = this._details(advanced,t('controls'),'compact-controls');
         this._form(controls,['commands_only','presence_indicators','control_layout','sub_button_layout','sub_button_columns','sub_buttons_position','flat_button_padding'],read,save);

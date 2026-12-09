@@ -1,7 +1,5 @@
 import { node } from './card-dom.js';
-
-const sweep = 135;
-const intervals = 36;
+import { dialSweep as sweep, dialIntervals as intervals, mountDialScale } from './dial-scale.js';
 const clampAngle = angle => Math.max(-sweep, Math.min(sweep, angle));
 const circle = radius => Array.from({length:intervals + 1}, (_, index) => {
   const angle = 2 * Math.PI * index / intervals;
@@ -12,15 +10,7 @@ const hitArea = `polygon(evenodd,${[...circle(50), ...circle(27.5)].join(',')})`
 export function mountThermostatDial(parent, stopEditing) {
   const meter = node('div', 'dial-meter', parent);
   const face = node('div', 'dial-face', meter);
-  const scale = node('div', 'scale dial-scale', face);
-  const ticks = node('div', 'ticks dial-ticks', scale);
-  ticks.setAttribute('aria-hidden', 'true');
-  const marks = Array.from({length: intervals + 1}, (_, index) => {
-    const mark = node('span', 'dial-mark', ticks);
-    mark.style.setProperty('--tick-angle', ((2 * index / intervals - 1) * sweep) + 'deg');
-    mark.toggleAttribute('data-major', index % 6 === 0);
-    return mark;
-  });
+  const {scale, ticks, paintDial} = mountDialScale(face);
   const orbit = node('span', 'dial-orbit', ticks);
   node('span', 'dial-knob', orbit);
   const input = node('input', 'ruler dial-input', scale);
@@ -99,7 +89,7 @@ export function mountThermostatDial(parent, stopEditing) {
       const max = Number(input.max);
       const fraction = Math.max(0, Math.min(1, (value - min) / (max - min)));
       scale.style.setProperty('--dial-angle', ((2 * fraction - 1) * sweep) + 'deg');
-      marks.forEach((mark, index) => mark.toggleAttribute('data-reached', index / intervals <= fraction));
+      paintDial(fraction);
       input.setAttribute('aria-valuetext', caption);
     },
   };
