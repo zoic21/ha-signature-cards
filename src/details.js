@@ -14,6 +14,10 @@ const styles = readingCardStyles + `
   border-radius:var(--signature-icon-border-radius,11px); color:var(--tone);
   background:color-mix(in srgb,var(--tone) 15%,var(--surface));
 }
+@media (pointer:coarse) {
+  .section-reading:is(button) { min-height:28px }
+  details .section-reading:is(button) { min-height:32px }
+}
 `;
 const views = new WeakMap();
 const defaultIcon = 'mdi:format-list-bulleted';
