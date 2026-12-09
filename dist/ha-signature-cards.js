@@ -330,7 +330,9 @@ ha-card[data-dial]:has(.mode-footer) { grid-template-rows:minmax(var(--dial-head
 .dial-hit { position:absolute; inset:0; touch-action:none; cursor:pointer }
 .dial-scale:has(input:disabled) .dial-hit { pointer-events:none }
 .dial-ticks { inset:0 }
-.dial-ticks > .dial-mark,.dial-ticks > .dial-orbit { inset:0; transform:rotate(var(--tick-angle,var(--dial-angle))) }
+.dial-ticks > .dial-mark,.dial-ticks > .dial-orbit {
+  position:absolute; inset:0; transform:rotate(var(--tick-angle,var(--dial-angle)));
+}
 .dial-mark::before {
   content:""; position:absolute; left:50%; top:8px; transform:translateX(-50%);
   width:2px; height:6px; border-radius:2px; background:var(--dial-tick);
