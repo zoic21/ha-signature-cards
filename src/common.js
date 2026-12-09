@@ -19,7 +19,7 @@ export function createIcon(name) {
   return el;
 }
 
-function safeImage(value) {
+export function safeImage(value) {
   if (typeof value !== "string" || !value.trim() || /[\u0000-\u001f]/.test(value)) return null;
   try {
     const url = new URL(value, document.baseURI);
