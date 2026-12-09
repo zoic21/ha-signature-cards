@@ -3,7 +3,7 @@ import { graduatedTileStyles } from './graduated-tile-styles.js';
 export const coverStyles = graduatedTileStyles + `
 ha-card[data-open] { --device-tone:light-dark(#2d6597,#87b7e5) }
 ha-card[data-moving] .setpoint { color:var(--tone) }
-ha-card:not([data-ruler]) { grid-template-rows:1fr auto; min-height:76px; padding:6px 6px 3px }
+ha-card:not([data-ruler],[data-illustrated]) { grid-template-rows:1fr auto; min-height:76px; padding:6px 6px 3px }
 .heading { min-height:28px; padding-inline:2px }
 .words { display:grid; gap:1px; min-width:0 }
 .subtitle {
@@ -23,4 +23,68 @@ ha-card:not([data-ruler]) { grid-template-rows:1fr auto; min-height:76px; paddin
 }
 .setpoint[data-text] { font-size:clamp(11px,9cqi,14px); letter-spacing:0; white-space:normal; overflow-wrap:anywhere }
 .mark[data-reached] { background:var(--tone) }
+ha-card[data-illustrated] {
+  --cover-control:color-mix(in srgb,var(--ink) 4%,var(--surface));
+  --cover-line:color-mix(in srgb,var(--ink) 10%,var(--surface));
+  grid-template-rows:minmax(32px,1fr) auto auto;
+  padding:6px 10px 9px;
+}
+[data-illustrated] .heading { min-height:32px; padding-inline:5px; gap:9px }
+[data-illustrated] .icon { width:30px; height:30px; --mdc-icon-size:16px }
+[data-illustrated] .mode-toggle { width:44px; height:44px }
+.illustrated-cover {
+  display:grid; grid-template-rows:minmax(0,1fr) 36px; gap:4px; justify-items:center;
+  width:min(100%,150px); aspect-ratio:1; margin:4px auto 8px;
+}
+.window-frame {
+  position:relative; width:80%; min-height:0; padding:5px;
+  border:1px solid var(--cover-line); border-radius:12px; background:var(--cover-control);
+}
+.window-glass {
+  --glass:color-mix(in srgb,var(--tone) 10%,var(--surface));
+  --reflection:color-mix(in srgb,var(--tone) 4%,var(--surface));
+  position:relative; height:100%; overflow:hidden; border:1px solid var(--cover-line); border-radius:7px;
+  background:linear-gradient(128deg,var(--glass) 36%,var(--reflection) 36% 48%,var(--glass) 48% 58%,var(--reflection) 58% 64%,var(--glass) 64%);
+}
+.window-bar { position:absolute; inset:0 auto 0 50%; width:1px; background:var(--surface) }
+.window-slats {
+  --slat:color-mix(in srgb,var(--tone) 30%,var(--surface));
+  --slat-line:color-mix(in srgb,var(--tone) 47%,var(--surface));
+  position:absolute; inset:0 0 auto; height:calc(100% - var(--opening,100%)); border-radius:4px 4px 3px 3px;
+  background:repeating-linear-gradient(to bottom,var(--slat) 0 7px,var(--slat-line) 7px 8px);
+}
+.window-slats::after {
+  position:absolute; bottom:0; left:50%; transform:translate(-50%,50%);
+  content:""; width:25px; height:7px; border:1px solid var(--slat-line); border-radius:6px; background:var(--surface);
+}
+.window-frame:not([data-position-known]) .window-slats { visibility:hidden }
+.window-scale { position:absolute; inset:0; height:auto; margin:0; border-radius:11px }
+.window-ruler {
+  position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0; border:0; opacity:0;
+  writing-mode:vertical-lr; direction:rtl; appearance:none; -webkit-appearance:none; touch-action:none;
+}
+.window-ruler::-webkit-slider-thumb { appearance:none; -webkit-appearance:none; width:18px; height:18px }
+.window-ruler::-moz-range-thumb { width:18px; height:18px; border:0 }
+.illustrated-cover .position { min-height:0; padding-inline:10px }
+.illustrated-cover .setpoint:not([data-text]) { font-size:22px }
+[data-illustrated] .controls { grid-template-columns:repeat(2,44px); justify-content:center }
+[data-illustrated] .step { position:relative; isolation:isolate; --mdc-icon-size:16px }
+[data-illustrated] .step::before {
+  content:""; position:absolute; inset:6px 0; z-index:-1;
+  border-radius:10px 0 0 10px; background:var(--cover-control);
+}
+[data-illustrated] .step + .step::before { border-inline-start:1px solid var(--cover-line); border-radius:0 10px 10px 0 }
+[data-illustrated] .step:active { background:transparent }
+[data-illustrated] .step:active::before { background:var(--cover-line) }
+@container (max-width:120px) {
+  ha-card[data-illustrated] { padding-inline:6px }
+  [data-illustrated] .heading { padding-inline:1px; gap:7px }
+  [data-illustrated] .icon { width:25px; height:25px }
+  [data-illustrated] .mode-toggle { width:32px }
+}
+@media(forced-colors:active) {
+  .window-glass { border-color:CanvasText }
+  .window-slats { border-bottom:2px solid Highlight }
+  [data-illustrated] .step::before { border:1px solid ButtonText }
+}
 `;

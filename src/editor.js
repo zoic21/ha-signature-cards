@@ -46,6 +46,7 @@ function display(config, key) {
     case 'variant': {
       const kind = cardKind(config);
       if (kind === 'thermostat') return config.variant === 'dial' ? 'dial' : 'ruler';
+      if (kind === 'cover') return config.variant === 'illustrated' ? 'illustrated' : 'ruler';
       return config.variant ?? (kind === 'header' ? 'page' : 'classic');
     }
     case 'media_layout': return config.media_layout ?? 'classic';
@@ -137,6 +138,7 @@ const labels = {
   ...equipmentLabels,
   destination_mode:['Comportement du bouton','Button behavior'],
   presentation:['Présentation','Presentation'], entity:['Entité','Entity'], automation_entity:['Entité du mode automatique','Automatic mode entity'], name:['Nom','Name'], icon:['Icône','Icon'],
+  variant:['Variante','Variant'],
   alert_badge:["Afficher le badge d’alerte",'Show alert badge'], hide_empty:['Masquer le carrousel vide','Hide empty carousel'],
   secondary_text:['Texte secondaire personnalisé','Custom secondary text'], secondary_entity:['Entité secondaire','Secondary entity'],
   image_url:["URL de l’illustration",'Artwork URL'],
@@ -643,6 +645,7 @@ class SignatureCardEditor extends HTMLElement {
       if (kind === 'header') essentials.push('name');
       if (kind === 'thermostat' || kind === 'cover') essentials.push('automation_entity');
       if (modes) essentials.push(['variant', [['ruler','Réglette','Ruler'],['dial','Cadran circulaire','Circular dial']]]);
+      if (kind === 'cover') essentials.push(['variant', [['ruler','Réglette','Ruler'],['illustrated','Volet illustré','Illustrated cover']]]);
       if (kind === 'humidifier') essentials.push('light_entity');
       if (kind === 'compact') essentials.push('compact_mode','controls');
       if (kind === 'square') essentials.push('square_mode');

@@ -92,6 +92,8 @@ subtitle: Petit volet
 automation_entity: input_boolean.lab_lounge_cover_auto
 ```
 
+Dans **Variante**, choisissez **Volet illustré** (`variant: illustrated`) pour afficher les lames du volet à sa position actuelle. Faites glisser le volet dans l’illustration pour régler sa position lorsque l’équipement le permet. L’illustration occupe la même demi-largeur que la réglette et prend davantage de hauteur.
+
 La carte occupe par défaut une demi-largeur dans une vue Sections.
 
 ### Humidificateur

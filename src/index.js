@@ -98,7 +98,8 @@ class SignatureCard extends HTMLElement {
       const size = this._config?.variant === 'dial' ? 5 : 2;
       return size + (this._config?.mode_buttons?.length ? 1 : 0);
     }
-    return ({square:2,cover:2,room:2,panel:3,wind_rose:4,flow:5})[kind] ?? 1;
+    if (kind === 'cover') return this._config?.variant === 'illustrated' ? 5 : 2;
+    return ({square:2,room:2,panel:3,wind_rose:4,flow:5})[kind] ?? 1;
   }
   getGridOptions() { return gridOptions(this.constructor.kind, this._config); }
   connectedCallback() { this._last = null; this._schedule(); }

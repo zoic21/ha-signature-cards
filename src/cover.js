@@ -40,6 +40,31 @@ const captions = {
   opening:['Ouverture','Opening'], closing:['Fermeture','Closing'],
 };
 
+function mountIllustration(card) {
+  const figure = node('div', 'illustrated-cover', card);
+  const frame = node('div', 'window-frame', figure);
+  const glass = node('div', 'window-glass', frame);
+  glass.setAttribute('aria-hidden', 'true');
+  node('span', 'window-bar', glass);
+  node('span', 'window-slats', glass);
+  const scale = node('div', 'scale window-scale', frame);
+  const input = node('input', 'window-ruler', scale);
+  input.type = 'range';
+
+  return {
+    figure, frame, scale, input,
+    setBounds(min, max, step) {
+      input.min = String(min);
+      input.max = String(max);
+      input.step = String(step);
+    },
+    paint(value, caption, editing) {
+      if (!editing) input.value = String(value);
+      input.setAttribute('aria-valuetext', caption);
+    },
+  };
+}
+
 function mount(root, config) {
   const host = root.host;
   const id = config.entity;
@@ -59,10 +84,12 @@ function mount(root, config) {
   const name = node('span', 'name', words);
   const subtitle = node('span', 'subtitle', words);
 
+  const illustration = config.variant === 'illustrated' ? mountIllustration(card) : null;
+  card.toggleAttribute('data-illustrated', !!illustration);
   const controls = node('div', 'controls', card);
   const close = node('button', 'step', controls);
   close.append(createIcon('mdi:chevron-down'));
-  const stop = node('button', 'position', controls);
+  const stop = node('button', 'position', illustration?.figure ?? controls);
   const display = node('span', 'setpoint', stop);
   const value = node('span', 'reading', display);
   const unit = node('span', 'unit', display);
@@ -72,7 +99,7 @@ function mount(root, config) {
   const open = node('button', 'step', controls);
   open.append(createIcon('mdi:chevron-up'));
 
-  const ruler = mountGraduatedRuler(card);
+  const ruler = illustration ?? mountGraduatedRuler(card);
   const {scale, input} = ruler;
   ruler.setBounds(0, 100, 1);
 
@@ -86,6 +113,11 @@ function mount(root, config) {
     card.toggleAttribute('data-open', shown > 0 || cover.moving || cover.state === 'open');
     card.toggleAttribute('data-moving', cover.moving);
     card.toggleAttribute('data-ruler', cover.positionControl);
+    if (illustration) {
+      const position = shown ?? (cover.state === 'open' ? 100 : cover.state === 'closed' ? 0 : null);
+      illustration.frame.toggleAttribute('data-position-known', position != null);
+      illustration.frame.style.setProperty('--opening', `${position ?? 100}%`);
+    }
     open.disabled = !!pending || !canMove(cover, endActions.open_cover);
     close.disabled = !!pending || !canMove(cover, endActions.close_cover);
 

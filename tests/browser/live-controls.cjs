@@ -447,6 +447,66 @@ test('the cover ruler sends positions and the center stops a moving cover', {ski
   assert.equal(await card.getByRole('button',{name:'Ouvrir',exact:true}).isDisabled(),true);
 });
 
+test('the illustrated cover matches the thermostat row and moves with the reported position', {skip:!source}, async t => {
+  const page = await dashboard(t,{hasTouch:true,viewport:{width:366,height:480}});
+  const card = page.locator('signature-cover');
+  const input = card.getByRole('slider');
+  const position = card.locator('.position');
+  const frame = card.locator('.window-frame');
+  const opening = () => frame.evaluate(el => el.style.getPropertyValue('--opening'));
+  const commands = () => page.evaluate(() => window.commands);
+  const report = (state, attributes) => page.evaluate(({state,attributes}) =>
+    window.state('cover.lounge',state,attributes), {state,attributes});
+
+  await page.evaluate(() => {
+    window.mount({type:'custom:signature-cover',entity:'cover.lounge',name:'Volet',variant:'illustrated',
+      mode_badge:{state:'Auto',tap_action:{action:'call-service',service:'script.toggle_cover_mode'}}});
+    const cover = document.querySelector('signature-cover');
+    const thermostat = document.createElement('signature-thermostat');
+    thermostat.setConfig({type:'custom:signature-thermostat',entity:'climate.lounge',variant:'dial'});
+    thermostat.hass = cover.hass;
+    document.querySelector('main').append(thermostat);
+    document.querySelector('main').style.cssText = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px';
+  });
+  for (const width of [216, 300, 350]) {
+    await page.locator('main').evaluate((main,width) => { main.style.width = width + 'px'; }, width);
+    const cover = await card.locator('ha-card').boundingBox();
+    const thermostat = await page.locator('signature-thermostat ha-card').boundingBox();
+    const window = await frame.boundingBox();
+    assert.deepEqual([cover.width,cover.height], [thermostat.width,thermostat.height]);
+    assert.ok(window.x >= cover.x && window.x + window.width <= cover.x + cover.width);
+  }
+  assert.equal(await position.textContent(),'44%');
+  assert.equal(await opening(),'44%');
+  await card.getByRole('button',{name:'Automatique · Basculer le mode'}).click();
+  assert.deepEqual((await commands()).at(-1),{action:'call-service',service:'script.toggle_cover_mode'});
+  const box = await input.boundingBox();
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * .25);
+  const touch = (await commands()).at(-1);
+  assert.equal((await commands()).length,2);
+  assert.equal(touch.perform_action,'cover.set_cover_position');
+  assert.ok(touch.data.position > 65 && touch.data.position < 90);
+  assert.equal(await opening(),touch.data.position + '%');
+  assert.equal(await input.isDisabled(),true);
+  await report('open',{current_position:touch.data.position,supported_features:15});
+  await input.press('ArrowUp');
+  assert.equal((await commands()).at(-1).data.position,touch.data.position + 1);
+  await report('closing',{current_position:52,supported_features:15});
+  assert.equal(await opening(),'52%');
+  await card.getByRole('button',{name:'Arrêter · 52 %'}).click();
+  assert.equal((await commands()).at(-1).perform_action,'cover.stop_cover');
+
+  await report('closed',{supported_features:3});
+  assert.equal(await input.isVisible(),false);
+  assert.equal(await position.textContent(),'Fermé');
+  assert.equal(await opening(),'0%');
+  await card.getByRole('button',{name:'Ouvrir',exact:true}).click();
+  assert.equal((await commands()).at(-1).perform_action,'cover.open_cover');
+  await report('unavailable',{supported_features:15});
+  assert.equal(await position.textContent(),'—');
+  assert.equal(await card.locator('.window-slats').isVisible(),false);
+});
+
 test('the carousel uses the same elapsed playback time as the player and freezes on pause', {skip:!source}, async t => {
   const page=await dashboard(t);
   await page.clock.install({time:new Date('2026-02-05T12:00:00Z')});
