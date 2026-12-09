@@ -5,6 +5,7 @@ export const cards = {
   gauge: ['Jauge', 'Gauge', 'Mesure en lecture seule sur un cadran gradué.', 'Read-only measurement on a graduated dial.'],
   details: ['Détails', 'Details', 'Mesures et états en sections, avec des détails repliables.', 'Readings and states in sections, with collapsible details.'],
   humidifier: ['Humidificateur', 'Humidifier', 'Consigne graduée et lumière multicolore facultative.', 'Graduated humidity setpoint and optional multicolor light.'],
+  printer: ['Imprimante 3D', '3D Printer', 'Caméra, progression, températures et filaments AMS.', 'Camera, progress, temperatures, and AMS filaments.'],
   square: ['Carré', 'Square', 'Tuile de grille pour une mesure ou un état.', 'Grid tile for a measurement or state.'],
   room: ['Pièce', 'Room', 'Mesures et commandes d’une pièce.', 'Room measurements and controls.'],
   panel: ['Panneau', 'Panel', 'Plusieurs mesures ou un lecteur multimédia.', 'Multiple readings or a media player.'],
@@ -20,7 +21,7 @@ export const cards = {
 export const cardTag = kind => 'signature-' + kind.replaceAll('_', '-');
 const kindsByType = new Map(Object.keys(cards).map(kind => ['custom:' + cardTag(kind), kind]));
 export const cardKind = config => kindsByType.get(config?.type);
-export const cardEntityDomains = {thermostat:'climate', cover:'cover', humidifier:'humidifier'};
+export const cardEntityDomains = {thermostat:'climate', cover:'cover', humidifier:'humidifier', printer:'sensor'};
 
 const entityId = id => typeof id === 'string' && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(id);
 
@@ -30,6 +31,7 @@ export function stubConfig(kind, hass, entities = [], fallback = []) {
   const domain = name => ids.find(id => id.startsWith(name + '.'));
   const byClass = name => ids.find(id => states[id]?.attributes?.device_class === name);
   const withEntity = (entity, key = 'entity') => entity ? {[key]:entity} : {};
+  if (kind === 'printer') return withEntity(ids.find(id => id.startsWith('sensor.') && /_print_status$/.test(id)));
   if (cardEntityDomains[kind]) return withEntity(domain(cardEntityDomains[kind]));
   switch (kind) {
     case 'compact': return withEntity(entities.find(entityId) ?? domain('sensor') ?? ids[0]);
@@ -75,6 +77,16 @@ export function validateConfig(config, expectedKind = cardKind(config)) {
   if (domain && config.entity && !config.entity.startsWith(domain + '.')) throw Error(`Signature Cards: a ${domain} entity is required.`);
   if (kind === 'humidifier' && config.light_entity && (!entityId(config.light_entity) || !config.light_entity.startsWith('light.'))) {
     throw Error('Signature Cards: the optional light must be a light entity.');
+  }
+  if (kind === 'printer') {
+    for (const [field,pattern] of [
+      ['camera_entity',/^(camera|image)\.[a-z0-9_]+$/], ['light_entity',/^light\.[a-z0-9_]+$/],
+    ]) {
+      if (config[field] && !pattern.test(config[field])) throw Error(`Signature Cards: invalid printer ${field}.`);
+    }
+    if (config.ams_tray_entities != null && (!Array.isArray(config.ams_tray_entities) || !config.ams_tray_entities.every(entityId))) {
+      throw Error('Signature Cards: AMS trays must be a list of entities.');
+    }
   }
   if (['thermostat','cover'].includes(kind) && config.automation_entity && !entityId(config.automation_entity)) {
     throw Error('Signature Cards: invalid automation entity.');
@@ -124,7 +136,7 @@ export function gridOptions(kind, config = {}) {
     return {columns:6, rows:2, min_columns:3, min_rows:2};
   }
   if (['thermostat','cover'].includes(kind)) return {columns:6, rows:'auto', min_columns:4, min_rows:1};
-  if (['gauge','details'].includes(kind)) return {columns:12, rows:'auto', min_columns:4, min_rows:1};
+  if (['gauge','details','printer'].includes(kind)) return {columns:12, rows:'auto', min_columns:4, min_rows:1};
   if (kind === 'room') return {columns:6, rows:'auto', min_columns:3, min_rows:1};
   if (kind === 'panel' && config.variant === 'room_header' && !config.entity?.startsWith('media_player.')) {
     return {columns:'full', rows:'auto', min_columns:3, min_rows:1};

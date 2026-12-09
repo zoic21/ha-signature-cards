@@ -1025,3 +1025,75 @@ test('Details keeps touch readings compact and a larger target for the collapsib
       : {readings:[22,22],diagnostic:22,summary:36});
   }
 });
+
+test('printer shows the live job and routes the camera and commands through Home Assistant', {skip:!source}, async t => {
+  const page = await dashboard(t,{viewport:{width:320,height:820}});
+  const card = page.locator('signature-printer');
+  await page.route('https://signature-camera.test/h2s',route => route.fulfill({
+    contentType:'image/svg+xml',
+    body:'<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#222"/></svg>',
+  }));
+  await page.evaluate(() => {
+    const press = entity_id => ({action:'perform-action',perform_action:'button.press',target:{entity_id}});
+    window.mount({
+      type:'custom:signature-printer', name:'Bambu Lab H2S', entity:'sensor.h2s_print_status',
+      camera_entity:'camera.h2s', job_entity:'sensor.h2s_task', progress_entity:'sensor.h2s_progress',
+      remaining_time_entity:'sensor.h2s_remaining', nozzle_entity:'sensor.h2s_nozzle',
+      layer_entity:'sensor.h2s_layer', total_layers_entity:'sensor.h2s_total',
+      ams_tray_entities:['sensor.h2s_tray_1','sensor.h2s_tray_2'], light_entity:'light.h2s',
+      pause_action:press('button.h2s_pause'), resume_action:press('button.h2s_resume'), stop_action:press('button.h2s_stop'),
+    });
+    for (const [id,state,attributes] of [
+      ['sensor.h2s_print_status','running'], ['sensor.h2s_task','Benchy'], ['sensor.h2s_progress','62'],
+      ['sensor.h2s_remaining','1.2',{unit_of_measurement:'h'}], ['sensor.h2s_nozzle','220',{unit_of_measurement:'°C'}],
+      ['sensor.h2s_layer','149'], ['sensor.h2s_total','240'],
+      ['sensor.h2s_tray_1','Bambu PLA',{type:'PLA',color:'#F38145FF',active:true}],
+      ['sensor.h2s_tray_2','Empty',{empty:true}], ['light.h2s','on'], ['camera.h2s','idle',{entity_picture:'https://signature-camera.test/h2s'}],
+    ]) window.state(id,state,attributes ?? {});
+  });
+  assert.equal(await card.locator('progress').getAttribute('value'),'62');
+  assert.equal(await card.locator('.remaining strong').textContent(),'1 h 12 min');
+  assert.deepEqual(await card.locator('.measures dd').allTextContents(),['220 °C','149 / 240']);
+  assert.match(await card.locator('.spool[data-active]').textContent(),/PLAUtilisé/);
+  assert.match(await card.locator('.spool[data-kind=empty]').textContent(),/Vide/);
+  assert.equal(await card.getByRole('button',{name:'Lumière'}).getAttribute('aria-pressed'),'true');
+  await card.locator('.camera img').waitFor({state:'visible'});
+  await card.getByRole('button',{name:'Agrandir la caméra'}).click();
+  await card.getByRole('button',{name:'Pause',exact:true}).click();
+  await page.evaluate(() => window.state('sensor.h2s_print_status','pause',{}));
+  await card.getByRole('button',{name:'Reprendre',exact:true}).click();
+  await card.getByRole('button',{name:'Arrêter',exact:true}).click();
+  await card.getByRole('button',{name:'Lumière',exact:true}).click();
+
+  const [actions,targets] = await page.evaluate(() => [window.commands,window.actionTargets]);
+  assert.deepEqual(actions.map(action => action.target?.entity_id ?? action.action),
+    ['more-info','button.h2s_pause','button.h2s_resume','button.h2s_stop','toggle']);
+  assert.equal(actions[3].confirmation.text,'Arrêter cette impression ?');
+  assert.deepEqual([targets[0],targets[4]],['camera.h2s','light.h2s']);
+  await page.evaluate(() => window.state('sensor.h2s_print_status','offline',{}));
+  assert.equal(await card.locator('progress').isVisible(),false);
+  assert.equal(await card.getByRole('button',{name:'Arrêter',exact:true}).isDisabled(),true);
+  assert.ok(await card.locator('ha-card').evaluate(el => el.scrollWidth <= el.clientWidth + 2));
+});
+
+test('printer editor offers a tray entity picker and native action selectors', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  const fields = await page.evaluate(() => {
+    customElements.define('ha-form',class extends HTMLElement {});
+    const editor = customElements.get('signature-printer').getConfigElement();
+    editor.hass = {language:'fr',states:{},connection:{},user:{id:'qa'}};
+    editor.setConfig({type:'custom:signature-printer',entity:'sensor.h2s_print_status'});
+    document.body.append(editor);
+    const root = editor.shadowRoot;
+    const collect = () => Object.fromEntries([...root.querySelectorAll('ha-form')]
+      .flatMap(form => form.schema.map(({name,selector}) => [name,selector])));
+    const sources = collect();
+    root.querySelector('[data-focus=actions]').click();
+    return {sources,actions:collect()};
+  });
+  assert.equal(fields.sources.ams_tray_entities.entity.multiple,true);
+  assert.deepEqual(fields.sources.camera_entity.entity.filter,[{domain:['camera','image']}]);
+  assert.deepEqual(fields.actions.pause_action,{ui_action:{}});
+  assert.deepEqual(fields.actions.resume_action,{ui_action:{}});
+  assert.deepEqual(fields.actions.stop_action,{ui_action:{}});
+});

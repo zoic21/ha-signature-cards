@@ -16,7 +16,7 @@ const views = {
 };
 const icons = {
   compact:'view-agenda-outline', thermostat:'thermostat', cover:'window-shutter', gauge:'gauge',
-  details:'format-list-bulleted', humidifier:'air-humidifier', square:'square-outline', room:'floor-plan',
+  details:'format-list-bulleted', humidifier:'air-humidifier', printer:'printer-3d', square:'square-outline', room:'floor-plan',
   panel:'view-dashboard-outline', activities:'play-circle-outline', header:'page-layout-header',
   navigation:'navigation-outline', weather:'weather-partly-cloudy', wind_rose:'compass-outline',
   flow:'transit-connection-variant', hue:'lightbulb-outline',
