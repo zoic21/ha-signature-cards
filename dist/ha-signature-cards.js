@@ -1012,9 +1012,26 @@ ha-card.panel.muted { min-height:0;padding:0 0 9px;background:transparent!import
     font-weight: 600;
   }
   details {
+    position: relative;
     min-width: 0;
     margin: 0;
-    border-block-end: 1px solid var(--divider-color);
+    padding-inline: 12px;
+    border: 1px solid var(--divider-color);
+    border-radius: 16px;
+  }
+  details + details { margin-block-start: 8px; }
+  details[open] {
+    padding-block-end: 10px;
+    border-color: color-mix(in srgb, var(--primary-color) 45%, var(--divider-color));
+  }
+  details[open]::before {
+    content: "";
+    position: absolute;
+    inset-block: 12px;
+    inset-inline-start: -1px;
+    border-inline-start: 3px solid var(--primary-color);
+    border-radius: 3px;
+    pointer-events: none;
   }
   summary {
     display: flex;
@@ -1022,7 +1039,9 @@ ha-card.panel.muted { min-height:0;padding:0 0 9px;background:transparent!import
     gap: 8px;
     box-sizing: border-box;
     min-height: 44px;
-    padding-block: 8px;
+    margin-inline: -12px;
+    padding: 8px 12px;
+    border-radius: inherit;
     list-style: none;
     overflow-wrap: anywhere;
     cursor: pointer;
@@ -1045,10 +1064,7 @@ ha-card.panel.muted { min-height:0;padding:0 0 9px;background:transparent!import
     flex: none;
     color: var(--secondary-text-color);
   }
-  details[open] { padding-block-end: 8px; }
-  details > details { margin-inline-start: 10px; }
-  details > details:last-child { border-block-end: 0; }
-  section > details:first-of-type { border-block-start: 1px solid var(--divider-color); }
+  details > :last-child { margin-block-end: 0; }
   section > button { margin-block-start: 8px; }
   .reading-error { margin: -4px 0 12px; color: var(--error-color); }
   .tools {
@@ -1092,6 +1108,7 @@ ha-card.panel.muted { min-height:0;padding:0 0 9px;background:transparent!import
   }
   .content-tabs button[aria-pressed=true] { border-color: var(--primary-color); color: var(--primary-color); }
   .content-panel { padding-block: 10px; display: grid; gap: 12px; }
+  .content-panel > details + details { margin-block-start: 0; }
   .content-group, .content-panel ha-form, .content-panel h3, .content-panel h4 { margin: 0; }
   .content-group-heading { justify-content: space-between; }
   .content-group-heading h3, .content-title, .content-label, .content-path { overflow-wrap: anywhere; min-width: 0; }
