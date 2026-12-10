@@ -114,9 +114,9 @@ light_entity: light.couloir_diffuseur_lumiere
 
 ### Imprimante 3D
 
-**Signature Imprimante 3D** réunit le suivi et les commandes de l’imprimante sur une carte. Renseignez le capteur d’état d’impression dans **Contenu**, puis ajoutez les capteurs de progression, de température et de couche. Le temps et l’estimation de fin suivent les valeurs communiquées par Home Assistant.
+**Signature Imprimante 3D** réunit le suivi et les commandes de l’imprimante sur une carte. Renseignez le capteur d’état d’impression dans **Contenu**, puis ajoutez les capteurs de progression, de température et de couche. Pendant le tirage, la carte affiche aussi l’étape actuelle et les températures cibles si leurs entités sont configurées. Après une impression terminée, le bilan utilise l’heure de fin, la durée et le poids de filament prévu qui sont disponibles. Sans capteur de durée, la carte estime la durée à partir des horodatages de début et de fin.
 
-La carte affiche un aperçu si une entité `camera` ou `image` est renseignée. Un appui ouvre la fiche native de l’entité, avec le flux vidéo si la caméra le propose. Pour l’AMS, sélectionnez les capteurs de bobines dans l’ordre des emplacements. La carte lit leurs attributs `type`, `color`, `empty` et `active`. Le capteur d’humidité de l’AMS est facultatif.
+La carte affiche un aperçu si une entité `camera` ou `image` est renseignée. Un appui ouvre la fiche native de l’entité, avec le flux vidéo si la caméra le propose. Pour l’AMS, sélectionnez les capteurs de bobines dans l’ordre des emplacements. La carte affiche leur nom, leur couleur et la bobine active. Elle ajoute le pourcentage restant (`remain`) et le poids estimé, issu de `remaining_weight_g` ou calculé à partir de `tray_weight` et du pourcentage disponible. Le capteur d’humidité de l’AMS est facultatif.
 
 Dans **Actions**, configurez Pause, Reprendre et Arrêter avec les actions standard Home Assistant. L’action Arrêter demande une confirmation par défaut. Sélectionnez l’entité de lumière de l’enceinte pour ajouter sa bascule. Les sections et commandes s’affichent selon les entités et actions renseignées. Dans **Contenu**, ajoutez une section repliable si vous souhaitez afficher d’autres mesures ou actions sous la vue d’ensemble.
 
@@ -128,13 +128,19 @@ name: Bambu Lab H2S
 entity: sensor.h2s_print_status
 job_entity: sensor.h2s_task_name
 camera_entity: camera.h2s_camera
+stage_entity: sensor.h2s_current_stage
 progress_entity: sensor.h2s_print_progress
 remaining_time_entity: sensor.h2s_remaining_time
+start_time_entity: sensor.h2s_start_time
 end_time_entity: sensor.h2s_end_time
 elapsed_time_entity: sensor.h2s_print_elapsed_time
+filament_weight_entity: sensor.h2s_print_weight
 nozzle_entity: sensor.h2s_nozzle_temperature
+nozzle_target_entity: sensor.h2s_target_nozzle_temperature
 bed_entity: sensor.h2s_bed_temperature
+bed_target_entity: sensor.h2s_target_bed_temperature
 chamber_entity: sensor.h2s_chamber_temperature
+chamber_target_entity: sensor.h2s_target_chamber_temperature
 layer_entity: sensor.h2s_current_layer
 total_layers_entity: sensor.h2s_total_layer_count
 ams_humidity_entity: sensor.h2s_ams_humidity

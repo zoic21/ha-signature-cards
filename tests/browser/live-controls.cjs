@@ -1055,7 +1055,7 @@ test('printer shows the live job and routes the camera and commands through Home
   assert.equal(await card.locator('progress').getAttribute('value'),'62');
   assert.equal(await card.locator('.remaining strong').textContent(),'1 h 12 min');
   assert.deepEqual(await card.locator('.measures dd').allTextContents(),['220 °C','149 / 240']);
-  assert.match(await card.locator('.spool[data-active]').textContent(),/PLAUtilisé/);
+  assert.match(await card.locator('.spool[data-active]').textContent(),/Bambu PLAEn cours d’utilisation/);
   assert.match(await card.locator('.spool[data-kind=empty]').textContent(),/Vide/);
   assert.equal(await card.getByRole('button',{name:'Lumière'}).getAttribute('aria-pressed'),'true');
   await card.locator('.camera img').waitFor({state:'visible'});
@@ -1082,6 +1082,41 @@ test('printer shows the live job and routes the camera and commands through Home
   assert.ok(await card.locator('ha-card').evaluate(el => el.scrollWidth <= el.clientWidth + 2));
 });
 
+test('printer switches from live readings to a finished job summary and preserves the AMS amounts', {skip:!source}, async t => {
+  const page = await dashboard(t,{viewport:{width:320,height:820}});
+  const card = page.locator('signature-printer');
+  await page.evaluate(() => {
+    window.mount({
+      type:'custom:signature-printer',entity:'sensor.h2s_print_status',progress_entity:'sensor.h2s_progress',
+      stage_entity:'sensor.h2s_stage',start_time_entity:'sensor.h2s_start',end_time_entity:'sensor.h2s_end',
+      filament_weight_entity:'sensor.h2s_weight',nozzle_entity:'sensor.h2s_nozzle',
+      nozzle_target_entity:'sensor.h2s_nozzle_target',bed_entity:'sensor.h2s_bed',
+      ams_tray_entities:['sensor.h2s_ams_1','sensor.h2s_ams_2'],
+    });
+    for (const [id,state,attributes] of [
+      ['sensor.h2s_print_status','running'],['sensor.h2s_progress','64'],['sensor.h2s_stage','Changement de filament'],
+      ['sensor.h2s_start','2026-03-01T07:45:00Z'],['sensor.h2s_end','2026-03-01T08:41:00Z'],
+      ['sensor.h2s_weight','5.8',{unit_of_measurement:'g'}],['sensor.h2s_nozzle','217',{unit_of_measurement:'°C'}],
+      ['sensor.h2s_nozzle_target','220',{unit_of_measurement:'°C'}],['sensor.h2s_bed','60',{unit_of_measurement:'°C'}],
+      ['sensor.h2s_ams_1','PLA',{name:'PLA Basic rouge',remain:62,tray_weight:1000,active:true}],
+      ['sensor.h2s_ams_2','PLA',{name:'PLA Matte beige',remain:-1,tray_weight:1000}],
+    ]) window.state(id,state,attributes ?? {});
+  });
+  assert.equal(await card.locator('.stage').textContent(),'Changement de filament');
+  assert.equal(await card.locator('.measures .target').textContent(),'Cible 220 °C');
+  assert.equal(await card.locator('.print-result').isVisible(),false);
+  assert.deepEqual(await card.locator('.spool-amounts:visible > *:visible').allTextContents(),['62 %','≈ 620 g']);
+  await page.evaluate(() => window.state('sensor.h2s_print_status','finish',{}));
+  assert.equal(await card.locator('progress').isVisible(),false);
+  assert.equal(await card.locator('.measures .target').isVisible(),false);
+  assert.equal(await card.locator('.spool[data-active]').count(),0);
+  assert.deepEqual((await card.locator('.print-result dd:visible').allTextContents()).slice(1),['≈ 56 min','5,8 g']);
+  assert.ok(await card.locator('ha-card').evaluate(el => el.scrollWidth <= el.clientWidth + 2));
+  await page.evaluate(() => window.state('sensor.h2s_print_status','running',{}));
+  assert.equal(await card.locator('progress').isVisible(),true);
+  assert.equal(await card.locator('.print-result').isVisible(),false);
+});
+
 test('printer editor offers a tray entity picker and native action selectors', {skip:!source}, async t => {
   const page = await dashboard(t);
   const fields = await page.evaluate(() => {
@@ -1098,6 +1133,9 @@ test('printer editor offers a tray entity picker and native action selectors', {
     return {sources,actions:collect()};
   });
   assert.equal(fields.sources.ams_tray_entities.entity.multiple,true);
+  for (const field of ['stage_entity','start_time_entity','filament_weight_entity','nozzle_target_entity','bed_target_entity','chamber_target_entity']) {
+    assert.ok(fields.sources[field].entity,field);
+  }
   assert.deepEqual(fields.sources.camera_entity.entity.filter,[{domain:['camera','image']}]);
   assert.deepEqual(fields.actions.pause_action,{ui_action:{}});
   assert.deepEqual(fields.actions.resume_action,{ui_action:{}});

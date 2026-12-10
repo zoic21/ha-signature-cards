@@ -19,9 +19,16 @@ const statusAliases = {
   finished:'finish', cancelled:'canceled', stopped:'canceled', error:'failed',
 };
 const measures = [
-  ['nozzle_entity','Buse','Nozzle'], ['bed_entity','Plateau','Bed'],
-  ['chamber_entity','Enceinte','Chamber'], ['layer_entity','Couche','Layer'],
+  ['nozzle_entity','Buse','Nozzle','nozzle_target_entity'],
+  ['bed_entity','Plateau','Bed','bed_target_entity'],
+  ['chamber_entity','Enceinte','Chamber','chamber_target_entity'],
+  ['layer_entity','Couche','Layer'],
 ];
+const summaryFields = [
+  ['finish','Fin','Finished'], ['duration','Durée','Duration'], ['weight','Filament prévu','Planned filament'],
+];
+const activePrintStates = new Set(['running','prepare','slicing','init','pause']);
+const invalidMaterial = /^(?:unknown|unavailable|empty|none|\?)$/i;
 const durationUnits = {s:1/60,min:1,h:60,d:1440};
 const moreInfo = {action:'more-info'};
 const toggle = {action:'toggle'};
@@ -32,7 +39,10 @@ export function printerDuration(state, locale) {
   const count = numericValue(state?.state);
   const unit = durationUnits[state?.attributes?.unit_of_measurement ?? 'min'];
   if (count === null || count < 0 || !Number.isFinite(unit)) return null;
-  const minutes = Math.round(count * unit);
+  return formatMinutes(Math.round(count * unit),locale);
+}
+
+function formatMinutes(minutes, locale) {
   const hours = Math.floor(minutes / 60);
   const number = new Intl.NumberFormat(locale);
   const remainder = minutes % 60;
@@ -48,7 +58,12 @@ function clockTime(state, hass, locale) {
   const timeZone = hass.locale?.time_zone === 'local' ? undefined : hass.config?.time_zone;
   const preference = hass.locale?.time_format;
   const hour12 = preference === '12' ? true : preference === '24' ? false : undefined;
-  return new Intl.DateTimeFormat(locale,{hour:'numeric',minute:'2-digit',timeZone,hour12}).format(stamp);
+  return new Intl.DateTimeFormat(locale,{hour:hour12 === false ? '2-digit' : 'numeric',minute:'2-digit',timeZone,hour12}).format(stamp);
+}
+
+function timestamp(state) {
+  const value = state?.state;
+  return /^\d{4}-\d{2}-\d{2}[T ]/.test(value) ? Date.parse(value) : NaN;
 }
 
 export function printerSpool(state) {
@@ -58,8 +73,19 @@ export function printerSpool(state) {
   const rawColor = attributes?.color;
   const color = /^#[a-f\d]{6}([a-f\d]{2})?$/i.test(rawColor)
     && !(rawColor.length === 9 && rawColor.endsWith('00')) ? rawColor.slice(0,7) : null;
-  const material = attributes?.unknown === true ? '?' : attributes?.type || state.state;
-  return {kind:'spool',material,color,active:attributes?.active === true};
+  const name = [attributes?.name,state.state,attributes?.type].find(value =>
+    typeof value === 'string' && value.trim() && !invalidMaterial.test(value.trim()))?.trim() ?? '?';
+  const colorName = typeof attributes?.color_name === 'string' ? attributes.color_name.trim() : '';
+  const material = attributes?.unknown === true ? '?'
+    : colorName && !invalidMaterial.test(colorName) && !name.toLowerCase().includes(colorName.toLowerCase())
+      ? name + ' · ' + colorName : name;
+  const remain = numericValue(attributes?.remain);
+  const percent = attributes?.remain_enabled !== false && remain !== null && remain >= 0 && remain <= 100 ? remain : null;
+  const reportedWeight = numericValue(attributes?.remaining_weight_g);
+  const trayWeight = numericValue(attributes?.tray_weight);
+  const weight = reportedWeight !== null && reportedWeight >= 0 ? reportedWeight
+    : percent !== null && trayWeight > 0 ? trayWeight * (percent / 100) : null;
+  return {kind:'spool',material,color,active:attributes?.active === true,percent,weight};
 }
 
 function mountCamera(host, card, id) {
@@ -164,13 +190,16 @@ function mountSpools(card, entities) {
   const list = node('ul','spools',section);
   const rows = entities.map((id,index) => {
     const row = node('li','spool',list);
-    const slot = node('span','slot',row);
-    text(slot,`A${index + 1}`);
-    const swatch = node('span','swatch',row);
+    const heading = node('div','spool-heading',row);
+    text(node('span','slot',heading),`A${index + 1}`);
+    const swatch = node('span','swatch',heading);
     swatch.setAttribute('aria-hidden','true');
-    const material = node('strong','material',row);
+    const material = node('strong','material',heading);
+    const amounts = node('div','spool-amounts',row);
+    const percent = node('strong','spool-percent',amounts);
+    const weight = node('span','spool-weight',amounts);
     const active = node('span','in-use',row);
-    return {id,row,swatch,material,active};
+    return {id,row,swatch,material,amounts,percent,weight,active};
   });
   return {humidity, rows};
 }
@@ -205,16 +234,24 @@ function mount(root, config) {
   const timings = node('div','timings',progress);
   const eta = node('span','',timings);
   const elapsed = node('span','',timings);
+  const stage = node('strong','stage',timings);
+
+  const result = node('dl','print-result',card);
+  const resultRows = summaryFields.map(([key,fr,en]) => {
+    const row = node('div','',result);
+    return {key,fr,en,row,label:node('dt','label',row),value:node('dd','',row)};
+  });
 
   const readings = node('dl','measures',card);
   const rows = measures.filter(([key]) => config[key] || key === 'layer_entity' && config.total_layers_entity)
-    .map(([key,fr,en]) => {
+    .map(([key,fr,en,targetKey]) => {
       const group = node('div','',readings);
       const label = node('dt','label',group);
       const value = node('dd','',group);
       const main = node('span','',value);
       const unit = node('small','',value);
-      return {id:config[key],fr,en,label,main,unit,layer:key === 'layer_entity'};
+      const target = config[targetKey] ? node('dd','target',group) : null;
+      return {id:config[key],fr,en,label,main,unit,target,targetId:config[targetKey],layer:key === 'layer_entity'};
     });
   readings.hidden = !rows.length;
 
@@ -232,7 +269,33 @@ function mount(root, config) {
   });
   const sections = mountReadingSections(card,config.sections ?? []);
   return {config,card,icon,name,job,status,camera,sections,progress,values,completion,progressLabel,percentage,remaining,
-    remainingLabel,time,bar,timings,eta,elapsed,rows,ams,controls,actions};
+    remainingLabel,time,bar,timings,eta,elapsed,stage,result,resultRows,rows,ams,controls,actions};
+}
+
+function paintResult(view, config, hass, language, french, state) {
+  if (state !== 'finish') {
+    view.result.hidden = true;
+    return;
+  }
+  const end = hass.states?.[config.end_time_entity];
+  const endStamp = timestamp(end);
+  const startStamp = timestamp(hass.states?.[config.start_time_entity]);
+  const pastEnd = endStamp <= Date.now();
+  const finish = Number.isFinite(endStamp) && !pastEnd ? null : clockTime(end,hass,language);
+  const minutes = pastEnd && endStamp >= startStamp ? Math.round((endStamp - startStamp) / 60_000) : null;
+  const elapsed = printerDuration(hass.states?.[config.elapsed_time_entity],language);
+  const planned = stateParts(hass,config.filament_weight_entity,undefined,1);
+  const values = {
+    finish,
+    duration:elapsed ?? (minutes === null ? null : '≈ ' + formatMinutes(minutes,language)),
+    weight:planned.numeric ? planned.text : null,
+  };
+  for (const {key,fr,en,row,label,value} of view.resultRows) {
+    row.hidden = values[key] === null;
+    text(label,french ? fr : en);
+    text(value,values[key]);
+  }
+  view.result.hidden = view.resultRows.every(({row}) => row.hidden);
 }
 
 function paintProgress(view, config, hass, language, french, state) {
@@ -243,15 +306,17 @@ function paintProgress(view, config, hass, language, french, state) {
   const remaining = printerDuration(current('remaining_time_entity'),language);
   const finished = clockTime(current('end_time_entity'),hass,language);
   const elapsed = printerDuration(current('elapsed_time_entity'),language);
-  const active = !config.entity || state === 'running' || state === 'prepare';
-  view.progress.hidden = !mayPrint;
+  const active = !config.entity || activePrintStates.has(state);
+  const stage = current('stage_entity');
+  view.progress.hidden = !mayPrint || !view.result.hidden;
   view.completion.hidden = !config.progress_entity || total === null;
-  view.remaining.hidden = !config.remaining_time_entity || remaining === null || (!active && state !== 'pause');
+  view.remaining.hidden = !config.remaining_time_entity || remaining === null || !active;
   view.bar.hidden = view.completion.hidden;
-  view.eta.hidden = !finished || !active;
+  view.eta.hidden = !finished || !active || state === 'pause';
   view.elapsed.hidden = elapsed === null;
+  view.stage.hidden = !active || !available(stage);
   view.values.hidden = view.completion.hidden && view.remaining.hidden;
-  view.timings.hidden = view.eta.hidden && view.elapsed.hidden;
+  view.timings.hidden = view.eta.hidden && view.elapsed.hidden && view.stage.hidden;
   view.progress.hidden ||= view.values.hidden && view.timings.hidden;
   const label = french ? 'Progression' : 'Progress';
   text(view.progressLabel,label);
@@ -262,6 +327,7 @@ function paintProgress(view, config, hass, language, french, state) {
   text(view.time,remaining);
   text(view.eta,(french ? 'Fin estimée à ' : 'Estimated finish at ') + (finished ?? ''));
   text(view.elapsed,(french ? 'Écoulé ' : 'Elapsed ') + (elapsed ?? ''));
+  text(view.stage,view.stage.hidden ? '' : formatState(hass,config.stage_entity));
 }
 
 function paintActions(view, config, hass, host, french, state) {
@@ -314,6 +380,7 @@ export function renderPrinter(root, config, hass, rawConfig) {
   text(view.status,translated || formatState(hass,config.entity));
   view.camera?.connect();
   view.camera?.update(hass,french);
+  paintResult(view,config,hass,language,french,state);
   paintProgress(view,config,hass,language,french,state);
   for (const row of view.rows) {
     text(row.label,french ? row.fr : row.en);
@@ -323,19 +390,30 @@ export function renderPrinter(root, config, hass, rawConfig) {
       : reading.unit ? ' ' + reading.unit : '';
     text(row.main,reading.numeric ? reading.value : '—');
     text(row.unit,unit);
+    if (row.target) {
+      const target = stateParts(hass,row.targetId,undefined,1);
+      row.target.hidden = !activePrintStates.has(state) || !target.numeric;
+      text(row.target,(french ? 'Cible ' : 'Target ') + target.text);
+    }
   }
   if (view.ams) {
     const humidity = stateParts(hass,config.ams_humidity_entity,undefined,0);
     view.ams.humidity.hidden = !config.ams_humidity_entity || !humidity.numeric;
     text(view.ams.humidity,(french ? 'Humidité ' : 'Humidity ') + humidity.text);
+    const number = numberFormatter(hass,0);
     for (const row of view.ams.rows) {
       const spool = printerSpool(hass.states?.[row.id]);
-      const active = spool.active && ['running','prepare','pause'].includes(state);
+      const active = spool.active && activePrintStates.has(state);
       row.row.dataset.kind = spool.kind;
       row.row.toggleAttribute('data-active',!!active);
       row.swatch.style.setProperty('--spool',spool.color ?? '');
       text(row.material,spool.kind === 'empty' ? (french ? 'Vide' : 'Empty') : spool.material || '—');
-      text(row.active,french ? 'Utilisé' : 'In use');
+      row.percent.hidden = spool.percent == null;
+      row.weight.hidden = spool.weight == null;
+      row.amounts.hidden = row.percent.hidden && row.weight.hidden;
+      if (!row.percent.hidden) text(row.percent,number.format(spool.percent) + ' %');
+      if (!row.weight.hidden) text(row.weight,'≈ ' + number.format(spool.weight) + ' g');
+      text(row.active,french ? 'En cours d’utilisation' : 'In use');
       row.active.hidden = !active;
     }
   }

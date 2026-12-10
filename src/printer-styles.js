@@ -62,25 +62,38 @@ export const printerStyles = readingCardStyles + `
 .progress progress::-webkit-progress-bar { background:var(--line) }
 .progress progress::-webkit-progress-value { background:var(--tone); border-radius:99px }
 .progress progress::-moz-progress-bar { background:var(--tone); border-radius:99px }
-.timings { display:flex; flex-wrap:wrap; justify-content:space-between; gap:3px 9px }
+.timings { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:3px 9px }
+.stage { order:-1; color:var(--tone); margin-inline-end:auto; font-size:11px; overflow-wrap:anywhere }
+.print-result {
+  display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr);
+  padding-block:9px; border-radius:12px; background:var(--control);
+}
+.print-result > div { display:grid; align-content:space-between; gap:2px; min-width:0; padding-inline:8px }
+.print-result > div:not([hidden]) ~ div:not([hidden]) { border-inline-start:1px solid var(--line) }
+.print-result dd { font-size:19px; font-weight:640; overflow-wrap:anywhere }
 .measures { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; padding-block:4px; border-block:1px solid var(--line) }
 .measures > div { display:grid; gap:1px; min-width:0; padding-block:6px }
 .measures > div:nth-child(even) { padding-inline-start:8px }
 .measures dd { font-size:23px; font-weight:640; overflow-wrap:anywhere }
 .measures small { color:var(--quiet); font-size:13px; font-weight:540 }
+.measures .target { color:var(--quiet); font-size:11px; font-weight:500 }
 .ams { display:grid; gap:8px }
 .ams-header { display:flex; justify-content:space-between; align-items:center; gap:8px }
 .ams-header h3 { font-size:14px; font-weight:640 }
 .spools { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; padding:0; list-style:none }
 .spool {
-  display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px; min-height:39px; min-width:0;
-  padding:3px 7px; border:1px solid var(--line); border-radius:10px; font-size:12px;
+  display:grid; align-content:start; gap:4px; min-height:39px; min-width:0;
+  padding:6px 7px; border:1px solid var(--line); border-radius:10px; font-size:12px;
 }
+.spool-heading { display:grid; grid-template-columns:auto auto minmax(0,1fr); align-items:baseline; gap:5px }
 .slot,.in-use { font-size:11px }
 .spool[data-active] { border-color:var(--tone) }
-.in-use { margin-inline-start:auto; color:var(--tone) }
+.in-use { color:var(--tone) }
 .material { overflow-wrap:anywhere; min-width:0 }
-.swatch { flex:0 0 10px; height:10px; border-radius:50%; background:var(--spool,var(--line)); border:1px solid var(--line) }
+.spool-amounts { display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:1px 5px }
+.spool-percent { font-size:14px; font-weight:650 }
+.spool-weight { margin-inline-start:auto; color:var(--quiet); font-size:11px; white-space:nowrap }
+.swatch { flex:0 0 10px; height:10px; border-radius:50%; align-self:center; background:var(--spool,var(--line)); border:1px solid var(--line) }
 .spool:not([data-kind=spool]) .swatch { background:transparent; color:var(--quiet); border:1px dashed currentColor }
 .spool:not([data-kind=spool]) .material { color:var(--quiet) }
 .controls { display:flex; flex-wrap:wrap; gap:7px }
