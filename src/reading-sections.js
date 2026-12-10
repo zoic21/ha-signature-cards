@@ -52,7 +52,7 @@ details .section-items { padding:0 0 4px }
 }
 `;
 
-export function mountReadingSections(card, sections) {
+export function mountReadingSections(card, sections, defaultAction) {
   if (!sections.length) return [];
   const container = node('div', 'reading-sections', card);
   return sections.map(section => {
@@ -66,7 +66,7 @@ export function mountReadingSections(card, sections) {
     } else heading.hidden = !section.name;
     const items = node('div', 'section-items', group);
     const rows = section.items.map(item => {
-      const row = node(item.tap_action ? 'button' : 'div', 'section-reading', items);
+      const row = node(item.tap_action || item.entity && defaultAction ? 'button' : 'div', 'section-reading', items);
       const dot = node('span', 'reading-dot', row);
       dot.setAttribute('aria-hidden', 'true');
       const name = node('span', 'reading-name', row);
@@ -77,7 +77,7 @@ export function mountReadingSections(card, sections) {
       }
       return {row, dot, name, value};
     });
-    return {title, rows};
+    return {title, rows, defaultAction};
   });
 }
 
@@ -92,7 +92,7 @@ function sectionReading(hass, item, precision) {
 }
 
 export function paintReadingSections(views, config, hass, host) {
-  views.forEach(({title, rows}, index) => {
+  views.forEach(({title, rows, defaultAction}, index) => {
     const section = config.sections[index];
     text(title, section.name);
     rows.forEach(({row, dot, name, value}, itemIndex) => {
@@ -107,6 +107,7 @@ export function paintReadingSections(views, config, hass, host) {
       dot.hidden = !item.color;
       if (item.color) row.style.setProperty('--reading-tone', resolveAccent(item.color, 'var(--quiet)'));
       if (item.tap_action) bindActions(row, hass, host, item.entity, item);
+      else if (item.entity && defaultAction) bindActions(row, hass, host, item.entity, { ...item, tap_action:defaultAction });
     });
   });
 }

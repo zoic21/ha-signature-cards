@@ -1140,41 +1140,67 @@ test('printer finds Bambu Lab controls on its own device and follows button avai
   assert.notEqual(on.background,off.background);
 });
 
-test('printer switches from live readings to a finished job summary and preserves the AMS amounts', {skip:!source}, async t => {
+test('printer readings open the corresponding entities during and after a job', {skip:!source}, async t => {
   const page = await dashboard(t,{viewport:{width:320,height:820}});
   const card = page.locator('signature-printer');
   await page.evaluate(() => {
     window.mount({
       type:'custom:signature-printer',entity:'sensor.h2s_print_status',progress_entity:'sensor.h2s_progress',
+      job_entity:'sensor.h2s_job',remaining_time_entity:'sensor.h2s_remaining',elapsed_time_entity:'sensor.h2s_elapsed',
       stage_entity:'sensor.h2s_stage',start_time_entity:'sensor.h2s_start',end_time_entity:'sensor.h2s_end',
       filament_weight_entity:'sensor.h2s_weight',nozzle_entity:'sensor.h2s_nozzle',
       nozzle_target_entity:'sensor.h2s_nozzle_target',bed_entity:'sensor.h2s_bed',
+      layer_entity:'sensor.h2s_layer',total_layers_entity:'sensor.h2s_layers',ams_humidity_entity:'sensor.h2s_humidity',
       ams_tray_entities:['sensor.h2s_ams_1','sensor.h2s_ams_2'],
+      light_entity:'light.h2s',sections:[{items:[{name:'Ventilation',entity:'sensor.h2s_fan'}]}],
     });
     for (const [id,state,attributes] of [
       ['sensor.h2s_print_status','running'],['sensor.h2s_progress','64'],['sensor.h2s_stage','Changement de filament'],
+      ['sensor.h2s_job','Benchy'],['sensor.h2s_remaining','11'],['sensor.h2s_elapsed','56'],
       ['sensor.h2s_start','2026-03-01T07:45:00Z'],['sensor.h2s_end','2026-03-01T08:41:00Z'],
       ['sensor.h2s_weight','5.8',{unit_of_measurement:'g'}],['sensor.h2s_nozzle','217',{unit_of_measurement:'°C'}],
       ['sensor.h2s_nozzle_target','220',{unit_of_measurement:'°C'}],['sensor.h2s_bed','60',{unit_of_measurement:'°C'}],
+      ['sensor.h2s_layer','93'],['sensor.h2s_layers','145'],['sensor.h2s_humidity','34',{unit_of_measurement:'%'}],
       ['sensor.h2s_ams_1','PLA',{name:'PLA Basic rouge',remain:62,tray_weight:1000,active:true}],
       ['sensor.h2s_ams_2','PLA',{name:'PLA Matte beige',remain:-1,tray_weight:1000}],
+      ['sensor.h2s_fan','25',{unit_of_measurement:'%'}],['light.h2s','on'],
     ]) window.state(id,state,attributes ?? {});
   });
   assert.equal(await card.locator('.stage').textContent(),'Changement de filament');
   const target = card.locator('.measures .target');
   assert.equal(await target.textContent(),' / 220 °C');
   assert.equal(await target.evaluate(node => {
-    const measured = node.parentElement.querySelector('span')?.getBoundingClientRect();
+    const measured = node.previousElementSibling.getBoundingClientRect();
     const setpoint = node.getBoundingClientRect();
-    return !!measured && setpoint.left >= measured.right && setpoint.top < measured.bottom;
+    return setpoint.left >= measured.right && setpoint.top < measured.bottom;
   }),true);
   assert.equal(await card.locator('.print-result').isVisible(),false);
   assert.deepEqual(await card.locator('.spool-amounts:visible > *:visible').allTextContents(),['62 %','≈ 620 g']);
+  const checkInfo = async (control,id,click = el => el.click()) => {
+    await page.evaluate(() => {window.commands.length = 0; window.actionTargets.length = 0;});
+    await click(control);
+    assert.deepEqual(await page.evaluate(() => [window.commands,window.actionTargets]),[[{action:'more-info'}],[id]]);
+  };
+  for (const [selector,id] of [
+    ['.status','print_status'],['.job','job'],['.completion','progress'],['.progress-bar','progress'],
+    ['.remaining','remaining'],['.eta','end'],['.elapsed','elapsed'],['.stage','stage'],
+    ['.measured[aria-label^="Buse"]','nozzle'],['.target','nozzle_target'],['.measured[aria-label^="Plateau"]','bed'],
+    ['.measured[aria-label^="Couche"]','layer'],['.total','layers'],['.humidity','humidity'],
+    ['.spool:first-child .spool-weight','ams_1'],['.spool:last-child .spool-info','ams_2'],['.section-reading','fan'],
+  ]) await checkInfo(card.locator(selector),`sensor.h2s_${id}`);
+  await checkInfo(target,'sensor.h2s_nozzle_target',el => el.press('Enter'));
+  await checkInfo(card.getByRole('button',{name:'Lumière'}),'light.h2s',el => el.click({delay:600}));
   await page.evaluate(() => window.state('sensor.h2s_print_status','finish',{}));
   assert.equal(await card.locator('progress').isVisible(),false);
   assert.equal(await card.locator('.measures .target').isVisible(),false);
   assert.equal(await card.locator('.spool[data-active]').count(),0);
-  assert.deepEqual((await card.locator('.print-result dd:visible').allTextContents()).slice(1),['≈ 56 min','5,8 g']);
+  assert.deepEqual((await card.locator('.result-value:visible').allTextContents()).slice(1),['56 min','5,8 g']);
+  await checkInfo(card.getByRole('button',{name:/Fin/}),'sensor.h2s_end');
+  await checkInfo(card.getByRole('button',{name:/Durée/}),'sensor.h2s_elapsed');
+  await checkInfo(card.getByRole('button',{name:/Filament prévu/}),'sensor.h2s_weight');
+  await page.evaluate(() => window.state('sensor.h2s_elapsed','unavailable',{}));
+  assert.equal(await card.getByRole('button',{name:/Durée/}).textContent(),'Durée≈ 56 min');
+  await checkInfo(card.getByRole('button',{name:/Durée/}),'sensor.h2s_start');
   assert.ok(await card.locator('ha-card').evaluate(el => el.scrollWidth <= el.clientWidth + 2));
   await page.evaluate(() => window.state('sensor.h2s_print_status','running',{}));
   assert.equal(await card.locator('progress').isVisible(),true);

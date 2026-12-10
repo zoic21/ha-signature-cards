@@ -120,6 +120,8 @@ La carte affiche un aperçu si une entité `camera` ou `image` est renseignée. 
 
 Avec un capteur d’état issu de l’intégration Bambu Lab, la carte utilise automatiquement les boutons Pause, Reprendre et Arrêter du même appareil lorsque Home Assistant les expose. Dans **Actions**, les actions renseignées remplacent ces commandes. L’action Arrêter demande une confirmation par défaut. Sélectionnez l’entité de lumière de l’enceinte pour ajouter sa bascule. Dans **Contenu**, ajoutez une section repliable si vous souhaitez afficher d’autres mesures ou actions sous la vue d’ensemble.
 
+Un appui sur une donnée ouvre la fiche Home Assistant de son entité. La température mesurée et la cible ouvrent chacune leur capteur, comme la couche actuelle et le total. La durée estimée ouvre le capteur d’heure de début. Chaque bobine ouvre la fiche de son emplacement AMS. Un appui long sur **Lumière** ouvre la fiche de l’éclairage.
+
 Exemple à adapter aux identifiants de votre imprimante Bambu Lab.
 
 ```yaml
