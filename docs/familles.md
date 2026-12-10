@@ -203,6 +203,8 @@ information:
 
 Les `sections` facultatives regroupent des mesures sous le cadran, sur la même surface. Une section contient ses lignes dans `items`. Utilisez `layout: inline` pour aligner les mesures et `collapsible: true` avec un `name` pour des détails repliés à l’ouverture. Une ligne accepte `entity`, `name`, `unit`, `precision` et un `state` personnalisé. `color` affiche un voyant. Une ligne nommée peut aussi ouvrir une fiche ou une vue avec `tap_action`.
 
+Dans **Apparence → Position des sections**, choisissez **À côté de la jauge** (`sections_position: side`). Sous 270 px, les sections se placent sous le cadran.
+
 ```yaml
 sections:
   - layout: inline
@@ -218,6 +220,8 @@ sections:
 ```
 
 ### Détails
+
+Utilisez `show_name: false` pour masquer l’en-tête, par exemple si une seule section repliable porte déjà le titre de la carte.
 
 Utilisez **Signature Détails** pour afficher des mesures, des états et des raccourcis dans des sections. Le champ `sections` utilise le même format que celui de la jauge. Dans **Contenu**, touchez une ligne pour régler son entité, son format et son action. Le bouton de réglage à côté du titre de chaque section permet de choisir sa disposition et de la rendre repliable si elle a un titre. Les commandes de déplacement et de suppression agissent sur la ligne ou la section ouverte. Dans **Apparence**, réglez le titre de la carte, son icône, sa couleur et les décimales par défaut. Les sections repliables démarrent fermées.
 

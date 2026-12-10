@@ -28,6 +28,7 @@ function mount(root, config) {
   const card = node('ha-card');
   root.replaceChildren(style, card);
   const heading = node('header', 'details-heading', card);
+  heading.hidden = config.show_name === false;
   const icon = node('span', 'details-icon', heading);
   const glyph = createIcon(defaultIcon);
   icon.append(glyph);

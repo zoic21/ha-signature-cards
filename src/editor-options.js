@@ -26,6 +26,8 @@ export const options = {
   name_lines:number('Lignes du nom','Name lines',1,2),
   flat_button_padding:number('Marge des commandes sans fond (px)','Flat control padding (px)',0,8),
   layout:field('Disposition','Layout'),
+  sections_position:select('Position des sections','Section position',[
+    ['below','Sous la jauge','Below the gauge'],['side','À côté de la jauge','Beside the gauge']]),
   collapsible:toggle('Section repliable','Collapsible section'),
   subtitle:template('Libellé secondaire','Subtitle'),
   value_secondary_text:template('Texte sous la valeur','Text below the value'),

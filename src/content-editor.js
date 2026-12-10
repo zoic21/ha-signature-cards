@@ -117,7 +117,7 @@ export class ContentEditor {
   }
 
   appearance(main) {
-    const fields = this.kind === 'details' ? ['name','icon','color','precision','alert_badge']
+    const fields = this.kind === 'details' ? ['name','show_name','icon','color','precision','alert_badge']
       : ['name','icon','color','icon_color','alert_badge'];
     this.rootForm(main,fields,{precision:this.t('defaultPrecision')});
   }

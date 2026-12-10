@@ -7,6 +7,7 @@ import { stateParts } from './value.js';
 import { readingCardStyles, mountReadingSections, paintReadingSections } from './reading-sections.js';
 
 const styles = dialScaleStyles + readingCardStyles + `
+:host { container-type:inline-size }
 ha-card { --dial-tick:color-mix(in srgb,var(--ink) 28%,var(--surface)) }
 .heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px }
 .identity { display:flex; align-items:center; min-width:0; gap:8px; flex:1 1 112px }
@@ -62,6 +63,16 @@ button.badge:focus-visible { outline:2px solid var(--primary-color,#2196f3) }
   font-weight:var(--signature-font-weight-semibold,600); overflow-wrap:anywhere;
 }
 .measurement-value .unit { font-size:var(--signature-caption-font-size,12px) }
+@container (min-width:270px) {
+  .side-sections {
+    grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
+    align-items:center;
+  }
+  .side-sections > .heading,.side-sections > .measurements { grid-column:1 / -1 }
+  .side-sections > .reading-sections { grid-column:2; grid-row:2 }
+  .side-sections .reading-section:first-child { border-top:0 }
+  .side-sections .section-reading { flex-wrap:wrap }
+}
 `;
 
 const views = new WeakMap();
@@ -81,6 +92,7 @@ function mount(root, config) {
   const style = node('style');
   style.textContent = styles;
   const card = node('ha-card');
+  card.classList.toggle('side-sections', config.sections_position === 'side' && !!config.sections?.length);
   root.replaceChildren(style, card);
   const heading = node('div', 'heading', card);
   const actionable = [config.tap_action, config.hold_action, config.double_tap_action].some(hasAction);
