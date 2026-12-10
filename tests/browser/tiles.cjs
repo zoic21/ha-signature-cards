@@ -174,7 +174,7 @@ test('Large panel titles adapt to card width and keep readings and artwork separ
   }
 });
 
-test('Room headers follow their container and keep their controls when resized', {skip:!source}, async t => {
+test('Room headers follow their container and keep their controls centered when resized', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
   await page.route('https://rooms.example.invalid/**',route => route.fulfill({contentType:'text/html',body:'<!doctype html>'}));
   await page.goto('https://rooms.example.invalid/');
@@ -185,6 +185,24 @@ test('Room headers follow their container and keep their controls when resized',
       constructor() {
         super();
         this.attachShadow({mode:'open'}).innerHTML = '<style>:host {transition:all .3s ease-out}</style><slot></slot>';
+      }
+    });
+    // Reproduce ha-icon's inline SVG wrapper, including its baseline alignment.
+    customElements.define('ha-icon',class extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({mode:'open'}).innerHTML = `
+          <style>
+            span {
+              display: var(--ha-icon-display, inline-flex);
+              vertical-align: middle;
+              width: var(--mdc-icon-size, 24px);
+              height: var(--mdc-icon-size, 24px);
+            }
+            svg { display: block; width: 100%; height: 100%; }
+          </style>
+          <span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg></span>
+        `;
       }
     });
     const panel = document.createElement('signature-panel');
@@ -204,8 +222,11 @@ test('Room headers follow their container and keep their controls when resized',
     function measure(width) {
       panel.style.width = width + 'px';
       const art = box('.art'), title = box('.name'), readings = box('.metrics'), badges = box('.badges');
+      const icon = root.querySelector('.badges ha-icon').shadowRoot.querySelector('svg').getBoundingClientRect();
       return {inline:art.right <= title.left && title.right <= readings.left && readings.right <= badges.left,
         stacked:readings.top >= title.bottom && art.left >= title.right,
+        iconOffset: [(icon.left + icon.right - badges.left - badges.right) / 2,
+          (icon.top + icon.bottom - badges.top - badges.bottom) / 2],
         height:box('ha-card').height,overflow:root.querySelector('ha-card').scrollWidth > width};
     }
     // Sections can start with one column until its ResizeObserver reports the available width.
@@ -226,6 +247,7 @@ test('Room headers follow their container and keep their controls when resized',
   assert.deepEqual(result.layout.map(size=>size.inline),[false,false,true,true,false]);
   assert.deepEqual(result.layout.map(size=>size.stacked),[true,true,false,false,true]);
   assert.ok(result.layout.every(size=>!size.overflow));
+  assert.deepEqual(result.layout.map(size=>size.iconOffset),Array.from({length:5},()=>[0,0]));
   assert.deepEqual(result.layout.map(size=>size.height),[118,118,76,76,118]);
   assert.ok(result.classic.stacked);
   assert.deepEqual(result.actions,[{action:'more-info'},{action:'navigate',navigation_path:'#scenarios'}]);
