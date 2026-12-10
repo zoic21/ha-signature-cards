@@ -205,6 +205,10 @@ Les `sections` facultatives regroupent des mesures sous le cadran, sur la même 
 
 Dans **Apparence → Position des sections**, choisissez **À côté de la jauge** (`sections_position: side`). Sous 270 px, les sections se placent sous le cadran.
 
+`show_name: false` masque le titre et l’icône de la jauge tout en laissant visibles le sous-titre, la pastille d’état et les alertes éventuelles.
+
+Une section peut afficher une `icon` et une `color`. Pour une section nommée non repliable, `layout: tile` place les mesures sous le titre en masquant les libellés de leurs lignes. Les libellés restent disponibles pour les lecteurs d’écran sur les mesures interactives.
+
 ```yaml
 sections:
   - layout: inline

@@ -21,7 +21,7 @@ const icons = {
   navigation:'navigation-outline', weather:'weather-partly-cloudy', wind_rose:'compass-outline',
   flow:'transit-connection-variant', hue:'lightbulb-outline',
 };
-const layouts = ['layout',[['stacked',...views.stacked],['inline',...views.inline]]];
+const layouts = ['layout',[['stacked',...views.stacked],['inline',...views.inline],['tile','Tuile','Tile']]];
 const variants = ['variant',[['ruler',...views.ruler],['dial',...views.dial]]];
 const replaceAt = (items,index,value) => {
   const copy = [...items];
@@ -254,7 +254,7 @@ export class ContentEditor {
       if (!value.name) delete value.collapsible;
       this.host._emit(this.withSection(value));
     };
-    this.host._form(main,['name',layouts],read,save,{name:this.t('sectionName')});
+    this.host._form(main,['name',layouts,'icon','color'],read,save,{name:this.t('sectionName')});
     const options = node('div','',main);
     this.host._form(options,['collapsible'],read,save);
     this.updates.push(() => { options.hidden = !read().name; });

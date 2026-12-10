@@ -1,6 +1,6 @@
 {
   "name": "ha-signature-cards",
-  "version": "6.23.0",
+  "version": "6.23.1",
   "private": true,
   "description": "Signature dashboard cards for Home Assistant",
   "type": "module",

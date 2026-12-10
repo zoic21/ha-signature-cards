@@ -5,6 +5,8 @@ import { mountReadingSections, paintReadingSections, readingCardStyles } from '.
 
 const styles = readingCardStyles + `
 .details-heading { display:flex; align-items:center; gap:8px; min-width:0 }
+.headingless-details { padding-block:7px }
+.headingless-details .reading-section:first-child { border-top:0 }
 .details-name {
   margin:0; overflow-wrap:anywhere; font-size:var(--signature-name-font-size,14px);
   font-weight:var(--signature-font-weight-semibold,600);
@@ -29,6 +31,7 @@ function mount(root, config) {
   root.replaceChildren(style, card);
   const heading = node('header', 'details-heading', card);
   heading.hidden = config.show_name === false;
+  card.classList.toggle('headingless-details', heading.hidden);
   const icon = node('span', 'details-icon', heading);
   const glyph = createIcon(defaultIcon);
   icon.append(glyph);

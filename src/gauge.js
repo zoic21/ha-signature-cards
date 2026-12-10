@@ -23,6 +23,7 @@ button.identity:focus-visible { outline:2px solid var(--primary-color,#2196f3); 
 .name { display:block; font-size:var(--signature-name-font-size,14px); font-weight:var(--signature-font-weight-semibold,600) }
 .name,.subtitle,.badge,.label,.measurement-name { overflow-wrap:anywhere }
 .subtitle,.label,.bounds,.measurement-name { color:var(--quiet); font-size:var(--signature-caption-font-size,12px) }
+.heading:has(.name[hidden]) .subtitle { display:block }
 .badge {
   max-width:100%; padding:3px 8px; border-radius:12px;
   background:color-mix(in srgb,var(--badge-tone,var(--quiet)) 15%,var(--surface));
@@ -127,7 +128,7 @@ function mount(root, config) {
   });
   strip.hidden = !measurements.length;
   const sections = mountReadingSections(card, config.sections ?? []);
-  return {config, card, identity, icon, glyph, name, subtitle, badge, gauge, paintDial,
+  return {config, card, heading, identity, icon, glyph, name, subtitle, badge, gauge, paintDial,
     label, value, unit, lower, upper, gaugeAction, measurements, sections};
 }
 
@@ -153,17 +154,21 @@ export function renderGauge(root, config, hass, rawConfig) {
   view.card.style.setProperty('--tone', resolveAccent(config.color));
   view.glyph.icon = config.icon || state?.attributes.icon || 'mdi:gauge';
   text(view.name, name);
+  view.name.hidden = config.show_name === false;
   text(view.subtitle, config.subtitle);
   view.subtitle.hidden = !config.subtitle;
   view.icon.querySelector('.signature-alert-badge')?.remove();
   const alert = makeAlertBadge(hass, config);
   if (alert) view.icon.append(alert);
+  view.icon.hidden = config.show_name === false && !alert;
+  view.identity.hidden = view.name.hidden && view.subtitle.hidden && view.icon.hidden;
   if (view.identity.localName === 'button') bindActions(view.identity, hass, root.host, config.entity, config);
 
   const status = config.badge;
   const statusText = status?.name || (status?.entity ? formatState(hass, status.entity) : '');
   text(view.badge, statusText);
   view.badge.hidden = !statusText;
+  view.heading.hidden = view.identity.hidden && view.badge.hidden;
   view.badge.style.setProperty('--badge-tone', resolveAccent(status?.color, 'var(--quiet)'));
   if (view.badge.localName === 'button') bindActions(view.badge, hass, root.host, status.entity ?? config.entity, status);
 

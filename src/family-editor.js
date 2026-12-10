@@ -133,7 +133,7 @@ export class FamilyEditor extends ContentEditor {
     if (kind === 'room') identity.push(...equipmentFields(kind,c));
     if (kind === 'square') identity.push('auto_height');
     if (kind === 'compact') identity.push('value_style');
-    if (kind === 'gauge') identity.push('color','sections_position');
+    if (kind === 'gauge') identity.push('show_name','color','sections_position');
     identity.push('alert_badge');
     const visible = fields.filter(f => f !== 'color_thresholds');
     if (visible.length <= 8) this.rootForm(main,[...identity,...visible]);
