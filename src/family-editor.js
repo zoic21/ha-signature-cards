@@ -32,13 +32,15 @@ export class FamilyEditor extends ContentEditor {
   build(body,kind,label,itemTitle) {
     super.build(body,kind,key => words[key]?.[this.host._language] ?? label(key),itemTitle);
   }
-  get listKey() { return ['navigation','activities'].includes(this.kind) ? 'items' : 'sub_buttons'; }
+  get sceneGrid() { return this.kind === 'hue' && this.config.mode === 'scene_grid'; }
+  get listKey() { return this.sceneGrid || ['navigation','activities'].includes(this.kind) ? 'items' : 'sub_buttons'; }
   get items() { return this.config[this.listKey] ?? []; }
   indices() {
     return this.items.map((_,i) => i).filter(i => this.kind !== 'room' || !roomMeasurementKey(this.items[i]));
   }
   get item() { return this.draft ?? asItem(this.items[this.route.index]); }
   itemLabels() {
+    if (this.sceneGrid) return ['scenes','addScene','newScene'];
     if (this.kind === 'activities') return ['items','addItem','newItem'];
     if (this.kind === 'navigation') return ['links','addLink','newLink'];
     return ['sub_buttons','addSub','newSub'];
@@ -71,7 +73,7 @@ export class FamilyEditor extends ContentEditor {
       return;
     }
     const rootFields = [];
-    if (!['activities','navigation','flow','gauge'].includes(kind) && (kind !== 'header' || c.entity)) rootFields.push('entity');
+    if (!this.sceneGrid && !['activities','navigation','flow','gauge'].includes(kind) && (kind !== 'header' || c.entity)) rootFields.push('entity');
     if (kind === 'header') rootFields.push('name');
     if (kind === 'cover') rootFields.push(['variant',[['ruler','Réglette','Ruler'],['illustrated','Volet illustré','Illustrated cover']]]);
     if (kind === 'humidifier') rootFields.push('light_entity');
@@ -105,7 +107,7 @@ export class FamilyEditor extends ContentEditor {
       const pages = kind === 'room' ? ['measurements'] : kind === 'cover' ? ['mode_badge'] : ['buttonLayout',...Object.keys(compactOptions)];
       for (const page of pages) this.link(links,this.t(page),{page});
     }
-    if (listCards.includes(kind) || (kind === 'hue' && c.mode === 'animation')) {
+    if (listCards.includes(kind) || this.sceneGrid || (kind === 'hue' && c.mode === 'animation')) {
       const [listTitle,add,fallback] = this.itemLabels();
       const list = this.group(main,() => this.t(listTitle));
       for (const index of this.indices()) {
@@ -125,7 +127,7 @@ export class FamilyEditor extends ContentEditor {
     const identity = [];
     // The header title is edited on Content alongside the header variant.
     if (kind !== 'header') identity.push('name');
-    if (!dataCards.includes(kind) && !['activities','navigation'].includes(kind) && !(kind === 'hue' && c.mode === 'scene')) identity.push('icon');
+    if (!dataCards.includes(kind) && !['activities','navigation'].includes(kind) && !this.sceneGrid && !(kind === 'hue' && c.mode === 'scene')) identity.push('icon');
     if (['cover','gauge'].includes(kind)) identity.push('subtitle');
     if (kind === 'activities') identity.push('hide_empty');
     if (kind === 'room') identity.push(...equipmentFields(kind,c));
@@ -210,15 +212,20 @@ export class FamilyEditor extends ContentEditor {
   itemForm(main) {
     const {index} = this.route;
     const write = items => ({...this.config,[this.listKey]:items});
-    this.host._itemFields(main,this.kind,() => this.item,value => {
-      if (this.kind === 'activities' && !value.entity) {
+    const save = value => {
+      if ((this.kind === 'activities' && !value.entity) || (this.sceneGrid && !/^scene\.[a-z0-9_]+$/.test(value.entity))) {
         this.draft = value; this.host._render(); return;
       }
       this.draft = undefined;
       const items = [...this.items];
       items[index] = value;
       this.host._emit(write(items));
-    });
+    };
+    if (this.sceneGrid) {
+      this.host._form(main,['entity','name','palette','tap_action','hold_action','double_tap_action'],() => this.item,save);
+    } else {
+      this.host._itemFields(main,this.kind,() => this.item,save);
+    }
     this.controls(main,() => this.items,index,write,'add-item',() => this.indices());
   }
 

@@ -11,11 +11,12 @@ import { applyAlertTint } from "./alerts.js";
 import { renderCompact, disposeCompact } from "./compact.js";
 import { compactStyles } from "./compact-styles.js";
 import { lightRgb, resolveAccent } from "./appearance.js";
-import { matchesVisibility } from "./visibility.js";
+import { mountGraduatedRuler } from "./graduated-ruler.js";
+import { graduatedRulerStyles } from "./graduated-tile-styles.js";
 const views = new WeakMap();
 const more = { action: "more-info" };
 const css =
-  compactStyles +
+  compactStyles + graduatedRulerStyles +
   `
 :host([hidden]),[hidden]{display:none!important}
 ha-card.equipment{display:block;position:relative;padding:0;min-height:0}
@@ -36,11 +37,33 @@ ha-card:is(.hue-scene,.hue-brightness)::after{content:'';position:absolute;inset
 .brightness .preset-main{min-height:56px;display:flex;align-items:center;gap:10px}
 .brightness .icon{background:var(--track-color);flex:none}
 .brightness output{margin-inline-start:auto;display:grid;place-items:center;align-self:start;margin-block-start:1px;width:44px;height:36px;border-radius:var(--pill);background:var(--command);font-size:var(--signature-caption-font-size,12px)}
-.brightness input{appearance:none;display:block;width:100%;height:36px;margin:0;padding:0;border:0;border-radius:var(--signature-control-border-radius,14px);background:linear-gradient(to right,var(--accent) var(--brightness),var(--track-color) var(--brightness));cursor:pointer}
-.brightness input:dir(rtl){background:linear-gradient(to left,var(--accent) var(--brightness),var(--track-color) var(--brightness))}
-.brightness input::-webkit-slider-thumb{appearance:none;width:4px;height:24px;border:0;border-radius:4px;background:var(--primary-text-color)}
-.brightness input::-moz-range-thumb{width:4px;height:24px;border:0;border-radius:4px;background:var(--primary-text-color)}
-@media(forced-colors:active){.brightness input,.brightness input::-webkit-slider-thumb{appearance:auto}}
+.brightness input.solid{appearance:none;display:block;width:100%;height:36px;margin:0;padding:0;border:0;border-radius:var(--signature-control-border-radius,14px);background:linear-gradient(to right,var(--accent) var(--brightness),var(--track-color) var(--brightness));cursor:pointer}
+.brightness input.solid:dir(rtl){background:linear-gradient(to left,var(--accent) var(--brightness),var(--track-color) var(--brightness))}
+.brightness input.solid::-webkit-slider-thumb{appearance:none;width:4px;height:24px;border:0;border-radius:4px;background:var(--primary-text-color)}
+.brightness input.solid::-moz-range-thumb{width:4px;height:24px;border:0;border-radius:4px;background:var(--primary-text-color)}
+@media(forced-colors:active){.brightness input.solid,.brightness input.solid::-webkit-slider-thumb{appearance:auto}}
+ha-card.hue-scene_grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;padding:2px 10px}
+.scene-choice{display:flex;align-items:center;gap:8px;min-width:0;min-height:44px;text-align:start;border-radius:0}
+.scene-choice:nth-of-type(n+3){border-block-start:1px solid color-mix(in srgb,currentColor 8%,transparent)}
+.scene-choice .name{font-size:var(--signature-secondary-font-size,13px);line-height:1.2}
+.swatch{flex:none;display:grid;place-items:center;width:27px;height:27px;border-radius:50%;background:var(--palette) var(--command);box-shadow:inset 0 0 0 1px rgb(0 0 0 / 4%)}
+.scene-choice[aria-pressed=true] .swatch::after{content:'✓';display:grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#423b31;color:white;font-size:12px}
+.brightness.graduated{height:auto;gap:0;padding:5px 9px 16px;--tone:var(--accent);--ink:var(--primary-text-color,#202124)}
+.graduated .preset-main{min-height:44px}
+.graduated output{align-self:center;margin-block-start:0}
+.graduated .scale{--knob:28px;margin:0 0 6px}
+.graduated .mark{height:9px}
+.graduated .mark[data-major]{height:17px}
+.graduated .mark[data-reached]{background:var(--tone)}
+.graduated .knob{border-width:2px}
+.graduated .ruler{width:100%;touch-action:pan-y}
+.graduated .ruler:not(:disabled){cursor:pointer}
+.graduated .scale:has(input:focus-visible){outline:2px solid var(--primary-color,#2196f3);outline-offset:-2px;border-radius:8px}
+.graduated .scale:has(input:disabled){opacity:.45}
+.graduated:dir(rtl) .ticks{transform:scaleX(-1)}
+.graduated:dir(rtl) .ruler{direction:rtl}
+.ruler-labels{position:absolute;inset:calc(100% - 3px) calc(var(--knob) / 2) auto;display:flex;justify-content:space-between;font-size:var(--signature-caption-font-size,12px);line-height:1;color:var(--secondary-text-color);font-variant-numeric:tabular-nums;pointer-events:none}
+.ruler-labels span{width:0;display:flex;justify-content:center}
 .group{padding:10px;display:grid;gap:8px;container-type:inline-size}
 `;
 function trans(hass, fr, en) {
@@ -142,7 +165,7 @@ function animation(root, config, hass) {
 export function hueFlags(config, entity, hass) {
   const available = !!entity && entity.state !== 'unavailable'
     && (entity.state !== 'unknown' || config.entity?.startsWith('scene.'));
-  const selected = !!config.selection_entity && hass?.states?.[config.selection_entity]?.state === config.name
+  const selected = !!config.selection_entity && !!hass?.states?.[config.selection_entity] && hass.states[config.selection_entity].state === (config.name ?? entity?.attributes?.friendly_name)
     && (!config.selection_light || hass?.states?.[config.selection_light]?.state === 'on');
   return {available,selected};
 }
@@ -252,20 +275,57 @@ function updateTile(v, host, config, hass) {
     tap_action: config.tap_action ?? tap,
   });
 }
-function brightness(parent, host) {
+function sceneGrid(view, host, config, hass) {
+  view.card.setAttribute("role", "group");
+  view.card.setAttribute("aria-label", config.name ?? trans(hass, "Scènes", "Scenes"));
+  const items = config.items ?? [];
+  const rows = view.rows ??= [];
+  while (rows.length > items.length) rows.pop().button.remove();
+  items.forEach((item, index) => {
+    let row = rows[index];
+    if (!row) {
+      row = rows[index] = tile(view.card, "scene", index + 1);
+      row.button.className = "scene-choice";
+      const swatch = node("span", "swatch");
+      swatch.setAttribute("aria-hidden", "true");
+      row.button.prepend(swatch);
+    }
+    updateTile(row, host, {
+      selection_entity: config.selection_entity,
+      selection_light: config.selection_light,
+      tap_action: config.tap_action,
+      double_tap_action: config.double_tap_action,
+      hold_action: config.hold_action ?? more,
+      ...item,
+    }, hass);
+  });
+}
+function brightness(parent, host, graduated) {
   const wrap = node("div", "brightness", parent),
     button = node("button", "preset-main", wrap);
   const icon = createIcon("mdi:lightbulb");
   node("span", "icon", button).append(icon);
   const name = node("span", "name", button),
-    out = node("output", "", button),
-    input = node("input", "", wrap);
+    out = node("output", "", button);
+  wrap.classList.toggle("graduated", graduated);
+  const ruler = graduated ? mountGraduatedRuler(wrap, {intervals:20, majorEvery:5, labels:true}) : null;
+  const input = ruler?.input ?? node("input", "solid", wrap);
   input.type = "range";
   input.min = "0";
   input.max = "100";
   input.step = "1";
   input.dataset.pinIndex = "1";
-  const view = { wrap, button, name, out, input, icon };
+  function paint(value, editing = false) {
+    const caption = value == null ? "—" : value + " %";
+    if (ruler) ruler.paint(value ?? 0, caption, editing);
+    else {
+      if (!editing) input.value = String(value ?? 0);
+      input.style.setProperty("--brightness", input.value + "%");
+      input.setAttribute("aria-valuetext", caption);
+    }
+    text(out, caption);
+  }
+  const view = { wrap, button, name, out, input, icon, paint };
   input.addEventListener("pointerdown", () => {
     view.dragging = true;
   });
@@ -274,8 +334,7 @@ function brightness(parent, host) {
     updateBrightness(view, host, view.config, view.hass);
   });
   input.addEventListener("input", () => {
-    input.style.setProperty("--brightness", input.value + "%");
-    text(out, input.value + " %");
+    paint(Number(input.value), true);
   });
   input.addEventListener("change", () => {
     view.dragging = false;
@@ -310,11 +369,7 @@ function updateBrightness(v, host, config, hass) {
   const name =
     config.name ?? entity?.attributes?.friendly_name ?? config.entity ?? "";
   text(v.name, name);
-  if (!v.dragging) {
-    v.input.value = String(value ?? 0);
-    v.input.style.setProperty("--brightness", v.input.value + "%");
-    text(v.out, value == null ? "—" : value + " %");
-  }
+  if (!v.dragging || v.input.disabled) v.paint(value);
   v.input.setAttribute(
     "aria-label",
     trans(hass, "Luminosité", "Brightness") + " · " + name,
@@ -330,11 +385,14 @@ export function renderHue(root, config, hass) {
     animation(root, config, hass);
     return;
   }
-  const v = getView(root, "hue-" + mode),
+  const graduated = mode === "brightness" && config.brightness_style === "graduated";
+  const v = getView(root, "hue-" + mode + (graduated ? " graduated-control" : "")),
     host = root.host;
   if (mode === "brightness") {
-    v.control ??= brightness(v.card, host);
+    v.control ??= brightness(v.card, host, graduated);
     updateBrightness(v.control, host, config, hass);
+  } else if (mode === "scene_grid") {
+    sceneGrid(v, host, config, hass);
   } else {
     v.tile ??= tile(v.card, mode === "scene" ? "scene" : "light");
     updateTile(v.tile, host, config, hass);

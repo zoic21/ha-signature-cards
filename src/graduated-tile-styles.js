@@ -1,3 +1,31 @@
+export const graduatedRulerStyles = `
+.scale { --knob:20px; position:relative; height:44px; margin-inline:5px }
+.ticks { position:absolute; inset:0 calc(var(--knob) / 2); pointer-events:none; direction:ltr }
+.graduations { position:absolute; inset:0 }
+.mark,.knob { position:absolute; top:50%; transform:translate(-50%,-50%) }
+.mark { left:var(--mark); width:2px; height:7px; border-radius:2px; background:color-mix(in srgb,var(--ink) 33%,var(--surface)) }
+.mark[data-major] { height:13px }
+.mark[data-reached] { background:color-mix(in srgb,var(--tone) 81%,var(--surface)) }
+.knob {
+  left:var(--position); width:var(--knob); height:var(--knob); border:1.5px solid var(--tone); border-radius:50%;
+  background:radial-gradient(circle,var(--tone) 0 2.4px,var(--surface) 3.1px); box-shadow:0 2px 6px rgb(0 0 0 / .25);
+}
+.ruler {
+  direction:ltr; position:absolute; inset:0; margin:0; width:100%; height:100%; min-width:0;
+  appearance:none; -webkit-appearance:none; padding:0; border:0; opacity:0;
+}
+.ruler::-webkit-slider-runnable-track { height:var(--knob) }
+.ruler::-moz-range-track { height:var(--knob) }
+.ruler::-webkit-slider-thumb { appearance:none; -webkit-appearance:none; width:var(--knob); height:var(--knob); border:0 }
+.ruler::-moz-range-thumb { box-sizing:border-box; width:var(--knob); height:var(--knob); border:0 }
+.scale:has(.ruler:disabled) .knob { opacity:.7 }
+@media(forced-colors:active) {
+  .ticks { display:none }
+  .ruler { appearance:auto; opacity:1 }
+  .ruler::-webkit-slider-thumb { appearance:auto }
+}
+`;
+
 export const graduatedTileStyles = `
 :host { display:block; min-width:0; height:100%; container-type:inline-size }
 * { box-sizing:border-box }
@@ -45,29 +73,5 @@ button:focus-visible,.scale:has(input:focus-visible) { outline:2px solid var(--p
 .setpoint { font-size:clamp(16px,16cqi,25px); line-height:1; font-weight:var(--signature-font-weight-semibold,600); letter-spacing:-.04em; white-space:nowrap }
 .unit { margin-inline-start:2px; color:var(--quiet); font-size:.62em; font-weight:400; letter-spacing:0; vertical-align:2px }
 .unit:empty { display:none }
-.scale { --knob:20px; position:relative; height:44px; margin-inline:5px }
-.ticks { position:absolute; inset:0 calc(var(--knob) / 2); pointer-events:none; direction:ltr }
-.graduations { position:absolute; inset:0 }
-.mark,.knob { position:absolute; top:50%; transform:translate(-50%,-50%) }
-.mark { left:var(--mark); width:2px; height:7px; border-radius:2px; background:color-mix(in srgb,var(--ink) 33%,var(--surface)) }
-.mark[data-major] { height:13px }
-.mark[data-reached] { background:color-mix(in srgb,var(--tone) 81%,var(--surface)) }
-.knob {
-  left:var(--position); width:var(--knob); height:var(--knob); border:1.5px solid var(--tone); border-radius:50%;
-  background:radial-gradient(circle,var(--tone) 0 2.4px,var(--surface) 3.1px); box-shadow:0 2px 6px rgb(0 0 0 / .25);
-}
-.ruler {
-  direction:ltr; position:absolute; inset:0; margin:0; width:100%; height:100%; min-width:0;
-  appearance:none; -webkit-appearance:none; padding:0; border:0; opacity:0;
-}
-.ruler::-webkit-slider-runnable-track { height:var(--knob) }
-.ruler::-moz-range-track { height:var(--knob) }
-.ruler::-webkit-slider-thumb { appearance:none; -webkit-appearance:none; width:var(--knob); height:var(--knob); border:0 }
-.ruler::-moz-range-thumb { box-sizing:border-box; width:var(--knob); height:var(--knob); border:0 }
-.scale:has(.ruler:disabled) .knob { opacity:.7 }
-@media(forced-colors:active) {
-  .ticks { display:none }
-  .ruler { appearance:auto; opacity:1 }
-  .ruler::-webkit-slider-thumb { appearance:auto }
-}
+${graduatedRulerStyles}
 `;

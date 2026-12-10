@@ -134,7 +134,7 @@ export function appearanceFields(kind, config) {
     case 'header':
       return ['show_icon','color','icon_color','icon_opacity','header_buttons'];
     case 'hue':
-      if (config.mode === 'scene') return [];
+      if (['scene','scene_grid'].includes(config.mode)) return [];
       if (config.mode === 'brightness') return ['color'];
       if (config.mode === 'animation') return ['show_state','show_icon','color','icon_color'];
       return ['show_state','color','icon_color'];

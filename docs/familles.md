@@ -307,13 +307,33 @@ Choisissez **Signature Hue**, puis sélectionnez le mode dans l’éditeur.
 | Hue | `mode: light` | Tuile lumière avec son état et sa bascule |
 | Hue | `mode: brightness` | Curseur de luminosité pour une entité `light` |
 | Hue | `mode: scene` | Tuile d’activation de scène, avec palette et indication de sélection configurables |
+| Hue | `mode: scene_grid` | Grille à deux colonnes avec une pastille dégradée par scène |
 | Hue | `mode: animation` | Ligne de commandes d’animation à relier aux actions de votre installation |
 
 ```yaml
 type: custom:signature-hue
 mode: brightness
+brightness_style: graduated
 entity: light.qa_hue
 name: Éclairage du salon
+```
+
+La réglette graduée affiche cinq repères de 0 à 100 % et se règle au pourcent près. La commande part au relâchement. À 0 %, le groupe s’éteint.
+
+Dans **Grille de scènes à pastilles**, ajoutez les scènes dans leur ordre d’affichage. La coche suit le nom renvoyé par `selection_entity`. Si `selection_light` est renseigné, elle apparaît lorsque ce groupe est allumé. Un appui active la scène et un appui long ouvre sa fiche.
+
+```yaml
+type: custom:signature-hue
+mode: scene_grid
+selection_entity: select.salon_scene
+selection_light: light.salon
+items:
+  - entity: scene.salon_lecture
+    name: Lecture
+    palette: '#D4AD50, #F1D991, #FFF1BC'
+  - entity: scene.salon_detente
+    name: Détente
+    palette: '#E5A54F, #F4C781, #FFE4B2'
 ```
 
 ## Activités

@@ -1,8 +1,6 @@
 import { node } from './card-dom.js';
 
-const intervals = 10;
-
-export function mountGraduatedRuler(card) {
+export function mountGraduatedRuler(card, {intervals = 10, majorEvery = 5, labels = false} = {}) {
   const scale = node('div', 'scale', card);
   const ticks = node('div', 'ticks', scale);
   ticks.setAttribute('aria-hidden', 'true');
@@ -10,12 +8,19 @@ export function mountGraduatedRuler(card) {
   const marks = Array.from({length:intervals + 1}, (_, index) => {
     const mark = node('span', 'mark', graduations);
     mark.style.setProperty('--mark', (index / intervals * 100) + '%');
-    mark.toggleAttribute('data-major', index % (intervals / 2) === 0);
+    mark.toggleAttribute('data-major', index % majorEvery === 0);
     return mark;
   });
   node('span', 'knob', ticks);
   const input = node('input', 'ruler', scale);
   input.type = 'range';
+  if (labels) {
+    const captions = node('div', 'ruler-labels', scale);
+    captions.setAttribute('aria-hidden', 'true');
+    for (let index = 0; index <= intervals; index += majorEvery) {
+      node('span', '', captions).textContent = String(index / intervals * 100);
+    }
+  }
 
   return {
     scale,

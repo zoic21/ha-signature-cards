@@ -6,13 +6,16 @@ export const equipmentLabels = {
   information:['Informations','Readings'], media_progress:['Progression de lecture','Playback progress'],
   mode:['Mode éclairage','Light mode'], palette:['Palette','Palette'],
   pin:['Protection par code PIN','PIN protection'], reactions:['Réactions','Reactions'], links:['Destinations','Destinations'],
+  scenes:['Scènes','Scenes'], addScene:['Ajouter une scène','Add a scene'], newScene:['Nouvelle scène','New scene'],
+  brightness_style:['Style du curseur','Slider style'],
   addLink:['Ajouter une destination','Add destination'], newLink:['Nouvelle destination','New destination'],
 };
 const choice = (value,fr,en) => [value,fr,en];
 const opt = (...values) => values.map(v=>Array.isArray(v)?choice(...v):choice(v,v,v));
 export const equipmentChoices = {
   media_layout: opt(['classic','Classique','Classic'],['aligned','Aligné','Aligned'],['expanded','Étendu','Expanded']),
-  mode: opt(['light','Lumière','Light'],['brightness','Luminosité','Brightness'],['scene','Scène','Scene'],['animation','Animation','Animation']),
+  brightness_style: opt(['solid','Barre pleine','Filled bar'],['graduated','Réglette graduée','Graduated ruler']),
+  mode: opt(['light','Lumière','Light'],['brightness','Luminosité','Brightness'],['scene','Scène','Scene'],['scene_grid','Grille de scènes à pastilles','Scene swatch grid'],['animation','Animation','Animation']),
 };
 export function equipmentFields(kind, config) {
   switch(kind) {
@@ -22,7 +25,13 @@ export function equipmentFields(kind, config) {
       return [['variant',opt(['classic','Classique','Classic'],['strip','Bandeau','Strip'],
         ['room_header','En-tête de pièce','Room header'])],'information'];
     case 'header': return [['variant',opt(['page','Page','Page'],['section','Section','Section'])]];
-    case 'hue': return ['mode',...(config.mode === 'scene' ? ['palette','selection_entity','selection_light'] : config.mode === 'light' ? ['light_reading'] : [])];
+    case 'hue': {
+      const fields = {
+        light:['light_reading'], brightness:['brightness_style'],
+        scene:['palette','selection_entity','selection_light'], scene_grid:['selection_entity','selection_light'],
+      };
+      return ['mode', ...(fields[config.mode ?? 'light'] ?? [])];
+    }
     default:return [];
   }
 }

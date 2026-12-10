@@ -59,6 +59,7 @@ function display(config, key) {
     case 'layout': return config.layout ?? 'stacked';
     case 'media_layout': return config.media_layout ?? 'classic';
     case 'mode': return config.mode ?? 'light';
+    case 'brightness_style': return config.brightness_style ?? 'solid';
     case 'precision': return config.precision ?? (['gauge','details'].includes(cardKind(config)) ? 1 : undefined);
     case 'min': case 'max':
       return config[key] ?? (cardKind(config) === 'gauge' ? {min:0,max:100}[key] : undefined);

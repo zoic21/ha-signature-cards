@@ -99,6 +99,7 @@ class SignatureCard extends HTMLElement {
     const kind = this.constructor.kind;
     if (kind === 'compact' && this._config?.compact_mode === 'metrics') return 2;
     if (kind === 'humidifier') return this._config?.light_entity ? 4 : 2;
+    if (kind === 'hue' && this._config?.mode === 'scene_grid') return Math.max(1, Math.ceil((this._config.items?.length ?? 0) / 2));
     if (kind === 'printer') {
       const c = this._config ?? {};
       const {pause,resume,stop} = printerDeviceEntities(this._hass?.entities,c.entity);

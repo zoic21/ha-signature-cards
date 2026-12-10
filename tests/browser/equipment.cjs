@@ -91,3 +91,58 @@ test('Hue brightness state updates in a light tile and animation',{skip},async t
   }
   assert.ok(await cards.nth(0).locator('.hue-tile').isDisabled());
 });
+
+test('Hue scene swatches and graduated brightness follow the bridge and native input', {skip}, async t => {
+  const page = await start(t);
+  await page.evaluate(() => {
+    const {add,hass} = window.qa;
+    hass.states['scene.reading'] = {state:'unknown',attributes:{friendly_name:'Lecture'}};
+    add({type:'custom:signature-hue', mode:'brightness', brightness_style:'graduated', entity:'light.test'});
+    add({type:'custom:signature-hue', mode:'scene_grid', selection_entity:'select.scene', selection_light:'light.test',
+      items:[{entity:'scene.test',name:'Soirée',palette:'#6c5898,#ab5687,#ffe0af'},
+        {entity:'scene.reading',name:'Lecture'}, {entity:'scene.absent',name:'Absente'}]});
+  });
+  const slider = page.locator('.ruler');
+  const grid = page.locator('.hue-scene_grid');
+  assert.equal(await page.locator('.mark').count(),21);
+  assert.deepEqual(await page.locator('.ruler-labels span').allTextContents(),['0','25','50','75','100']);
+  assert.equal(await page.locator('.mark[data-reached]').count(),11);
+  await slider.focus();
+  await slider.press('Home');
+  await slider.press('ArrowRight');
+  assert.equal(await slider.getAttribute('aria-valuetext'),'1 %');
+  assert.deepEqual(await page.evaluate(() => window.qa.actions.map(a => [a.perform_action,a.data?.brightness_pct])),
+    [['light.turn_off',undefined],['light.turn_on',1]]);
+
+  const first = grid.getByRole('button',{name:'Soirée'});
+  const reading = grid.getByRole('button',{name:'Lecture'});
+  assert.equal(await first.getAttribute('aria-pressed'),'true');
+  assert.match(await first.locator('.swatch').evaluate(el=>getComputedStyle(el).backgroundImage),/linear-gradient/);
+  assert.ok(await grid.getByRole('button',{name:'Absente'}).isDisabled());
+  for (const width of [320,740]) {
+    await page.locator('main').evaluate((el,width)=>el.style.width=width+'px',width);
+    assert.equal((await slider.boundingBox()).width, (await page.locator('.scale').boundingBox()).width);
+    const a=await first.boundingBox(), b=await reading.boundingBox();
+    assert.equal(a.y,b.y);
+    assert.ok(b.x>=a.x+a.width && a.height>=44);
+    assert.ok(await grid.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  }
+  await reading.click();
+  assert.equal(await page.evaluate(()=>window.qa.actions.at(-1).target.entity_id),'scene.reading');
+  assert.equal(await first.getAttribute('aria-pressed'),'true');
+  async function report(id,state) {
+    await page.evaluate(([id,state])=>{
+      const {hass}=window.qa;
+      window.qa.hass={...hass,states:{...hass.states,[id]:{...hass.states[id],state}}};
+      document.querySelectorAll('signature-hue').forEach(el=>{el.hass=window.qa.hass;});
+    },[id,state]);
+  }
+  await report('select.scene','Lecture');
+  assert.equal(await reading.getAttribute('aria-pressed'),'true');
+  await report('light.test','off');
+  assert.equal(await grid.locator('[aria-pressed=true]').count(),0);
+  assert.equal(await slider.inputValue(),'0');
+  await report('light.test','unavailable');
+  assert.ok(await slider.isDisabled());
+  assert.equal(await page.locator('.brightness output').textContent(),'—');
+});

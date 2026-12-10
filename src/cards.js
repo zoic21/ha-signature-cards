@@ -153,6 +153,10 @@ export function validateConfig(config, expectedKind = cardKind(config)) {
           || !end_value.length || !Number.isInteger((max - min) / step))))
       throw Error('Signature Cards: invalid range control.');
   }
+  if (kind === 'hue' && config.mode === 'scene_grid' && config.items != null &&
+      (!Array.isArray(config.items) || config.items.some(item => !/^scene\.[a-z0-9_]+$/.test(item?.entity)))) {
+    throw Error('Signature Cards: each Hue grid item needs a scene entity.');
+  }
   if (kind === 'activities' && (!Array.isArray(config.items) || config.items.some(item => !entityId(item?.entity)))) {
     throw Error('Signature Cards: items must be a list of objects with an entity.');
   }
