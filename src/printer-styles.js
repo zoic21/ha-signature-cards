@@ -76,7 +76,7 @@ export const printerStyles = readingCardStyles + `
 .measures > div:nth-child(even) { padding-inline-start:8px }
 .measures dd { font-size:23px; font-weight:640; overflow-wrap:anywhere }
 .measures small { color:var(--quiet); font-size:13px; font-weight:540 }
-.measures .target { color:var(--quiet); font-size:11px; font-weight:500 }
+.measures .target { white-space:nowrap }
 .ams { display:grid; gap:8px }
 .ams-header { display:flex; justify-content:space-between; align-items:center; gap:8px }
 .ams-header h3 { font-size:14px; font-weight:640 }

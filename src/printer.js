@@ -250,7 +250,7 @@ function mount(root, config) {
       const value = node('dd','',group);
       const main = node('span','',value);
       const unit = node('small','',value);
-      const target = config[targetKey] ? node('dd','target',group) : null;
+      const target = config[targetKey] ? node('small','target',value) : null;
       return {id:config[key],fr,en,label,main,unit,target,targetId:config[targetKey],layer:key === 'layer_entity'};
     });
   readings.hidden = !rows.length;
@@ -393,7 +393,10 @@ export function renderPrinter(root, config, hass, rawConfig) {
     if (row.target) {
       const target = stateParts(hass,row.targetId,undefined,1);
       row.target.hidden = !activePrintStates.has(state) || !target.numeric;
-      text(row.target,(french ? 'Cible ' : 'Target ') + target.text);
+      if (!row.target.hidden) {
+        text(row.target,' / ' + target.text);
+        row.target.title = (french ? 'Cible ' : 'Target ') + target.text;
+      }
     }
   }
   if (view.ams) {

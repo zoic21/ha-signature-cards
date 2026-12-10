@@ -1112,7 +1112,13 @@ test('printer switches from live readings to a finished job summary and preserve
     ]) window.state(id,state,attributes ?? {});
   });
   assert.equal(await card.locator('.stage').textContent(),'Changement de filament');
-  assert.equal(await card.locator('.measures .target').textContent(),'Cible 220 °C');
+  const target = card.locator('.measures .target');
+  assert.equal(await target.textContent(),' / 220 °C');
+  assert.equal(await target.evaluate(node => {
+    const measured = node.parentElement.querySelector('span')?.getBoundingClientRect();
+    const setpoint = node.getBoundingClientRect();
+    return !!measured && setpoint.left >= measured.right && setpoint.top < measured.bottom;
+  }),true);
   assert.equal(await card.locator('.print-result').isVisible(),false);
   assert.deepEqual(await card.locator('.spool-amounts:visible > *:visible').allTextContents(),['62 %','≈ 620 g']);
   await page.evaluate(() => window.state('sensor.h2s_print_status','finish',{}));
