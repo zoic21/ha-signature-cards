@@ -1,3 +1,4 @@
+import { cardStyle } from './card-style.js';
 import {selectorStyles} from './entity-select.js';
 
 export const structureStyles = `
@@ -5,9 +6,9 @@ export const structureStyles = `
 *,*::before,*::after {box-sizing:border-box}
 [hidden] {display:none!important}
 ha-card {
-  --surface:var(--signature-card-background,var(--ha-card-background,var(--card-background-color,#fff)));
+  --surface:${cardStyle.background};
   display:block;color:var(--primary-text-color);background:none;border:0;box-shadow:none;
-  font-family:var(--signature-font-family,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif);
+  font-family:${cardStyle.fontFamily};
 }
 button,select {font:inherit}
 button {border:0;background:transparent;color:inherit;padding:0;cursor:pointer}
@@ -62,7 +63,7 @@ ${selectorStyles}
 }
 .structure-nav {
   --width:420px;--bottom:16px;--margin:24px;--blur:18px;--opacity:45%;
-  --radius:var(--signature-card-border-radius,22px);--rim:color-mix(in srgb,var(--surface) 90%,#fff);
+  --radius:${cardStyle.radius};--rim:color-mix(in srgb,var(--surface) 90%,#fff);
   display:block;position:fixed;z-index:3;inset-block-end:max(var(--bottom),env(safe-area-inset-bottom,0px));
   left:calc(var(--panel-left,0px) + var(--panel-width,100vw)/2);transform:translateX(-50%);
   width:min(var(--width),var(--panel-width,100vw));border-radius:var(--radius);
@@ -87,12 +88,12 @@ ${selectorStyles}
 @media(prefers-reduced-motion:reduce){.item{transition:none!important}}
 
 .structure-header .item[data-feedback] { background:color-mix(in srgb,var(--feedback-color,var(--primary-color)) 36%,var(--surface))!important }
-.tile-buttons .item { height:48px;min-width:48px;border-radius:var(--signature-card-border-radius,22px) }
+.tile-buttons .item { height:48px;min-width:48px;border-radius:${cardStyle.radius} }
 .tile-buttons .item:has(>.caption[hidden]):not(.select-item) { width:48px;padding:0 }
 .tile-buttons .item:has(>.caption[hidden]):not(.select-item)>.glyph { width:100%;height:100%;border-radius:inherit }
 .tile-buttons .item[data-badge-start]::before,.tile-buttons .item[data-badge-end]::after {
   position:absolute;bottom:0;min-width:17px;height:17px;padding:0 3px;border-radius:9px;color:var(--primary-text-color);
-  border:1px solid var(--badge-color);background:var(--surface);font:600 10px/15px sans-serif;text-align:center;pointer-events:none
+  border:1px solid var(--badge-color);background:var(--surface);font-size:10px;font-weight:var(--signature-font-weight-semibold,600);line-height:15px;text-align:center;pointer-events:none
 }
 .tile-buttons .item[data-badge-start]::before { content:attr(data-badge-start);inset-inline-start:0;--badge-color:var(--badge-start) }
 .tile-buttons .item[data-badge-end]::after { content:attr(data-badge-end);inset-inline-end:0;--badge-color:var(--badge-end) }

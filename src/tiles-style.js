@@ -1,3 +1,4 @@
+import { cardStyle } from './card-style.js';
 import {selectorStyles} from './entity-select.js';
 
 export const tileStyles = `
@@ -5,32 +6,32 @@ export const tileStyles = `
 * {box-sizing:border-box}
 [hidden] {display:none!important}
 ha-card {
-  --radius:var(--signature-card-border-radius,22px);
-  --surface:var(--signature-card-background,var(--ha-card-background,var(--card-background-color,#fff)));
+  --radius:${cardStyle.radius};
+  --surface:${cardStyle.background};
   --ink:var(--primary-text-color,#202124);
   --muted:var(--secondary-text-color,#72777c);
   --control-surface:var(--signature-control-background,color-mix(in srgb,var(--ink) 6%,var(--surface)));
   --art:var(--signature-illustration-size,80px);
   display:grid;position:relative;min-width:0;isolation:isolate;color:var(--ink);
-  background:var(--surface);border:1px solid var(--signature-card-border-color,color-mix(in srgb,var(--ink) 5%,transparent));
-  border-radius:var(--radius);box-shadow:var(--signature-card-box-shadow,var(--ha-card-box-shadow,0 2px 10px rgb(0 0 0/.035)));
-  font-family:var(--signature-font-family,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif);
+  background:var(--surface);border:${cardStyle.border};
+  border-radius:var(--radius);box-shadow:${cardStyle.shadow};
+  font-family:${cardStyle.fontFamily};
 }
 button,select,input {font:inherit;color:inherit}
 button {border:0;background:transparent;padding:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible,select:focus-visible,input:focus-visible {outline:2px solid var(--primary-color,#2196f3);outline-offset:-2px}
 .surface {position:absolute;inset:0;border-radius:max(0px,calc(var(--radius) - 1px));width:100%;height:100%;z-index:0}
-@media (hover:hover){ha-card:not(.no-hover) .surface:hover {background:color-mix(in srgb,var(--ink) calc(100% * var(--signature-card-hover-opacity,.03)),transparent)}}
+@media (hover:hover){ha-card:not(.no-hover) .surface:hover {background:color-mix(in srgb,var(--ink) calc(100% * ${cardStyle.hoverOpacity}),transparent)}}
 .body,.footer,.progress {position:relative;pointer-events:none;min-width:0}
 .body button,.body select,.body input,.footer button,.footer input,.footer select {pointer-events:auto}
 .body {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr auto;align-content:center;align-items:center;gap:3px 8px}
 .header {display:flex;align-items:center;gap:6px;min-width:0;grid-column:1;grid-row:1}
-.glyph {width:36px;height:36px;border-radius:12px;display:grid;place-items:center;flex:none;--mdc-icon-size:22px}
+.glyph {width:36px;height:36px;border-radius:var(--signature-icon-border-radius,12px);display:grid;place-items:center;flex:none;--mdc-icon-size:22px}
 .name,.label,.detail,.number,.caption {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.name {font-size:var(--signature-name-font-size,14px);font-weight:600;line-height:1.2}
+.name {font-size:var(--signature-name-font-size,14px);font-weight:var(--signature-font-weight-semibold,600);line-height:1.2}
 .metrics {display:flex;align-items:center;min-width:0;gap:8px;grid-column:1;grid-row:2}
 .metric {min-width:0;flex:1}
-.label {font-size:13px;font-weight:500;line-height:16px}
+.label {font-size:var(--signature-secondary-font-size,13px);font-weight:var(--signature-font-weight-medium,500);line-height:max(16px,1.2em)}
 .value,.detail {display:flex;align-items:baseline;gap:3px;text-align:start;max-width:100%;border-radius:8px}
 .value:disabled,.detail:disabled {pointer-events:none;cursor:default}
 .value {font-weight:600}
@@ -49,7 +50,7 @@ button:focus-visible,select:focus-visible,input:focus-visible {outline:2px solid
 .alert {position:absolute;right:0;top:0;z-index:2}
 .footer {min-width:0;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .commands,.native,.inline-commands {display:flex;align-items:center;gap:4px;min-width:0}
-.sub,.native button,.native select {position:relative;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:30px;min-height:30px;border-radius:12px;font-size:12px;font-weight:500;background:var(--control-surface)}
+.sub,.native button,.native select {position:relative;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:30px;min-height:30px;border-radius:12px;font-size:var(--signature-caption-font-size,12px);font-weight:var(--signature-font-weight-medium,500);background:var(--control-surface)}
 .sub .glyph {--mdc-icon-size:18px;width:28px;height:28px;background:transparent}
 .sub .caption {max-width:100%;line-height:1.1}
 .sub.command {min-height:44px;min-width:44px;flex-direction:column;gap:1px}

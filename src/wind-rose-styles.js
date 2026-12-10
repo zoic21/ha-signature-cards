@@ -1,20 +1,21 @@
+import { cardStyle } from './card-style.js';
 export const styles = `
 :host { display: block; min-width: 0; }
 :host([hidden]) { display: none !important; }
 ha-card {
-  --swr-surface: var(--signature-card-background, var(--ha-card-background, var(--card-background-color, #fff)));
+  --swr-surface: ${cardStyle.background};
   --swr-accent: var(--signature-wind-rose-color,#4db6ac);
   --swr-divider: var(--signature-divider-color, color-mix(in srgb, var(--primary-text-color) 8%, transparent));
   --swr-track: var(--signature-control-background, color-mix(in srgb, var(--primary-text-color) 5%, var(--swr-surface)));
-  font-family: var(--signature-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+  font-family: ${cardStyle.fontFamily};
   box-sizing: border-box; position: relative; container-type: inline-size;
   display: block;
   height: auto;
   min-height: 0;
   padding: 0;
-  border-radius: var(--signature-card-border-radius, 22px);
-  border: 1px solid var(--signature-card-border-color, color-mix(in srgb, var(--primary-text-color) 5%, transparent));
-  box-shadow: var(--signature-card-box-shadow, var(--ha-card-box-shadow, 0 2px 10px rgb(0 0 0 / .035)));
+  border-radius: ${cardStyle.radius};
+  border: ${cardStyle.border};
+  box-shadow: ${cardStyle.shadow};
   background: var(--swr-surface);
   overflow: hidden;
 }

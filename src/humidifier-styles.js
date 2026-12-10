@@ -15,7 +15,7 @@ export const humidifierStyles = graduatedTileStyles + `
 }
 .scale .knob { border-width:1px; background:radial-gradient(circle,var(--tone) 0 2.4px,transparent 3.1px); box-shadow:none }
 .bounds { display:flex; justify-content:space-between; margin-inline:9px; color:var(--quiet);
-  font-size:var(--signature-caption-font-size,11px); direction:ltr }
+  font-size:var(--signature-caption-font-size,12px); direction:ltr }
 .switch { width:44px; height:44px; flex:none; display:grid; place-items:center }
 .switch::before,.switch::after { content:''; grid-area:1/1 }
 .switch::before { width:38px; height:22px; border-radius:20px; background:color-mix(in srgb,var(--ink) 24%,var(--surface)) }

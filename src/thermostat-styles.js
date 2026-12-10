@@ -11,7 +11,7 @@ ha-card {
 ha-card[data-state=heating] { --device-tone:var(--heating-tone) }
 ha-card[data-state=cooling] { --device-tone:var(--cooling-tone) }
 ha-card[data-state=idle] { --device-tone:light-dark(#267060,#75b9a7) }
-.current { color:var(--quiet); font-size:var(--signature-caption-font-size,11px); font-weight:400; line-height:1; white-space:nowrap }
+.current { color:var(--quiet); font-size:var(--signature-caption-font-size,12px); font-weight:400; line-height:1; white-space:nowrap }
 .step ha-icon { transform:translateY(-5px) }
 ${framedStep} { position:relative; isolation:isolate; --mdc-icon-size:16px }
 ${framedStep}::before {

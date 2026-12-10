@@ -1,3 +1,4 @@
+import { cardStyle } from './card-style.js';
 import { node, text } from './card-dom.js';
 import {
   bindActions,
@@ -21,11 +22,11 @@ const css =
 :host([hidden]),[hidden]{display:none!important}
 ha-card.equipment{display:block;position:relative;padding:0;min-height:0}
 ha-card.hue-scene,ha-card.hue-brightness{border:0}
-ha-card:is(.hue-scene,.hue-brightness)::after{content:'';position:absolute;inset:0;border:1px solid var(--signature-card-border-color,color-mix(in srgb,currentColor 5%,transparent));border-radius:inherit;pointer-events:none}
+ha-card:is(.hue-scene,.hue-brightness)::after{content:'';position:absolute;inset:0;border:${cardStyle.border};border-radius:inherit;pointer-events:none}
 .preset-main{width:100%;min-width:0;min-height:44px;text-align:start}
 .name{white-space:normal;overflow-wrap:anywhere;font-weight:var(--signature-font-weight-semibold,600)}
 .state{font-size:var(--signature-secondary-font-size,13px);color:var(--secondary-text-color);white-space:pre-line}
-.hue-tile{width:100%;position:relative;display:grid;justify-items:center;align-content:center;overflow:hidden;border-radius:var(--signature-card-border-radius,22px);box-sizing:border-box}
+.hue-tile{width:100%;position:relative;display:grid;justify-items:center;align-content:center;overflow:hidden;border-radius:${cardStyle.radius};box-sizing:border-box}
 .hue-tile.light{min-height:88px;aspect-ratio:1;padding:4px;gap:2px;text-align:center}
 .hue-tile.light ha-icon{--mdc-icon-size:22px}
 .hue-tile .name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}

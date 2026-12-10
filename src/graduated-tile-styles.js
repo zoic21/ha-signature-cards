@@ -1,3 +1,4 @@
+import { cardStyle } from './card-style.js';
 export const graduatedRulerStyles = `
 .scale { --knob:20px; position:relative; height:44px; margin-inline:5px }
 .ticks { position:absolute; inset:0 calc(var(--knob) / 2); pointer-events:none; direction:ltr }
@@ -31,16 +32,16 @@ export const graduatedTileStyles = `
 * { box-sizing:border-box }
 :host([hidden]),[hidden] { display:none !important }
 ha-card {
-  --surface:var(--signature-card-background,var(--ha-card-background,var(--card-background-color,#fff)));
+  --surface:${cardStyle.background};
   --ink:var(--primary-text-color,#202124);
   --quiet:var(--secondary-text-color,#59595d);
   --tone:var(--accent-override,var(--device-tone,var(--quiet)));
   display:grid; grid-template-rows:1fr auto auto; row-gap:2px; min-height:128px; height:100%;
-  padding:7px 7px 1px; border-radius:var(--signature-card-border-radius,22px);
+  padding:7px 7px 1px; border-radius:${cardStyle.radius};
   background:var(--surface); color:var(--ink);
-  border:1px solid var(--signature-card-border-color,color-mix(in srgb,var(--ink) 5%,transparent));
-  box-shadow:var(--signature-card-box-shadow,var(--ha-card-box-shadow,0 2px 10px rgb(0 0 0 / 6%)));
-  font-family:var(--signature-font-family,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif);
+  border:${cardStyle.border};
+  box-shadow:${cardStyle.shadow};
+  font-family:${cardStyle.fontFamily};
   font-variant-numeric:tabular-nums;
 }
 button,input { font:inherit; color:inherit }
@@ -49,7 +50,7 @@ button:disabled { opacity:.42; cursor:default }
 button:focus-visible,.scale:has(input:focus-visible) { outline:2px solid var(--primary-color,#2196f3); outline-offset:-2px; border-radius:8px }
 .heading-row { display:grid; position:relative; min-width:0 }
 .heading { display:flex; align-items:center; gap:7px; padding-inline:3px; min-height:25px; text-align:start }
-.name { min-width:0; white-space:normal; overflow-wrap:anywhere; line-height:1.15; font-size:var(--signature-name-font-size,13px); font-weight:var(--signature-font-weight-semibold,600) }
+.name { min-width:0; white-space:normal; overflow-wrap:anywhere; line-height:1.15; font-size:var(--signature-name-font-size,14px); font-weight:var(--signature-font-weight-semibold,600) }
 .icon-box { position:relative; flex:none }
 .icon {
   width:25px; height:25px; border-radius:var(--signature-icon-border-radius,9px);
