@@ -1057,6 +1057,15 @@ test('printer shows the live job and routes the camera and commands through Home
   assert.deepEqual(await card.locator('.measures dd').allTextContents(),['220 °C','149 / 240']);
   assert.match(await card.locator('.spool[data-active]').textContent(),/Bambu PLAEn cours d’utilisation/);
   assert.match(await card.locator('.spool[data-kind=empty]').textContent(),/Vide/);
+  const swatches = await card.locator('.spool .swatch').evaluateAll(elements => elements.map(element => {
+    const {width,height} = element.getBoundingClientRect();
+    const {backgroundColor} = getComputedStyle(element);
+    return {width,height,backgroundColor};
+  }));
+  assert.deepEqual(swatches,[
+    {width:10,height:10,backgroundColor:'rgb(243, 129, 69)'},
+    {width:10,height:10,backgroundColor:'rgba(0, 0, 0, 0)'},
+  ]);
   assert.equal(await card.getByRole('button',{name:'Lumière'}).getAttribute('aria-pressed'),'true');
   await card.locator('.camera img').waitFor({state:'visible'});
   await card.getByRole('button',{name:'Agrandir la caméra'}).click();

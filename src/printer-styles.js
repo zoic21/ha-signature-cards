@@ -93,7 +93,7 @@ export const printerStyles = readingCardStyles + `
 .spool-amounts { display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:1px 5px }
 .spool-percent { font-size:14px; font-weight:650 }
 .spool-weight { margin-inline-start:auto; color:var(--quiet); font-size:11px; white-space:nowrap }
-.swatch { flex:0 0 10px; height:10px; border-radius:50%; align-self:center; background:var(--spool,var(--line)); border:1px solid var(--line) }
+.swatch { width:10px; height:10px; border-radius:50%; align-self:center; background:var(--spool,var(--line)); border:1px solid var(--line) }
 .spool:not([data-kind=spool]) .swatch { background:transparent; color:var(--quiet); border:1px dashed currentColor }
 .spool:not([data-kind=spool]) .material { color:var(--quiet) }
 .controls { display:flex; flex-wrap:wrap; gap:7px }
