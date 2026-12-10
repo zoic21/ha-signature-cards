@@ -163,7 +163,7 @@ ha-card {
   min-height: 125px;
   padding: 0 1px 8px !important;
 }
-.sw-entry[aria-pressed="true"]::after {
+.sw-canvas:is([data-layout="summary"],[data-layout="ribbon"]) .sw-entry[aria-pressed="true"]::after {
   content: '';
   position: absolute;
   bottom: 0;
@@ -212,9 +212,6 @@ ha-card {
   min-height: 56px;
   padding: 0 !important;
   text-align: left;
-}
-.sw-canvas[data-layout="ranges"] .sw-entry::after {
-  display: none;
 }
 .sw-canvas[data-layout="ranges"] .sw-entry + .sw-entry {
   border-top: 1px solid transparent;
@@ -403,7 +400,6 @@ ha-card {
   color: var(--secondary-text-color);
   font-weight: 400;
 }
-.sw-canvas[data-layout="strip"] .sw-entry[aria-pressed="true"]::after { bottom: 3px; }
 .sw-canvas[data-layout="strip"] .sw-status { align-self: center; padding: 0 9px; flex: 1; }
 @container (min-width: 801px) {
   .sw-clock { flex-basis: 25%; }

@@ -29,10 +29,11 @@ export const printerStyles = readingCardStyles + `
 .device h2 { font-size:var(--signature-name-font-size,16px); font-weight:var(--signature-font-weight-semibold,650) }
 .device .job { max-width:100%; overflow-wrap:anywhere; font-size:13px; color:var(--quiet) }
 .status {
-  display:inline-flex; align-items:center; gap:5px; padding:5px 8px; border-radius:99px;
+  display:inline-grid; grid-template-columns:6px auto; align-items:center; column-gap:5px;
+  flex:none; padding:5px 10px; border-radius:99px;
   background:var(--accent-surface); color:var(--tone); font-size:12px; font-weight:600;
 }
-.status::before { content:''; flex:0 0 6px; height:6px; border-radius:50%; background:currentColor }
+.status::before { content:''; height:6px; border-radius:50%; background:currentColor }
 [data-status=pause] .status { background:var(--control); color:var(--warning) }
 :is([data-status=idle],[data-status=offline],[data-status=unavailable],[data-status=unknown]) .status {
   color:var(--quiet); background:var(--control);
@@ -110,7 +111,7 @@ export const printerStyles = readingCardStyles + `
 @container (max-width:275px) {
   .printer-header { gap:6px }
   .device-icon { flex-basis:34px; height:34px; --mdc-icon-size:18px }
-  .status { padding-inline:6px }
+  .status { padding-inline:8px }
   .percent { font-size:34px }
   .remaining strong { font-size:18px }
   .spool-info { padding-inline:5px }
