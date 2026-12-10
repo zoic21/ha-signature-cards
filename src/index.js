@@ -3,7 +3,7 @@ import { renderCompact, disposeCompact } from "./compact.js";
 import { renderThermostat, disposeThermostat } from "./thermostat.js";
 import { renderCover, disposeCover } from "./cover.js";
 import { renderHumidifier, disposeHumidifier } from "./humidifier.js";
-import { renderPrinter, disposePrinter } from "./printer.js";
+import { renderPrinter, disposePrinter, printerButtons } from "./printer.js";
 import { renderGauge } from "./gauge.js";
 import { renderDetails } from "./details.js";
 import { renderSquare } from "./square.js";
@@ -104,7 +104,8 @@ class SignatureCard extends HTMLElement {
       return 2 + (c.camera_entity ? 4 : 0) + (c.progress_entity || c.remaining_time_entity || c.end_time_entity || c.stage_entity || c.filament_weight_entity ? 2 : 0)
         + (c.nozzle_entity || c.bed_entity || c.chamber_entity || c.layer_entity || c.total_layers_entity ? 2 : 0)
         + Math.ceil((c.ams_tray_entities?.length ?? 0) / 2)
-        + (c.pause_action || c.resume_action || c.stop_action || c.light_entity ? 1 : 0) + (c.sections?.length ?? 0);
+        + (c.pause_action || c.resume_action || c.stop_action || c.light_entity || Object.keys(printerButtons(this._hass?.entities,c.entity)).length ? 1 : 0)
+        + (c.sections?.length ?? 0);
     }
     if (kind === 'thermostat') {
       const size = this._config?.variant === 'dial' ? 4 : 2;
@@ -165,7 +166,9 @@ class SignatureCard extends HTMLElement {
         && hass.locale === prev.locale && hass.themes === prev.themes && hass.user === prev.user
         && hass.entities === prev.entities && hass.config === prev.config && hass.localize === prev.localize
         && (!this._watch.location || hass.states === prev.states)
-        && this._watch.ids.every(id => hass.states[id] === prev.states[id])) return;
+        && this._watch.ids.every(id => hass.states[id] === prev.states[id])
+        && (kind !== 'printer' || Object.values(printerButtons(hass.entities,this._renderConfig?.entity))
+          .every(id => hass.states[id] === prev.states[id]))) return;
 
     if (this._templateChanged) {
       this._templateChanged = false;

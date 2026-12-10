@@ -1055,7 +1055,7 @@ test('printer shows the live job and routes the camera and commands through Home
   assert.equal(await card.locator('progress').getAttribute('value'),'62');
   assert.equal(await card.locator('.remaining strong').textContent(),'1 h 12 min');
   assert.deepEqual(await card.locator('.measures dd').allTextContents(),['220 °C','149 / 240']);
-  assert.match(await card.locator('.spool[data-active]').textContent(),/Bambu PLAEn cours d’utilisation/);
+  assert.equal(await card.locator('.spool[data-active]').textContent(),'A1Bambu PLA');
   assert.match(await card.locator('.spool[data-kind=empty]').textContent(),/Vide/);
   const swatches = await card.locator('.spool .swatch').evaluateAll(elements => elements.map(element => {
     const {width,height} = element.getBoundingClientRect();
@@ -1089,6 +1089,55 @@ test('printer shows the live job and routes the camera and commands through Home
   await fan.click();
   assert.equal(await page.evaluate(() => window.actionTargets.at(-1)), 'sensor.h2s_fan');
   assert.ok(await card.locator('ha-card').evaluate(el => el.scrollWidth <= el.clientWidth + 2));
+});
+
+test('printer finds Bambu Lab controls on its own device and follows button availability', {skip:!source}, async t => {
+  const page = await dashboard(t,{viewport:{width:320,height:820}});
+  const card = page.locator('signature-printer');
+  await page.evaluate(() => {
+    window.mount({type:'custom:signature-printer',entity:'sensor.h2s_status',light_entity:'light.h2s'});
+    window.state('sensor.h2s_status','running',{});
+    window.state('button.h2s_reprise','unknown',{});
+    window.state('button.h2s_arret','unknown',{});
+    window.state('light.h2s','off',{});
+  });
+  const pause = card.getByRole('button',{name:'Pause',exact:true});
+  const stop = card.getByRole('button',{name:'Arrêter',exact:true});
+  assert.equal(await pause.isVisible(),false);
+  await card.evaluate(host => {
+    const entry = (device_id,translation_key) => ({device_id,translation_key,platform:'bambu_lab'});
+    host.hass = {...host.hass,entities:{
+      'sensor.h2s_status':entry('h2s','print_status'),
+      'button.autre_pause':entry('other','pause'),
+      'button.h2s_pause_personnalisee':entry('h2s','pause'),
+      'button.h2s_reprise':entry('h2s','resume'),
+      'button.h2s_arret':entry('h2s','stop'),
+    }};
+  });
+  await pause.waitFor({state:'visible'});
+  assert.equal(await pause.isDisabled(),true);
+  await page.evaluate(() => window.state('button.h2s_pause_personnalisee','unknown',{}));
+  await pause.click();
+  await page.evaluate(() => window.state('sensor.h2s_status','pause',{}));
+  await card.getByRole('button',{name:'Reprendre',exact:true}).click();
+  await stop.click();
+  const actions = await page.evaluate(() => window.commands);
+  assert.deepEqual(actions.map(action => [action.perform_action,action.target.entity_id]),[
+    ['button.press','button.h2s_pause_personnalisee'],['button.press','button.h2s_reprise'],['button.press','button.h2s_arret'],
+  ]);
+  assert.equal(actions[2].confirmation.text,'Arrêter cette impression ?');
+  await page.evaluate(() => window.state('button.h2s_arret','unavailable',{}));
+  assert.equal(await stop.isDisabled(),true);
+  const light = card.getByRole('button',{name:'Lumière'});
+  const colors = button => {
+    const style = getComputedStyle(button);
+    return {foreground:style.color,background:style.backgroundColor};
+  };
+  const off = await light.evaluate(colors);
+  await page.evaluate(() => window.state('light.h2s','on',{}));
+  const on = await light.evaluate(colors);
+  assert.equal(on.foreground,off.foreground);
+  assert.notEqual(on.background,off.background);
 });
 
 test('printer switches from live readings to a finished job summary and preserves the AMS amounts', {skip:!source}, async t => {

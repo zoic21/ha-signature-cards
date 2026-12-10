@@ -7,6 +7,9 @@ import { mountReadingSections, paintReadingSections } from './reading-sections.j
 import { stateParts } from './value.js';
 
 const views = new WeakMap();
+const bambuControls = new WeakMap();
+const printCommands = new Set(['pause','resume','stop']);
+const noControls = Object.freeze({});
 const unavailable = new Set(['unknown','unavailable','offline']);
 const statusLabels = {
   running:['Impression','Printing'], pause:['En pause','Paused'], prepare:['Préparation','Preparing'],
@@ -34,6 +37,23 @@ const moreInfo = {action:'more-info'};
 const toggle = {action:'toggle'};
 const available = state => !!state && !unavailable.has(state.state);
 const configured = action => !!action && action !== 'none' && action.action !== 'none';
+
+export function printerButtons(entities, entity) {
+  const printer = entities?.[entity];
+  if (printer?.platform !== 'bambu_lab' || !printer.device_id) return noControls;
+  let devices = bambuControls.get(entities);
+  if (!devices) {
+    devices = new Map();
+    for (const [id, entry] of Object.entries(entities)) {
+      const {device_id, platform, translation_key} = entry;
+      if (!device_id || platform !== 'bambu_lab' || !id.startsWith('button.') || !printCommands.has(translation_key)) continue;
+      if (!devices.has(device_id)) devices.set(device_id,{});
+      devices.get(device_id)[translation_key] ??= id;
+    }
+    bambuControls.set(entities,devices);
+  }
+  return devices.get(printer.device_id) ?? noControls;
+}
 
 export function printerDuration(state, locale) {
   const count = numericValue(state?.state);
@@ -198,8 +218,7 @@ function mountSpools(card, entities) {
     const amounts = node('div','spool-amounts',row);
     const percent = node('strong','spool-percent',amounts);
     const weight = node('span','spool-weight',amounts);
-    const active = node('span','in-use',row);
-    return {id,row,swatch,material,amounts,percent,weight,active};
+    return {id,row,swatch,material,amounts,percent,weight};
   });
   return {humidity, rows};
 }
@@ -333,19 +352,28 @@ function paintProgress(view, config, hass, language, french, state) {
 function paintActions(view, config, hass, host, french, state) {
   const light = hass.states?.[config.light_entity];
   const paused = state === 'pause';
-  const pauseAction = paused ? config.resume_action : config.pause_action;
-  let stopAction = typeof config.stop_action === 'string' ? {action:config.stop_action} : config.stop_action;
+  const buttons = printerButtons(hass.entities,config.entity);
+  const printAction = key => config[`${key}_action`] ?? (buttons[key]
+    ? {action:'perform-action',perform_action:'button.press',target:{entity_id:buttons[key]}} : undefined);
+  const pauseAction = printAction('pause');
+  const resumeAction = printAction('resume');
+  let stopAction = printAction('stop');
+  if (typeof stopAction === 'string') stopAction = {action:stopAction};
   if (configured(stopAction) && stopAction.confirmation == null) {
     stopAction = {...stopAction,confirmation:{text:french ? 'Arrêter cette impression ?' : 'Stop this print?'}};
   }
   for (const {key,button,icon,label,fr,en} of view.actions) {
     const isPause = key === 'pause';
     const isLight = key === 'light';
-    const action = isPause ? pauseAction : isLight ? toggle : stopAction;
-    button.hidden = isPause ? !configured(config.pause_action) && !configured(config.resume_action)
+    const command = isPause && paused ? 'resume' : key;
+    const action = isPause ? (paused ? resumeAction : pauseAction) : isLight ? toggle : stopAction;
+    button.hidden = isPause ? !configured(pauseAction) && !configured(resumeAction)
       : isLight ? !config.light_entity : !configured(stopAction);
     const canControl = state === 'running' || paused || (!isPause && state === 'prepare');
-    button.disabled = isLight ? !available(light) : !configured(action) || !canControl;
+    const autoTarget = config[`${command}_action`] == null && buttons[command];
+    const targetState = autoTarget ? hass.states?.[autoTarget]?.state : undefined;
+    button.disabled = isLight ? !available(light)
+      : !configured(action) || !canControl || !!autoTarget && (!targetState || targetState === 'unavailable');
     if (isLight) {
       const on = light?.state === 'on';
       button.setAttribute('aria-pressed',String(on));
@@ -416,8 +444,6 @@ export function renderPrinter(root, config, hass, rawConfig) {
       row.amounts.hidden = row.percent.hidden && row.weight.hidden;
       if (!row.percent.hidden) text(row.percent,number.format(spool.percent) + ' %');
       if (!row.weight.hidden) text(row.weight,'≈ ' + number.format(spool.weight) + ' g');
-      text(row.active,french ? 'En cours d’utilisation' : 'In use');
-      row.active.hidden = !active;
     }
   }
   paintActions(view,config,hass,root.host,french,state);

@@ -86,9 +86,8 @@ export const printerStyles = readingCardStyles + `
   padding:6px 7px; border:1px solid var(--line); border-radius:10px; font-size:12px;
 }
 .spool-heading { display:grid; grid-template-columns:auto auto minmax(0,1fr); align-items:baseline; gap:5px }
-.slot,.in-use { font-size:11px }
+.slot { font-size:11px }
 .spool[data-active] { border-color:var(--tone) }
-.in-use { color:var(--tone) }
 .material { overflow-wrap:anywhere; min-width:0 }
 .spool-amounts { display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:1px 5px }
 .spool-percent { font-size:14px; font-weight:650 }
@@ -104,7 +103,8 @@ export const printerStyles = readingCardStyles + `
 .command ha-icon { --mdc-icon-size:15px }
 .printer .pause { background:var(--accent-surface); color:var(--tone) }
 .printer .stop { color:var(--destructive) }
-.printer .light[aria-pressed=true] { color:var(--warning) }
+.printer .light[aria-pressed=true] { background:color-mix(in srgb,var(--warning) 22%,var(--surface)) }
+.light[aria-pressed=true] ha-icon { color:color-mix(in srgb,var(--warning) 46%,var(--ink)) }
 @container (max-width:275px) {
   .printer-header { gap:6px }
   .device-icon { flex-basis:34px; height:34px; --mdc-icon-size:18px }
