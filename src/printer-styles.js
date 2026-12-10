@@ -19,10 +19,12 @@ export const printerStyles = readingCardStyles + `
 :where(.printer button.entity-info) { background:none; text-align:start; border-radius:4px }
 .printer-header { display:flex; align-items:center; gap:9px; min-width:0 }
 .device-icon {
-  display:grid; place-items:center; flex:0 0 42px; height:42px;
+  position:relative; display:grid; place-items:center; flex:0 0 42px; height:42px;
   border-radius:var(--signature-icon-border-radius,13px);
   color:var(--tone); background:var(--accent-surface); --mdc-icon-size:21px;
 }
+.device-icon .model-preview { position:absolute; inset:0; border-radius:inherit; background:var(--control) }
+.model-preview img { display:block; width:100%; height:100%; object-fit:contain; border-radius:inherit }
 .device { flex:1; min-width:0; overflow-wrap:anywhere }
 .device h2 { font-size:var(--signature-name-font-size,16px); font-weight:var(--signature-font-weight-semibold,650) }
 .device .job { max-width:100%; overflow-wrap:anywhere; font-size:13px; color:var(--quiet) }

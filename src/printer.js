@@ -7,9 +7,9 @@ import { mountReadingSections, paintReadingSections } from './reading-sections.j
 import { stateParts } from './value.js';
 
 const views = new WeakMap();
-const bambuControls = new WeakMap();
+const bambuDevices = new WeakMap();
 const printCommands = new Set(['pause','resume','stop']);
-const noControls = Object.freeze({});
+const noDeviceEntities = Object.freeze({});
 const unavailable = new Set(['unknown','unavailable','offline']);
 const statusLabels = {
   running:['Impression','Printing'], pause:['En pause','Paused'], prepare:['Préparation','Preparing'],
@@ -43,21 +43,24 @@ function infoButton(parent, className = '') {
   return node('button',('entity-info ' + className).trim(),parent);
 }
 
-export function printerButtons(entities, entity) {
+export function printerDeviceEntities(entities, entity) {
   const printer = entities?.[entity];
-  if (printer?.platform !== 'bambu_lab' || !printer.device_id) return noControls;
-  let devices = bambuControls.get(entities);
+  if (printer?.platform !== 'bambu_lab' || !printer.device_id) return noDeviceEntities;
+  let devices = bambuDevices.get(entities);
   if (!devices) {
     devices = new Map();
     for (const [id, entry] of Object.entries(entities)) {
       const {device_id, platform, translation_key} = entry;
-      if (!device_id || platform !== 'bambu_lab' || !id.startsWith('button.') || !printCommands.has(translation_key)) continue;
+      if (!device_id || platform !== 'bambu_lab') continue;
+      const isCommand = id.startsWith('button.') && printCommands.has(translation_key);
+      const isCover = id.startsWith('image.') && translation_key === 'cover_image';
+      if (!isCommand && !isCover) continue;
       if (!devices.has(device_id)) devices.set(device_id,{});
       devices.get(device_id)[translation_key] ??= id;
     }
-    bambuControls.set(entities,devices);
+    bambuDevices.set(entities,devices);
   }
-  return devices.get(printer.device_id) ?? noControls;
+  return devices.get(printer.device_id) ?? noDeviceEntities;
 }
 
 export function printerDuration(state, locale) {
@@ -111,6 +114,48 @@ export function printerSpool(state) {
   const weight = reportedWeight !== null && reportedWeight >= 0 ? reportedWeight
     : percent !== null && trayWeight > 0 ? trayWeight * (percent / 100) : null;
   return {kind:'spool',material,color,active:attributes?.active === true,percent,weight};
+}
+
+function mountModelPreview(header) {
+  const badge = node('span','device-icon',header);
+  const icon = createIcon('mdi:printer-3d');
+  badge.append(icon);
+  const button = infoButton(badge,'model-preview');
+  const image = node('img','',button);
+  image.alt = '';
+  image.decoding = 'async';
+  image.referrerPolicy = 'no-referrer';
+  let source;
+  function show(visible) {
+    button.hidden = !visible;
+    icon.hidden = visible;
+  }
+  show(false);
+  image.addEventListener('load',() => show(!!source));
+  image.addEventListener('error',() => show(false));
+  return {
+    icon,
+    update(state, id, french, bindInfo) {
+      const picture = available(state) ? safeImage(state.attributes?.entity_picture) : null;
+      const url = picture ? new URL(picture) : null;
+      if (url?.origin === location.origin && url.pathname.startsWith('/api/image_proxy/')) {
+        url.searchParams.set('state',state.state);
+      }
+      const next = url?.href;
+      if (source !== next) {
+        source = next;
+        show(false);
+        if (source) image.src = source;
+        else image.removeAttribute('src');
+      }
+      const label = french ? 'Agrandir l’image du modèle' : 'Enlarge model image';
+      if (button.title !== label) {
+        button.title = label;
+        button.setAttribute('aria-label',label);
+      }
+      bindInfo(button,id);
+    },
+  };
 }
 
 function mountCamera(host, card, id) {
@@ -235,8 +280,7 @@ function mount(root, config) {
   const card = node('ha-card','printer');
   root.replaceChildren(style,card);
   const header = node('header','printer-header',card);
-  const icon = createIcon('mdi:printer-3d');
-  node('span','device-icon',header).append(icon);
+  const modelPreview = mountModelPreview(header);
   const device = node('div','device',header);
   const name = node('h2','',device);
   const job = infoButton(device,'job');
@@ -301,7 +345,7 @@ function mount(root, config) {
     return {key,button,icon,label:node('span','',button),fr,en};
   });
   const sections = mountReadingSections(card,config.sections ?? [],moreInfo);
-  return {config,card,icon,name,job,status,camera,sections,progress,values,completion,progressLabel,percentage,remaining,
+  return {config,card,modelPreview,name,job,status,camera,sections,progress,values,completion,progressLabel,percentage,remaining,
     remainingLabel,time,bar,barButton,timings,eta,elapsed,stage,result,resultRows,rows,ams,controls,actions};
 }
 
@@ -376,7 +420,7 @@ function paintProgress(view, config, hass, language, french, state, bindInfo) {
 function paintActions(view, config, hass, host, french, state) {
   const light = hass.states?.[config.light_entity];
   const paused = state === 'pause';
-  const buttons = printerButtons(hass.entities,config.entity);
+  const buttons = printerDeviceEntities(hass.entities,config.entity);
   const printAction = key => config[`${key}_action`] ?? (buttons[key]
     ? {action:'perform-action',perform_action:'button.press',target:{entity_id:buttons[key]}} : undefined);
   const pauseAction = printAction('pause');
@@ -425,7 +469,9 @@ export function renderPrinter(root, config, hass, rawConfig) {
   const state = Object.hasOwn(statusAliases,status) ? statusAliases[status] : status;
   const job = hass.states?.[config.job_entity];
   text(view.name,config.name || (french ? 'Imprimante 3D' : '3D printer'));
-  view.icon.icon = config.icon || 'mdi:printer-3d';
+  const cover = printerDeviceEntities(hass.entities,config.entity).cover_image;
+  view.modelPreview.icon.icon = config.icon || 'mdi:printer-3d';
+  view.modelPreview.update(state === 'idle' ? undefined : hass.states?.[cover],cover,french,bindInfo);
   view.job.hidden = !available(job) || state === 'idle';
   text(view.job,job?.state);
   view.card.dataset.status = state;

@@ -1140,6 +1140,63 @@ test('printer finds Bambu Lab controls on its own device and follows button avai
   assert.notEqual(on.background,off.background);
 });
 
+test('printer shows the cover image from its own Bambu Lab device and falls back to the icon', {skip:!source}, async t => {
+  const page = await dashboard(t,{viewport:{width:320,height:820}});
+  const card = page.locator('signature-printer');
+  await page.route('https://signature-model.test/**',route => route.request().url().endsWith('/missing')
+    ? route.fulfill({status:404})
+    : route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="50"/>'}));
+  await page.evaluate(() => {
+    window.mount({type:'custom:signature-printer',entity:'sensor.h2s_status',job_entity:'sensor.h2s_job'});
+    window.state('sensor.h2s_status','running',{});
+    window.state('sensor.h2s_job','Benchy',{});
+    window.state('image.other_cover','2026-03-01T04:05:00Z',{entity_picture:'https://signature-model.test/other'});
+    window.state('image.h2s_pick','2026-03-01T04:05:00Z',{entity_picture:'https://signature-model.test/pick'});
+  });
+  await card.evaluate(host => {
+    const entry = (device_id,translation_key) => ({device_id,translation_key,platform:'bambu_lab'});
+    host.hass={...host.hass,entities:{
+      'sensor.h2s_status':entry('h2s','print_status'),
+      'image.other_cover':entry('other','cover_image'),
+      'image.h2s_pick':entry('h2s','pick_image'),
+      'image.h2s_modele_renomme':entry('h2s','cover_image'),
+    }};
+  });
+  const preview = card.getByRole('button',{name:'Agrandir l’image du modèle'});
+  const icon = card.locator('.device-icon > ha-icon');
+  assert.equal(await preview.isVisible(),false);
+  assert.equal(await icon.getAttribute('hidden'),null);
+  const header = card.locator('.printer-header');
+  const originalHeight = (await header.boundingBox()).height;
+  await page.evaluate(() => window.state('image.h2s_modele_renomme','2026-03-01T04:06:00Z',{
+    entity_picture:'https://signature-model.test/current',
+  }));
+  await preview.waitFor({state:'visible'});
+  assert.equal(await preview.locator('img').getAttribute('src'),'https://signature-model.test/current');
+  assert.notEqual(await icon.getAttribute('hidden'),null);
+  assert.equal((await header.boundingBox()).height,originalHeight);
+  await preview.click();
+  assert.deepEqual(await page.evaluate(() => [window.commands.at(-1),window.actionTargets.at(-1)]),[
+    {action:'more-info'},'image.h2s_modele_renomme',
+  ]);
+  await page.evaluate(() => window.state('sensor.h2s_status','finish',{}));
+  assert.equal(await preview.isVisible(),true);
+  const missingImage = page.waitForResponse('https://signature-model.test/missing');
+  await page.evaluate(() => window.state('image.h2s_modele_renomme','2026-03-01T04:07:00Z',{
+    entity_picture:'https://signature-model.test/missing',
+  }));
+  assert.equal((await missingImage).status(),404);
+  assert.equal(await icon.getAttribute('hidden'),null);
+  assert.equal(await preview.isVisible(),false);
+  await page.evaluate(() => window.state('image.h2s_modele_renomme','2026-03-01T04:08:00Z',{
+    entity_picture:'https://signature-model.test/recovered',
+  }));
+  await preview.waitFor({state:'visible'});
+  await page.evaluate(() => window.state('sensor.h2s_status','idle',{}));
+  assert.equal(await icon.getAttribute('hidden'),null);
+  assert.equal(await preview.isVisible(),false);
+});
+
 test('printer readings open the corresponding entities during and after a job', {skip:!source}, async t => {
   const page = await dashboard(t,{viewport:{width:320,height:820}});
   const card = page.locator('signature-printer');

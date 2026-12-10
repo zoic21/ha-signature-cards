@@ -122,6 +122,8 @@ Avec un capteur d’état issu de l’intégration Bambu Lab, la carte utilise a
 
 Un appui sur une donnée ouvre la fiche Home Assistant de son entité. La température mesurée et la cible ouvrent chacune leur capteur, comme la couche actuelle et le total. La durée estimée ouvre le capteur d’heure de début. Chaque bobine ouvre la fiche de son emplacement AMS. Un appui long sur **Lumière** ouvre la fiche de l’éclairage.
 
+Si Bambu Lab fournit l’entité **Image du modèle**, son aperçu s’affiche à la place de l’icône dans l’en-tête. Appuyez sur la vignette pour ouvrir l’image dans Home Assistant. En l’absence d’aperçu ou lorsque l’imprimante est au repos, la carte affiche l’icône configurée.
+
 Exemple à adapter aux identifiants de votre imprimante Bambu Lab.
 
 ```yaml
