@@ -1,3 +1,4 @@
+import { cardStyle } from './card-style.js';
 import { resolveAccent } from './appearance.js';
 import { node, text } from './card-dom.js';
 import { bindActions, createIcon } from './common.js';
@@ -8,22 +9,22 @@ export const readingCardStyles = `
 * { box-sizing:border-box }
 :host([hidden]),[hidden] { display:none !important }
 ha-card {
-  --surface:var(--signature-card-background,var(--ha-card-background,var(--card-background-color,#fff)));
+  --surface:${cardStyle.background};
   --ink:var(--primary-text-color,#202124);
   --quiet:var(--secondary-text-color,#59595d);
   --reading-section-gap:9px;
   display:grid; gap:var(--reading-section-gap); min-width:0; padding:13px;
   color:var(--ink); background:var(--surface);
-  border:1px solid var(--signature-card-border-color,color-mix(in srgb,var(--ink) 5%,transparent));
-  border-radius:var(--signature-card-border-radius,22px);
-  box-shadow:var(--signature-card-box-shadow,var(--ha-card-box-shadow,0 2px 10px rgb(0 0 0 / 6%)));
-  font-family:var(--signature-font-family,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif);
+  border:${cardStyle.border};
+  border-radius:${cardStyle.radius};
+  box-shadow:${cardStyle.shadow};
+  font-family:${cardStyle.fontFamily};
   font-variant-numeric:tabular-nums;
 }
 .reading-section { min-width:0; border-top:1px solid color-mix(in srgb,var(--ink) 10%,var(--surface)) }
 .reading-section:not(:last-child) { padding-block-end:var(--reading-section-gap) }
 .reading-section.section-inline { padding-block:calc(var(--reading-section-gap) / 2) }
-.section-title { margin:8px 0 2px; color:var(--ink); font-size:13px; font-weight:var(--signature-font-weight-semibold,600) }
+.section-title { margin:8px 0 2px; color:var(--ink); font-size:var(--signature-secondary-font-size,13px); font-weight:var(--signature-font-weight-semibold,600) }
 .section-summary { display:flex; align-items:center; justify-content:space-between; gap:6px; min-height:36px; margin:0; cursor:pointer; list-style:none }
 .section-summary::-webkit-details-marker { display:none }
 .section-caption { display:flex; align-items:center; gap:8px; min-width:0; overflow-wrap:anywhere }

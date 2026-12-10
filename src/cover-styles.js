@@ -7,7 +7,7 @@ ha-card:not([data-ruler],[data-illustrated]) { grid-template-rows:1fr auto; min-
 .heading { min-height:28px; padding-inline:2px }
 .words { display:grid; gap:1px; min-width:0 }
 .subtitle {
-  color:var(--quiet); font-size:var(--signature-caption-font-size,11px);
+  color:var(--quiet); font-size:var(--signature-caption-font-size,12px);
   text-overflow:ellipsis; white-space:nowrap; overflow:hidden;
 }
 .position {

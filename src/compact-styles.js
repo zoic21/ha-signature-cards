@@ -1,3 +1,4 @@
+import { cardStyle } from './card-style.js';
 import {selectorStyles} from './entity-select.js';
 
 export const compactStyles = `
@@ -5,17 +6,17 @@ export const compactStyles = `
 * { box-sizing:border-box; }
 :host([hidden]),[hidden] { display:none !important; }
 ha-card {
-  --radius:var(--signature-card-border-radius,22px);
+  --radius:${cardStyle.radius};
   --inner-radius:max(0px,calc(var(--radius) - 1px));
-  --surface:var(--signature-card-background,var(--ha-card-background,var(--card-background-color,#fff)));
+  --surface:${cardStyle.background};
   --command:var(--signature-control-background,color-mix(in srgb,var(--primary-text-color,#202124) 5%,var(--surface)));
   --pill:max(0px,calc(var(--radius) - 10px));
   display:flex; flex-wrap:wrap; align-items:center; gap:4px; position:relative; isolation:isolate;
   min-width:0; min-height:56px; padding:5px 9px; border-radius:var(--radius);
   background:var(--surface); color:var(--primary-text-color,#202124);
-  border:1px solid var(--signature-card-border-color,color-mix(in srgb,currentColor 5%,transparent));
-  box-shadow:var(--signature-card-box-shadow,var(--ha-card-box-shadow,0 2px 10px rgb(0 0 0 / 6%)));
-  font-family:var(--signature-font-family,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif);
+  border:${cardStyle.border};
+  box-shadow:${cardStyle.shadow};
+  font-family:${cardStyle.fontFamily};
   font-size:var(--signature-name-font-size,14px);
 }
 ha-card.commands-only { background:transparent; border:0; box-shadow:none; min-height:0; padding:4px 8px; }
@@ -36,7 +37,7 @@ button.icon { position:relative; pointer-events:auto; }
 button:disabled,select:disabled,input:disabled { opacity:.4; cursor:default; }
 button:focus-visible,select:focus-visible,input:focus-visible { outline:2px solid var(--primary-color,#2196f3); outline-offset:-2px; }
 .main { position:absolute; inset:0; width:100%; height:100%; border-radius:var(--inner-radius); z-index:0; }
-@media (hover:hover) { .no-hover .main:hover { background:transparent; } ha-card:not(.no-hover) .main:hover { background:color-mix(in srgb,currentColor calc(var(--signature-card-hover-opacity,.03)*100%),transparent); } }
+@media (hover:hover) { .no-hover .main:hover { background:transparent; } ha-card:not(.no-hover) .main:hover { background:color-mix(in srgb,currentColor calc(${cardStyle.hoverOpacity}*100%),transparent); } }
 .identity { display:flex; align-items:center; flex:1 1 4em; min-width:0; gap:10px; pointer-events:none; }
 .icon-box { flex:0 0 auto; position:relative; }
 .icon { display:grid; place-items:center; width:36px; height:36px; border-radius:var(--signature-icon-border-radius,12px); overflow:hidden; --mdc-icon-size:22px; }

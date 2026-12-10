@@ -1,3 +1,4 @@
+import { cardStyle } from './card-style.js';
 /* Layout tokens and dimensions ported from the Signature Bubble modules (GPL-3.0). */
 export const flowStyles = `:host {display:block; min-width:0}
 ha-card { display:block; }
@@ -13,10 +14,10 @@ ha-card {
   height:calc(var(--sf-diagram-height) + var(--sf-vertical-inset))!important;
   padding:var(--sf-padding);
   box-sizing:border-box;
-  border-radius: var(--signature-card-border-radius, 22px) !important;
-border: 1px solid var(--signature-card-border-color, color-mix(in srgb, var(--primary-text-color) 5%, transparent)) !important;
-box-shadow: var(--signature-card-box-shadow, var(--ha-card-box-shadow, 0 2px 10px rgb(0 0 0 / .035)));
-  background: var(--signature-card-background, var(--ha-card-background, var(--card-background-color, #fff)));
+  border-radius: ${cardStyle.radius} !important;
+  border: ${cardStyle.border} !important;
+  box-shadow: ${cardStyle.shadow};
+  background: ${cardStyle.background};
 }
 ha-card[data-sf-rows="2"] {
   --sf-diagram-height:calc(2 * var(--sf-row-height));
@@ -34,10 +35,10 @@ ha-card[data-compact] .sf-node {
   position:relative;
   width:100%;
   height:100%;
-  font-family: var(--signature-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+  font-family: ${cardStyle.fontFamily};
   color:var(--primary-text-color);
   font-weight:var(--signature-font-weight-normal,400);
-  --sf-surface: var(--signature-card-background, var(--ha-card-background, var(--card-background-color, #fff)));
+  --sf-surface: ${cardStyle.background};
 }
 .sf-canvas * {
   box-sizing:border-box

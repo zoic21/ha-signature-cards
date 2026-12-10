@@ -1,3 +1,4 @@
+import { cardStyle } from './card-style.js';
 import { node, setCardVisible, text } from './card-dom.js';
 import {isMediaPlaying, mediaPosition, mediaClock} from './media-time.js';
 import { bindActions, collectEntityIds, createArtwork, createIcon, formatState, makeAlertBadge, runAction } from "./common.js";
@@ -20,18 +21,18 @@ const css = `
 :host {display:block;min-width:0;-webkit-tap-highlight-color:transparent}
 :host([hidden]),[hidden] {display:none!important}
 * {box-sizing:border-box}
-.carousel {container-type:inline-size;display:flex;align-items:center;gap:3px;height:52px;color:var(--primary-text-color);font-family:var(--signature-font-family,var(--ha-font-family-body,inherit))}
+.carousel {container-type:inline-size;display:flex;align-items:center;gap:3px;height:52px;color:var(--primary-text-color);font-family:${cardStyle.fontFamily}}
 .rail {display:flex;gap:7px;min-width:0;flex:1;height:52px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:x mandatory;overscroll-behavior-inline:contain}
 .rail::-webkit-scrollbar {display:none}
-.activity,.empty {height:52px;min-width:0;display:flex;gap:5px;align-items:center;padding:2px 6px;border-radius:var(--signature-card-border-radius,22px);background:var(--signature-card-background,var(--ha-card-background,var(--card-background-color,#fff)));border:1px solid var(--signature-card-border-color,color-mix(in srgb,var(--primary-text-color) 5%,transparent));box-shadow:var(--signature-card-box-shadow,var(--ha-card-box-shadow,0 2px 10px rgb(0 0 0/.035)));scroll-snap-align:start}
+.activity,.empty {height:52px;min-width:0;display:flex;gap:5px;align-items:center;padding:2px 6px;border-radius:${cardStyle.radius};background:${cardStyle.background};border:${cardStyle.border};box-shadow:${cardStyle.shadow};scroll-snap-align:start}
 .rail>.activity {flex:0 0 auto;width:max-content;max-width:100%}
 @media (hover:hover) {
   .activity:hover {
-    --activity-hover-tint:color-mix(in srgb,currentColor calc(var(--signature-card-hover-opacity,.03)*100%),transparent);
+    --activity-hover-tint:color-mix(in srgb,currentColor calc(${cardStyle.hoverOpacity}*100%),transparent);
     background-image:linear-gradient(var(--activity-hover-tint),var(--activity-hover-tint));
   }
 }
-.empty {width:100%;padding-inline:14px;color:var(--secondary-text-color);font-size:13px}
+.empty {width:100%;padding-inline:14px;color:var(--secondary-text-color);font-size:var(--signature-secondary-font-size,13px)}
 button,input {font:inherit;color:inherit}
 button {border:0;cursor:pointer;background:transparent;padding:0}
 button,input,.rail {outline:none}
@@ -39,15 +40,15 @@ button:disabled,input:disabled {opacity:.42;cursor:default}
 .carousel:not([data-pointer]) :is(button,input,.rail):focus-visible {
   outline:2px solid color-mix(in srgb,var(--primary-text-color) 38%,transparent);outline-offset:-2px
 }
-.rail {border-radius:var(--signature-card-border-radius,22px)}
+.rail {border-radius:${cardStyle.radius}}
 /* A dedicated artwork column keeps image pixels out of the intrinsic tile width. */
 .main {--art-size:clamp(28px,5.3cqi,45px);flex:0 1 auto;min-width:0;min-height:44px;display:grid;grid-template-columns:var(--art-size) minmax(0,max-content);align-items:center;gap:6px;border-radius:12px;text-align:start}
 .main:disabled {opacity:1;pointer-events:none}
 .art {height:34px;position:relative;display:grid;grid-template:minmax(0,1fr) / minmax(0,1fr);place-items:center}
 .copy {display:grid;align-content:center;min-width:0;gap:1px}
 .name,.detail {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2}
-.name {font-size:13px;font-weight:650}
-.detail {font-size:11px;color:var(--secondary-text-color)}
+.name {font-size:var(--signature-name-font-size,14px);font-weight:var(--signature-font-weight-semibold,600)}
+.detail {font-size:var(--signature-caption-font-size,12px);color:var(--secondary-text-color)}
 .detail.with-clock {display:flex}
 .detail-label {min-width:0;overflow:hidden;text-overflow:ellipsis}
 .detail-clock {display:inline-grid;flex:none;white-space:pre;font-variant-numeric:tabular-nums}
@@ -70,7 +71,7 @@ button:disabled,input:disabled {opacity:.42;cursor:default}
 }
 .volume {display:flex;align-items:center;gap:3px;flex:0 1 92px;min-width:74px}
 .volume input {flex:1;min-width:44px;width:0;height:44px;margin:0;accent-color:var(--primary-color)}
-.volume output {min-width:26px;text-align:end;font-size:11px;font-variant-numeric:tabular-nums}
+.volume output {min-width:26px;text-align:end;font-size:var(--signature-legend-font-size,11px);font-variant-numeric:tabular-nums}
 .step {--mdc-icon-size:20px}
 :host(:dir(rtl)) .step ha-icon {transform:scaleX(-1)}
 @media(pointer:coarse){.step {display:none}}

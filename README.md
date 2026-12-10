@@ -66,6 +66,7 @@ Les sources par défaut sont `sensor.alert_manager_main_active` et `sensor.alert
 
 ## Documentation
 
+- [Guide de style des cartes Signature](docs/style.md)
 - [Configurer les cartes, les badges, le PIN et les réactions](docs/familles.md)
 - [Passer des modules Bubble à Signature Cards](docs/migration-1.1.md)
 - [Consulter les essais, les comparaisons et les limites de la version 1.1](docs/validation-1.1.md)
