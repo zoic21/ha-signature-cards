@@ -179,6 +179,27 @@ alert_manager:
 
 Le badge reflète les alertes effectivement publiées. Si `alerts_omitted` est positif, une entité absente de la liste peut avoir une alerte qui ne figure pas sur la tuile. Le survol d’un badge connu peut signaler une liste partielle. Pour consulter l’ensemble des alertes ou en acquitter une, ouvrez la carte dédiée d’Alert Manager.
 
+## Apparence selon l’état d’une entité
+
+Une carte ou un sous-bouton peut remplacer `icon`, `icon_color`, `color` ou `background` selon l’état exact d’une entité. Les propriétés habituelles donnent l’apparence de base. Pour une entité absente, la carte utilise l’état `unknown`.
+
+```yaml
+type: custom:signature-compact
+entity: binary_sensor.fenetre
+icon: mdi:help-circle-outline
+icon_color: "#818181"
+state_styles:
+  states:
+    "on":
+      icon: mdi:window-open-variant
+      icon_color: "#E1463E"
+    "off":
+      icon: mdi:window-closed-variant
+      icon_color: "#36993B"
+```
+
+Par défaut, la règle suit l’entité de la carte ou du sous-bouton. Pour suivre un autre capteur, renseignez `state_styles.entity`. Le navigateur applique ces règles à chaque changement d’état. Les expressions Jinja restent disponibles pour les calculs, les attributs ou les conditions qui combinent plusieurs capteurs.
+
 ## Actions et textes dynamiques
 
 `tap_action`, `hold_action` et `double_tap_action` acceptent les actions de tableau de bord Home Assistant. Un tap ouvre les détails par défaut. Un appui sur une commande agit sur cette commande. La valeur Square et la petite pastille de valeur Compact ouvrent les détails de l’entité principale. Un secondaire lié à une entité ouvre ses propres détails sur ces deux présentations. Une navigation vers une ancienne popup reste possible si la popup Bubble existe dans la vue.

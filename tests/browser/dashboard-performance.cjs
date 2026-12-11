@@ -1,0 +1,124 @@
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const {test} = require('node:test');
+const loadBundle = require('../helpers/load-bundle.cjs');
+const source = process.env.SIGNATURE_BUBBLE_SOURCE;
+const fixture = source && require(path.resolve(source,'styles/test/browser.cjs')).fixture;
+
+test('viewing cards loads one module, opening two editors fetches one shared editor', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  const requests = [];
+  page.on('request',req => requests.push(new URL(req.url()).pathname));
+  await loadBundle(page);
+  assert.equal(await page.evaluate(() => !!customElements.get('signature-card-editor')),false);
+  assert.equal(requests.filter(url => url.endsWith('.js')).length,1);
+  assert.equal(await page.evaluate(async () => {
+    const [a,b] = await Promise.all(['signature-room','signature-panel'].map(tag => customElements.get(tag).getConfigElement()));
+    return a !== b && [a,b].every(el => el.localName === 'signature-card-editor' && typeof el.setConfig === 'function');
+  }),true);
+  assert.equal(requests.filter(url => url.endsWith('ha-signature-editor.js')).length,1);
+});
+
+test('native readings update when HA publishes formatters after its registry with the very same state object', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  await loadBundle(page);
+  const values = await page.evaluate(async () => {
+    const id = 'sensor.power';
+    const states = {[id]:{entity_id:id,state:'12.347',attributes:{unit_of_measurement:'W'}}};
+    const format = digits => () => [{type:'value',value:(12.347).toFixed(digits).replace('.',',')},{type:'literal',value:' '},{type:'unit',value:'W'}];
+    let hass = {states,entities:{[id]:{display_precision:1}},language:'fr',connection:{},formatEntityStateToParts:format(1)};
+    const examples = [
+      ['square',{entity:id},'.number'],
+      ['compact',{entity:id,compact_mode:'value'},'.reading'],
+      ['panel',{entity:id},'.metric .number'],
+      ['flow',{slots:{1:{primary:id}}},'.sf-value span'],
+      ['activities',{items:[{entity:id,secondary:id}]},'.detail-label'],
+    ];
+    const cards = examples.map(([kind,config]) => {
+      const el = document.createElement('signature-'+kind);
+      el.setConfig({type:'custom:signature-'+kind,...config});document.body.append(el);return el;
+    });
+    async function read() {
+      cards.forEach(el => {el.hass=hass;});
+      await Promise.resolve();
+      return cards.map((el,i) => el.shadowRoot.querySelector(examples[i][2]).textContent);
+    }
+    const before = await read();
+    hass = {...hass,entities:{[id]:{display_precision:0}}};
+    await read();
+    hass = {...hass,formatEntityStateToParts:format(0)};
+    const zero = await read();
+    hass = {...hass,entities:{[id]:{display_precision:2}}};
+    await read();
+    hass = {...hass,formatEntityStateToParts:format(2)};
+    return [before,zero,await read()];
+  });
+  assert.deepEqual(values,[['12,3','12,3','12,3','12,3','12,3 W'],['12','12','12','12','12 W'],['12,35','12,35','12,35','12,35','12,35 W']]);
+});
+
+test('state styles follow another entity locally and restore the base icon and color', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  await loadBundle(page);
+  const result = await page.evaluate(async () => {
+    const card = document.createElement('signature-compact');
+    const config={type:'custom:signature-compact',entity:'sensor.test',icon:'mdi:alarm-off',icon_color:'#818181',
+      state_styles:{entity:'binary_sensor.alarm',states:{on:{icon:'mdi:alarm',icon_color:'#ff0000'}}}};
+    card.setConfig(config);document.body.append(card);
+    let subscriptions=0;
+    const connection={subscribeMessage(){subscriptions++;return Promise.resolve(()=>{});}};
+    const values=[];
+    for(const state of ['off','on','unavailable']) {
+      card.hass={connection,states:{'sensor.test':{state:'10',attributes:{}},'binary_sensor.alarm':{state,attributes:{}}}};
+      await Promise.resolve();
+      const art=card.shadowRoot.querySelector('.icon');
+      values.push([art.firstChild.icon,art.style.color]);
+    }
+    return {subscriptions,values};
+  });
+  assert.equal(result.subscriptions,0);
+  assert.deepEqual(result.values,[['mdi:alarm-off','rgb(129, 129, 129)'],['mdi:alarm','rgb(255, 0, 0)'],['mdi:alarm-off','rgb(129, 129, 129)']]);
+});
+
+test('playing panels share a clock that stops offscreen or in a hidden tab and catches up on return', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  await loadBundle(page);
+  await page.clock.install({time:new Date('2026-03-01T10:00:00Z')});
+  await page.evaluate(() => {
+    const originalSet=window.setInterval, originalClear=window.clearInterval;
+    const intervals=window.intervals=new Set();
+    window.setInterval=(cb,ms,...args) => {
+      const id=originalSet(cb,ms,...args);if (ms===1000) intervals.add(id);return id;
+    };
+    window.clearInterval=id=>{intervals.delete(id);originalClear(id);};
+    const entity='media_player.lounge';
+    const hass={states:{[entity]:{entity_id:entity,state:'playing',attributes:{media_title:'Concert',media_duration:600,
+      media_position:20,media_position_updated_at:new Date().toISOString()}}},connection:{},language:'fr'};
+    const parent=window.panels=document.createElement('main');document.body.append(parent);
+    for(let i=0;i<2;i++){
+      const el=document.createElement('signature-panel');parent.append(el);
+      el.setConfig({type:'custom:signature-panel',entity,media_progress:true,media_layout:'aligned'});el.hass=hass;
+    }
+  });
+  const visibility = hidden => page.evaluate(hidden => new Promise(resolve => {
+    const el=panels.firstChild.shadowRoot.querySelector('.progress');
+    const observer=new IntersectionObserver(([entry])=>{
+      if (entry.isIntersecting !== hidden) { observer.disconnect();resolve(); }
+    });
+    panels.style.display=hidden?'none':'';observer.observe(el);
+  }),hidden);
+  await visibility(false);
+  assert.equal(await page.evaluate(()=>intervals.size),1);
+  await visibility(true);
+  assert.equal(await page.evaluate(()=>intervals.size),0);
+  await page.clock.fastForward(12000);
+  await visibility(false);
+  assert.equal(await page.evaluate(()=>intervals.size),1);
+  assert.match(await page.locator('.elapsed').first().textContent(),/0:3[2-4]/);
+  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});
+  assert.equal(await page.evaluate(()=>intervals.size),0);
+  await page.clock.fastForward(10000);
+  await page.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});
+  assert.match(await page.locator('.elapsed').first().textContent(),/0:4[2-4]/);
+  await page.evaluate(()=>panels.remove());
+  assert.equal(await page.evaluate(()=>intervals.size),0);
+});

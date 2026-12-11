@@ -565,6 +565,7 @@ class SignatureCardEditor extends HTMLElement {
       : activities ? ['entity','name','control'] : ['entity','name',['type',[choices.type[0],...(extras[kind] || [])]],'show_state'];
     this._form(group, fields, read, save);
     const appearance = this._details(group,t('appearance'),key+'appearance');
+    if (row.state_styles) this._form(appearance,['state_styles'],read,save);
     if (nav || activities) this._form(appearance,activities ? ['icon','image_url','secondary_text'] : ['icon'],read,save);
     if (activities) this._visibility(group,key,read,save,true);
     if (!nav && !activities) {

@@ -12,6 +12,7 @@ export const options = {
   hover:toggle('Effet au survol','Hover effect'),
   state:template('Valeur personnalisée ou Jinja','Custom value or Jinja'),
   numeric_only:toggle('Afficher un tiret si la valeur est indisponible','Use a dash for unavailable readings'),
+  state_styles:block('Apparence par état','Appearance by state'),
   icon_color:field('Couleur de l’icône','Icon color'),
   background:field('Couleur du fond','Background color'),
   border_color:field('Couleur de bordure','Border color'),

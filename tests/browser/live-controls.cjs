@@ -3,12 +3,12 @@ const path = require('node:path');
 const {test} = require('node:test');
 const source = process.env.SIGNATURE_BUBBLE_SOURCE;
 const fixture = source && require(path.resolve(source, 'styles/test/browser.cjs')).fixture;
-const bundle = process.env.SIGNATURE_TEST_BUNDLE || path.resolve(__dirname, '../../dist/ha-signature-cards.js');
+const loadBundle = require('../helpers/load-bundle.cjs');
 
 async function dashboard(t, options) {
   const page = await fixture(t, {prepare:null,...options});
   await page.setContent('<!doctype html><main></main>');
-  await page.addScriptTag({path:bundle,type:'module'});
+  await loadBundle(page);
   await page.evaluate(() => {
     let host;
     const events = window.commands = [];
@@ -712,6 +712,13 @@ test('the carousel uses the same elapsed playback time as the player and freezes
     window.state('media_player.lounge','playing',{media_title:'Concert',media_position:60,media_duration:150,media_position_updated_at:new Date(Date.now()-65000).toISOString()});
   });
   const detail=page.locator('signature-activities .detail');
+  const visible = () => detail.evaluate(el => new Promise(resolve => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { observer.disconnect(); resolve(); }
+    });
+    observer.observe(el);
+  }));
+  await visible();
   assert.equal(await detail.textContent(),'Concert · 2:05');
   await page.clock.runFor(2000);
   assert.equal(await detail.textContent(),'Concert · 2:07');
@@ -719,6 +726,7 @@ test('the carousel uses the same elapsed playback time as the player and freezes
   await page.clock.runFor(2000);
   assert.equal(await detail.textContent(),'Concert · 1:30');
   await page.evaluate(()=>window.state('media_player.lounge','playing',{media_title:'Concert',media_position:149,media_duration:150,media_position_updated_at:new Date().toISOString()}));
+  await visible();
   await page.clock.runFor(3000);
   assert.equal(await detail.textContent(),'Concert · 2:30');
 });
@@ -1275,9 +1283,9 @@ test('printer readings open the corresponding entities during and after a job', 
 
 test('printer editor offers a tray entity picker and native action selectors', {skip:!source}, async t => {
   const page = await dashboard(t);
-  const fields = await page.evaluate(() => {
+  const fields = await page.evaluate(async () => {
     customElements.define('ha-form',class extends HTMLElement {});
-    const editor = customElements.get('signature-printer').getConfigElement();
+    const editor = await customElements.get('signature-printer').getConfigElement();
     editor.hass = {language:'fr',states:{},connection:{},user:{id:'qa'}};
     editor.setConfig({type:'custom:signature-printer',entity:'sensor.h2s_print_status'});
     document.body.append(editor);

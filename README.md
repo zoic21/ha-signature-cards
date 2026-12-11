@@ -17,7 +17,7 @@ Cette procédure utilise le dépôt personnalisé. Le référencement dans le ca
 
 ### Installation manuelle
 
-1. Enregistrez le fichier compilé [ha-signature-cards.js](dist/ha-signature-cards.js) dans le dossier `www/` de votre configuration Home Assistant. Si vous créez le dossier `www/` pour la première fois, redémarrez Home Assistant.
+1. Enregistrez les deux fichiers de la même version, [ha-signature-cards.js](dist/ha-signature-cards.js) et [ha-signature-editor.js](dist/ha-signature-editor.js), dans le dossier `www/` de votre configuration Home Assistant. Si vous créez le dossier `www/` pour la première fois, redémarrez Home Assistant.
 2. Dans **Paramètres → Tableaux de bord → ⋮ → Ressources**, ajoutez `/local/ha-signature-cards.js` comme **Module JavaScript**. Si le menu **Ressources** est masqué, activez le mode avancé dans votre profil.
 3. Rechargez la page du tableau de bord. [Enregistrement des ressources dans Home Assistant](https://contributors.home-assistant.io/frontend/custom-ui/resources/)
 

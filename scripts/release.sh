@@ -3,7 +3,7 @@
 set -euo pipefail
 
 tag="v${VERSION:?Missing validated package version}"
-asset="dist/ha-signature-cards.js"
+assets=(dist/ha-signature-cards.js dist/ha-signature-editor.js)
 
 if [[ "$GITHUB_REF" == refs/tags/* && "${GITHUB_REF#refs/tags/}" != "$tag" ]]; then
   echo "The Git tag does not match package.json ($tag)." >&2
@@ -33,18 +33,21 @@ release_args=()
 if [[ "$VERSION" == *-* ]]; then release_args+=(--prerelease); fi
 
 if release_info=$(gh release view "$tag" --json isDraft,assets); then
-  if jq -e 'any(.assets[]; .name == "ha-signature-cards.js")' <<<"$release_info" >/dev/null; then
-    downloaded=$(mktemp -d)
-    trap 'rm -rf "$downloaded"' EXIT
-    gh release download "$tag" -p ha-signature-cards.js -D "$downloaded"
-    cmp "$asset" "$downloaded/ha-signature-cards.js"
-  else
-    gh release upload "$tag" "$asset"
-  fi
+  downloaded=$(mktemp -d)
+  trap 'rm -rf "$downloaded"' EXIT
+  for asset in "${assets[@]}"; do
+    name=${asset##*/}
+    if jq -e --arg name "$name" 'any(.assets[]; .name == $name)' <<<"$release_info" >/dev/null; then
+      gh release download "$tag" -p "$name" -D "$downloaded"
+      cmp "$asset" "$downloaded/$name"
+    else
+      gh release upload "$tag" "$asset"
+    fi
+  done
   if jq -e .isDraft <<<"$release_info" >/dev/null; then
     gh release edit "$tag" --draft=false "${release_args[@]}"
   fi
 else
-  gh release create "$tag" "$asset" --target "$(git rev-parse HEAD)" \
+  gh release create "$tag" "${assets[@]}" --target "$(git rev-parse HEAD)" \
     --title "$tag" --generate-notes "${release_args[@]}"
 fi

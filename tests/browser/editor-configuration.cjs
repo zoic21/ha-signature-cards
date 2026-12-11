@@ -1,17 +1,16 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {test} = require('node:test');
-const {build} = require('esbuild');
+const loadBundle = require('../helpers/load-bundle.cjs');
 const source = process.env.SIGNATURE_BUBBLE_SOURCE;
 const fixture = source && require(path.resolve(source, 'styles/test/browser.cjs')).fixture;
 
 test('editor keeps action-only buttons and migrated destinations in the dedicated editors', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
-  const {outputFiles} = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
-  await page.addScriptTag({content:outputFiles[0].text});
-  const result = await page.evaluate(() => {
+  await loadBundle(page);
+  const result = await page.evaluate(async () => {
     customElements.define('ha-form',class extends HTMLElement {});
-    let editor = customElements.get('signature-compact').getConfigElement();
+    let editor = await customElements.get('signature-compact').getConfigElement();
     const hass = {language:'fr',states:{},connection:{},user:{id:'qa'}};
     editor.hass = hass;
     document.body.append(editor);
@@ -30,7 +29,7 @@ test('editor keeps action-only buttons and migrated destinations in the dedicate
     set(field('tap_action',row),'tap_action',{action:'navigate',navigation_path:'#lights'});
     const button = config.sub_buttons[0];
     const original = {type:'custom:signature-navigation',items:[{name:'Home',tap_action:{action:'navigate',navigation_path:'#old',navigation_replace:true}}]};
-    const nav = customElements.get('signature-navigation').getConfigElement();
+    const nav = await customElements.get('signature-navigation').getConfigElement();
     nav.hass = hass;
     nav.setConfig(original);
     editor.replaceWith(nav);
@@ -55,11 +54,10 @@ test('editor keeps action-only buttons and migrated destinations in the dedicate
 
 test('room editor changes the displayed measurement and can hide or clear it', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
-  const {outputFiles} = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
-  await page.addScriptTag({content:outputFiles[0].text});
+  await loadBundle(page);
   const result = await page.evaluate(async () => {
     customElements.define('ha-form',class extends HTMLElement {});
-    const editor = customElements.get('signature-room').getConfigElement();
+    const editor = await customElements.get('signature-room').getConfigElement();
     const card = document.createElement('signature-room');
     const hass = {language:'fr',connection:{},states:{
       'sensor.legacy':{state:'20',attributes:{unit_of_measurement:'°C'}},
@@ -111,12 +109,11 @@ test('room editor changes the displayed measurement and can hide or clear it', {
 
 test('activity settings edit conditions and secondary text', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
-  const {outputFiles} = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
-  await page.addScriptTag({content:outputFiles[0].text});
+  await loadBundle(page);
   const result = await page.evaluate(async () => {
     customElements.define('ha-form',class extends HTMLElement {});
     customElements.define('ha-card-conditions-editor',class extends HTMLElement {});
-    const editor = customElements.get('signature-activities').getConfigElement();
+    const editor = await customElements.get('signature-activities').getConfigElement();
     editor.hass = {language:'fr',states:{},connection:{},user:{id:'qa'}};
     document.body.append(editor);
     const tap_action = {action:'navigate',navigation_path:'/lovelace/printer'};
@@ -155,15 +152,14 @@ test('activity settings edit conditions and secondary text', {skip:!source}, asy
 
 test('sub-button titles stay short and readings track the entity display precision', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
-  const {outputFiles} = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
-  await page.addScriptTag({content:outputFiles[0].text});
+  await loadBundle(page);
   const result = await page.evaluate(async () => {
     customElements.define('ha-form',class extends HTMLElement {});
     const entity = 'sensor.processor';
     const hass = {language:'fr',locale:{language:'fr'},entities:{[entity]:{display_precision:2}},connection:{},states:{
       [entity]:{state:'2',attributes:{friendly_name:'Processeur',unit_of_measurement:'%'}},
     }};
-    const editor = customElements.get('signature-header').getConfigElement();
+    const editor = await customElements.get('signature-header').getConfigElement();
     const card = document.createElement('signature-header');
     document.body.append(editor,card);
     editor.hass = card.hass = hass;
@@ -194,11 +190,10 @@ test('sub-button titles stay short and readings track the entity display precisi
 
 test('simplified editors show active settings for each presentation', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
-  const {outputFiles} = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
-  await page.addScriptTag({content:outputFiles[0].text});
-  const fields = await page.evaluate(() => {
+  await loadBundle(page);
+  const fields = await page.evaluate(async () => {
     customElements.define('ha-form',class extends HTMLElement {});
-    const editor = customElements.get('signature-compact').getConfigElement();
+    const editor = await customElements.get('signature-compact').getConfigElement();
     editor.hass = {language:'fr',states:{},connection:{}};
     document.body.append(editor);
     const open = config => {
@@ -228,11 +223,10 @@ test('simplified editors show active settings for each presentation', {skip:!sou
 
 test('thermostat mode buttons can be added from the essential settings editor', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
-  const {outputFiles} = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
-  await page.addScriptTag({content:outputFiles[0].text});
-  const result = await page.evaluate(() => {
+  await loadBundle(page);
+  const result = await page.evaluate(async () => {
     customElements.define('ha-form',class extends HTMLElement {});
-    const editor = customElements.get('signature-thermostat').getConfigElement();
+    const editor = await customElements.get('signature-thermostat').getConfigElement();
     editor.hass = {language:'fr',states:{},connection:{}};
     document.body.append(editor);
     let config = {type:'custom:signature-thermostat',entity:'climate.lounge',name:'Salon'};
@@ -283,11 +277,10 @@ test('thermostat mode buttons can be added from the essential settings editor', 
 
 test('flow settings update sources and appearance independently', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
-  const {outputFiles} = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
-  await page.addScriptTag({content:outputFiles[0].text});
-  const config = await page.evaluate(() => {
+  await loadBundle(page);
+  const config = await page.evaluate(async () => {
     customElements.define('ha-form',class extends HTMLElement {});
-    const editor = customElements.get('signature-flow').getConfigElement();
+    const editor = await customElements.get('signature-flow').getConfigElement();
     editor.hass = {language:'fr',states:{},connection:{}};
     document.body.append(editor);
     let config = {type:'custom:signature-flow',height:360,slots:{
@@ -318,10 +311,10 @@ test('flow settings update sources and appearance independently', {skip:!source}
 
 test('Gauge and Details visually edit measurements and nested sections without saving drafts', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
-  const {outputFiles} = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
-  await page.addScriptTag({content:outputFiles[0].text});
-  const result = await page.evaluate(() => {
+  await loadBundle(page);
+  const result = await page.evaluate(async () => {
     customElements.define('ha-form',class extends HTMLElement {});
+    await customElements.get('signature-gauge').getConfigElement();
     const run = initial => {
       const editor = document.createElement('signature-card-editor');
       editor.hass = {language:'fr',states:{},connection:{}};
@@ -426,11 +419,10 @@ test('Gauge and Details visually edit measurements and nested sections without s
 
 test('moving a room command skips measurements and leaving an incomplete activity discards its draft', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null,viewport:{width:320,height:700}});
-  const {outputFiles} = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
-  await page.addScriptTag({content:outputFiles[0].text});
-  const result = await page.evaluate(() => {
+  await loadBundle(page);
+  const result = await page.evaluate(async () => {
     customElements.define('ha-form',class extends HTMLElement {});
-    const editor = document.createElement('signature-card-editor');
+    const editor = await customElements.get('signature-compact').getConfigElement();
     editor.hass = {language:'fr',states:{},connection:{}};
     document.body.append(editor);
     const root = editor.shadowRoot;
@@ -458,11 +450,10 @@ test('moving a room command skips measurements and leaving an incomplete activit
 
 test('editor persists only threshold, Hue and square overrides', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
-  const {outputFiles} = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
-  await page.addScriptTag({content:outputFiles[0].text});
-  const result = await page.evaluate(() => {
+  await loadBundle(page);
+  const result = await page.evaluate(async () => {
     customElements.define('ha-form',class extends HTMLElement {});
-    const editor = customElements.get('signature-compact').getConfigElement();
+    const editor = await customElements.get('signature-compact').getConfigElement();
     editor.hass = {language:'fr',states:{},connection:{},user:{id:'qa'}};
     document.body.append(editor);
     const root = editor.shadowRoot;
@@ -508,10 +499,10 @@ test('editor persists only threshold, Hue and square overrides', {skip:!source},
 
 test('Compact edits legacy appearance settings through the simplified controls', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
-  await page.addScriptTag({path:path.resolve(__dirname,'../../dist/ha-signature-cards.js'),type:'module'});
-  const result = await page.evaluate(() => {
+  await loadBundle(page);
+  const result = await page.evaluate(async () => {
     customElements.define('ha-form',class extends HTMLElement {});
-    const editor = document.createElement('signature-card-editor');
+    const editor = await customElements.get('signature-compact').getConfigElement();
     editor.hass = {language:'fr',states:{},connection:{},user:{id:'qa'}};
     document.body.append(editor);
     const original = {type:'custom:signature-compact',entity:'sensor.spool',compact_mode:'value',
