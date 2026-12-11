@@ -160,6 +160,7 @@ function header(v, title, glyph, subtitle) {
   text(v.subtitle,subtitle);
   v.subtitle.hidden = !subtitle;
   v.headingText.classList.toggle('has-subtitle',!!subtitle);
+  v.headingText.classList.toggle('inline-subtitle',!!subtitle && c.subtitle_position === 'inline');
   text(v.titleDetail,c.title_detail ?? '');
   v.titleDetail.hidden = !c.title_detail;
   v.glyph.hidden = !glyph;

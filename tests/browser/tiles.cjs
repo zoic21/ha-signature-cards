@@ -156,7 +156,9 @@ test('Panel titles and subtitles keep readings and artwork separate', {skip:!sou
         subtitle:subtitle.hidden ? null : {
           text:subtitle.textContent,
           aligned:subtitle.getBoundingClientRect().left === rect.left,
-          fits:subtitle.getBoundingClientRect().top >= rect.bottom
+          inline:subtitle.getBoundingClientRect().left >= rect.right && subtitle.getBoundingClientRect().top < rect.bottom,
+          separator:getComputedStyle(subtitle,'::before').content.includes('·'),
+          below:subtitle.getBoundingClientRect().top >= rect.bottom
             && subtitle.getBoundingClientRect().bottom <= root.querySelector('.metrics').getBoundingClientRect().top,
         },
       };
@@ -167,6 +169,8 @@ test('Panel titles and subtitles keep readings and artwork separate', {skip:!sou
       wide:await measure(512,{title_size:'large'}),
       wrapped:await measure(304,{title_size:'large',title:'Chambre principale avec un intitulé très long'}),
       withSubtitle:await measure(304,{subtitle:'Nettoyage en cours',sub_buttons:[{type:'command',name:'Pause'}]}),
+      inlineSubtitle:await measure(512,{subtitle:'Nettoyage en cours',subtitle_position:'inline'}),
+      narrowSubtitle:await measure(284,{subtitle:'Nettoyage en cours',subtitle_position:'inline'}),
       reset:await measure(304,{title_size:'standard'}),
     };
   });
@@ -175,7 +179,9 @@ test('Panel titles and subtitles keep readings and artwork separate', {skip:!sou
   assert.equal(result.wrapped.lines,2);
   assert.equal(result.standard.artwork,80);
   assert.equal(result.standard.subtitle,null);
-  assert.deepEqual(result.withSubtitle.subtitle,{text:'Nettoyage en cours',aligned:true,fits:true});
+  assert.deepEqual(result.withSubtitle.subtitle,{text:'Nettoyage en cours',aligned:true,inline:false,separator:false,below:true});
+  assert.deepEqual(result.inlineSubtitle.subtitle,{text:'Nettoyage en cours',aligned:false,inline:true,separator:true,below:false});
+  assert.deepEqual(result.narrowSubtitle.subtitle,result.withSubtitle.subtitle);
   assert.deepEqual(result.reset,result.standard);
   for (const key of ['narrow','wide','wrapped']) {
     assert.equal(result[key].fits,true,key);

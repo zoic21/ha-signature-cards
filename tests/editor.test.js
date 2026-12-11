@@ -96,6 +96,7 @@ test('classic panels expose and preserve a templated subtitle', async () => {
   const {appearanceFields} = await import('../src/editor-options.js');
   const config = {type:'custom:signature-panel',entity:'vacuum.robot',title:'Aspirateur'};
   assert.ok(appearanceFields('panel',config).includes('subtitle'));
+  assert.ok(appearanceFields('panel',config).includes('subtitle_position'));
   for (const other of [{variant:'strip'},{variant:'room_header'},{entity:'media_player.tv'}]) {
     assert.ok(!appearanceFields('panel',{...config,...other}).includes('subtitle'));
   }
@@ -103,4 +104,7 @@ test('classic panels expose and preserve a templated subtitle', async () => {
   const edited = editField(config,'subtitle',subtitle);
   assert.deepEqual(edited,{...config,subtitle});
   assert.deepEqual(editField(edited,'subtitle',''),config);
+  const inline = editField(edited,'subtitle_position','inline');
+  assert.deepEqual(inline,{...edited,subtitle_position:'inline'});
+  assert.deepEqual(editField(inline,'subtitle_position','below'),edited);
 });
