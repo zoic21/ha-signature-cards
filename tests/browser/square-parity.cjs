@@ -167,6 +167,7 @@ test('Square places the icon to the right of the reading in compact automatic ti
         unitRange.selectNodeContents(unit);
         readings.push({
           width, name:title.textContent, height:Math.round(box('ha-card').height),
+          glyphSize:getComputedStyle(root.querySelector('.main-icon ha-icon')).getPropertyValue('--mdc-icon-size').trim(),
           labelFits:title.scrollWidth<=title.clientWidth+1,
           unitFits:unitRange.getClientRects().length<=1,
           leftGap:value.left-body.left, rightGap:body.right-icon.right,
@@ -178,7 +179,7 @@ test('Square places the icon to the right of the reading in compact automatic ti
   });
   assert.equal(result.length,15);
   for (const reading of result) {
-    assert.ok(reading.height===93 && reading.labelFits && reading.unitFits &&
+    assert.ok(reading.height===93 && reading.glyphSize==='20px' && reading.labelFits && reading.unitFits &&
       reading.leftGap===9 && reading.rightGap===9 && reading.separation>=3 && reading.bottomGap<1,
     JSON.stringify(reading));
   }

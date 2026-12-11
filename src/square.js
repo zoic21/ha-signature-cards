@@ -98,7 +98,7 @@ button:focus-visible { outline:2px solid var(--primary-color,#03a9f4); outline-o
 .icon-bottom-right .body { min-height:91px; grid-template-columns:minmax(0,1fr) var(--square-corner-icon-size); column-gap:4px }
 .icon-bottom-right .title { grid-area:1/1/2/-1; align-self:start }
 .icon-bottom-right .main-icon { grid-area:2/2; align-self:end; justify-self:end;
-  width:var(--square-corner-icon-size); height:var(--square-corner-icon-size); border-radius:8px; --mdc-icon-size:16px }
+  width:var(--square-corner-icon-size); height:var(--square-corner-icon-size); border-radius:8px; --mdc-icon-size:20px }
 .icon-bottom-right .value { grid-area:2/1; --reading-size:clamp(20px,calc(26cqw - 9px),28px);
   font-size:min(var(--signature-value-font-size,28px),var(--reading-size)) }
 .icon-bottom-right .value.textual { --reading-size:clamp(20px,calc(19cqw - 5px),28px) }
