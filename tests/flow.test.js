@@ -61,13 +61,13 @@ test('water and gas pace use the configured reference in the flow unit', () => {
 
 test('Compact and Flow follow HA number preferences and agree at the negative rounding boundary', () => {
   const id = 'sensor.power';
-  const config = {primary:id,primary_precision:1};
+  const config = {primary:id};
   for (const [number_format,raw,expected] of [
     ['comma_decimal','1234.5','1,234.5'], ['space_comma','1234.5','1 234,5'],
     ['none','1234.5','1234.5'], ['decimal_comma','-0.049','0,0'], ['decimal_comma','-0.05','-0,1'],
   ]) {
-    const hass = {locale:{language:'fr',number_format},states:{[id]:{state:raw,attributes:{}}}};
-    assert.equal(stateParts(hass,id,undefined,1,true).value,expected);
+    const hass = {locale:{language:'fr',number_format},entities:{[id]:{display_precision:1}},states:{[id]:{state:raw,attributes:{}}}};
+    assert.equal(stateParts(hass,id).value,expected);
     assert.equal(flowMeasurement(hass,config,config,'primary').value,expected);
   }
 });

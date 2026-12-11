@@ -31,7 +31,7 @@ async function dashboard(t, options) {
       templates.set(template, callback);
       return Promise.resolve(() => templates.delete(template));
     }};
-    const hass={states,user:{id:'qa'},connection,language:'fr'};
+    const hass={entities:{'sensor.pressure':{display_precision:2},'sensor.flow':{display_precision:1},'sensor.target':{display_precision:1}},states,user:{id:'qa'},connection,language:'fr'};
     window.templateResult = (template, result) => templates.get(template)({result});
     window.mount = config => {
       const tag = config.type.slice(7);
@@ -788,7 +788,7 @@ test('Gauge sections share the full-width card and keep details open during live
   await page.setViewportSize({width:320,height:680});
   await page.evaluate(() => {
     window.mount({type:'custom:signature-gauge',entity:'sensor.modulation',sections:[
-      {layout:'inline',items:[{entity:'sensor.pressure',name:'Pression',precision:2,tap_action:{action:'more-info'}}]},
+      {layout:'inline',items:[{entity:'sensor.pressure',name:'Pression',tap_action:{action:'more-info'}}]},
       {name:'Compteurs et diagnostic',collapsible:true,items:[
         {entity:'sensor.hours',name:'Heures de chauffage'},
         {name:'Historique des températures',tap_action:{action:'navigate',navigation_path:'#history'}},
@@ -854,7 +854,7 @@ test('Gauge actions open the meter and secondary entity dialogs independently', 
   await page.setViewportSize({width:320,height:680});
   await host.getByRole('button',{name:'Modulation demandée · 28,3 %'}).click();
   await host.getByRole('button',{name:'Départ · 55,5 °C'}).click();
-  await host.getByRole('button',{name:'Cible chauffage · 55 °C'}).press('Enter');
+  await host.getByRole('button',{name:'Cible chauffage · 55,0 °C'}).press('Enter');
   await host.getByRole('button',{name:'Retour · 49,5 °C'}).click();
   await page.evaluate(() => window.state('sensor.modulation','unknown',{unit_of_measurement:'%'}));
   await host.getByRole('button',{name:'Modulation demandée · —'}).click();
@@ -869,7 +869,7 @@ test('Details renders shared sections independently of a gauge and opens each re
   await page.setViewportSize({width:320,height:680});
   await page.evaluate(() => {
     window.mount({type:'custom:signature-details',name:'Circuit & eau chaude',sections:[
-      {layout:'inline',items:[{entity:'sensor.pressure',name:'Pression',precision:2,tap_action:{action:'more-info'}}]},
+      {layout:'inline',items:[{entity:'sensor.pressure',name:'Pression',tap_action:{action:'more-info'}}]},
       {name:'Compteurs et diagnostic',collapsible:true,items:[{entity:'sensor.starts',name:'Démarrages'}]},
     ]});
     window.state('sensor.pressure','1.256',{unit_of_measurement:'bar'});
@@ -921,7 +921,7 @@ test('Details centers inline rows between dividers and aligns touch targets with
     window.mount({type:'custom:signature-details',name:'Circuit & eau chaude',sections:[
       {layout:'inline',items:[
         {entity:'sensor.pump',state:'Pompe active',color:'green',tap_action:{action:'more-info'}},
-        {entity:'sensor.pressure',name:'Pression',precision:2},
+        {entity:'sensor.pressure',name:'Pression'},
       ]},
       {name:'Eau chaude',items:[{entity:'sensor.water',name:'Température ballon'}]},
     ]});
@@ -951,9 +951,9 @@ test('Compact measurements show separate labels and units and keep the whole til
     const tap = {action:'navigate',navigation_path:'#chaudiere-details'};
     window.mount({type:'custom:signature-compact',entity:'binary_sensor.flame',name:'Chaudière',
       state:'Brûleur à l’arrêt',compact_mode:'metrics',sub_button_columns:3,controls:false,tap_action:tap,sub_buttons:[
-        {entity:'sensor.flow',name:'Départ',show_background:false,precision:1,numeric_only:true,tap_action:tap},
-        {entity:'sensor.target',name:'Cible',show_background:false,precision:1,numeric_only:true,tap_action:tap},
-        {entity:'sensor.pressure',name:'Pression',show_background:false,precision:2,numeric_only:true,tap_action:tap},
+        {entity:'sensor.flow',name:'Départ',show_background:false,numeric_only:true,tap_action:tap},
+        {entity:'sensor.target',name:'Cible',show_background:false,numeric_only:true,tap_action:tap},
+        {entity:'sensor.pressure',name:'Pression',show_background:false,numeric_only:true,tap_action:tap},
       ]});
     window.state('binary_sensor.flame','off',{});
     window.state('sensor.flow','50.5',{unit_of_measurement:'°C'});
@@ -986,7 +986,7 @@ test('Compact measurements show separate labels and units and keep the whole til
   }
   await tile.getByRole('button',{name:'Chaudière',exact:true}).click({position:{x:25,y:24}});
   await tile.getByRole('button',{name:'Départ 50,5 °C'}).click();
-  await tile.getByRole('button',{name:'Cible 55 °C'}).click();
+  await tile.getByRole('button',{name:'Cible 55,0 °C'}).click();
   await tile.getByRole('button',{name:'Pression 1,27 bar'}).click();
   assert.deepEqual(await page.evaluate(() => window.commands.map(action => action.navigation_path)),
     ['#chaudiere-details','#chaudiere-details','#chaudiere-details','#chaudiere-details']);
@@ -1364,4 +1364,64 @@ test('buffering players offer Pause on Panel, Compact and Activities', {skip:!so
     await card.getByRole('button',{name:/Pause/i}).click();
   }
   assert.deepEqual(await page.evaluate(() => window.commands.map(action => action.perform_action)),Array(3).fill('media_player.media_pause'));
+});
+
+test('Compact range and Cover keep the same slider through template pushes and command acknowledgement', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  const template = '{{ accent }}';
+  for (const kind of ['compact','cover']) {
+    await page.evaluate(({kind,template}) => {
+      if (kind === 'cover') window.mount({type:'custom:signature-cover',entity:'cover.lounge',color:template});
+      else {
+        window.mount({type:'custom:signature-compact',entity:'input_text.energy',range:{entity:'input_text.energy',min:0,max:100,color:template}});
+        window.state('input_text.energy','30',{});
+      }
+    },{kind,template});
+    const slider = page.locator('signature-'+kind).getByRole('slider');
+    await slider.evaluate((node,template) => {
+      window.originalSlider = node;
+      node.focus();
+      node.value = '66';
+      node.dispatchEvent(new Event('input'));
+      window.templateResult(template,'red');
+    },template);
+    assert.equal(await slider.evaluate(node => node === window.originalSlider && node.getRootNode().activeElement === node),true);
+    assert.equal(await slider.inputValue(),'66');
+    await slider.evaluate((node,template) => {
+      node.dispatchEvent(new Event('change'));
+      window.templateResult(template,'blue');
+    },template);
+    assert.equal(await slider.evaluate(node => node === window.originalSlider && node.disabled),true);
+    assert.equal(await slider.inputValue(),'66');
+    await page.evaluate(kind => {
+      if (kind === 'cover') window.state('cover.lounge','open',{current_position:66,supported_features:15});
+      else window.state('input_text.energy','66',{});
+    },kind);
+    assert.equal(await slider.isEnabled(),true);
+  }
+  assert.deepEqual(await page.evaluate(() => window.commands.map(action=>action.perform_action)),['input_text.set_value','cover.set_cover_position']);
+});
+
+test('an unavailable Compact switch keeps more-info available and recovers when its entity returns', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  await page.clock.install();
+  await page.evaluate(() => window.mount({type:'custom:signature-compact',entity:'switch.fridge',controls:false,name:'Frigo',
+    sub_buttons:[{type:'switch',entity:'switch.fridge',double_tap_action:{action:'more-info'}}]}));
+  const card = page.locator('signature-compact');
+  const control = card.getByRole('switch');
+  for (const state of ['unavailable','unknown']) {
+    await page.evaluate(state => window.state('switch.fridge',state,{}),state);
+    assert.equal(await control.isDisabled(),true);
+    assert.match(await control.getAttribute('aria-label'),/Indisponible/);
+    await control.evaluate(node => node.click());
+  }
+  await card.getByRole('button',{name:'Frigo',exact:true}).click();
+  await page.evaluate(() => window.state('switch.fridge','off',{}));
+  await control.click();
+  await page.evaluate(() => window.state('switch.fridge','unavailable',{}));
+  await page.clock.fastForward(600);
+  await page.evaluate(() => window.state('switch.fridge','off',{}));
+  await control.click();
+  await page.clock.fastForward(600);
+  assert.deepEqual(await page.evaluate(() => window.commands.map(action => action.action)),['more-info','toggle']);
 });

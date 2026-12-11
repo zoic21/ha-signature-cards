@@ -279,7 +279,7 @@ test('Recorder-only panel sleeps in a closed popup or hidden tab and rolls over 
     window.queries = [];
     const panel = document.createElement('signature-panel');
     panel.setConfig({type:'custom:signature-panel', name:'Daily imports',
-      information:[{statistics:{statistic_ids:['utility:import'],decimals:0}}]});
+      information:[{statistics:{statistic_ids:['utility:import']}}]});
     panel.hass = {connection:{},states:{},themes:{},language:'en',config:{time_zone:'UTC'},
       callWS:async message => {
         window.queries.push(message);
@@ -338,17 +338,17 @@ test('panel statistics omit the minus sign when a value rounds to zero', {skip:!
   const bundle = esbuild.buildSync({entryPoints:[entry],format:'iife',bundle:true,write:false});
   await page.addScriptTag({content:bundle.outputFiles[0].text});
   await page.evaluate(() => {
-    const statistic = (id, unit, negate = false) => ({statistic_ids:[id], decimals:1, unit, negate});
-    const changes = {'utility:import':13.2, 'utility:export':0, 'utility:balance':-0.05, 'utility:credit':0.049};
+    const statistic = (id, unit, negate = false) => ({statistic_ids:[id], unit, negate});
+    const changes = {'sensor.import':13.2, 'sensor.export':0, 'sensor.balance':-0.05, 'sensor.credit':0.049};
     const panel = document.createElement('signature-panel');
     panel.setConfig({type:'custom:signature-panel', information:[{
-      statistics:statistic('utility:import','kWh'),
-      secondary_statistics:statistic('utility:export','kWh',true),
+      statistics:statistic('sensor.import','kWh'),
+      secondary_statistics:statistic('sensor.export','kWh',true),
     },{
-      statistics:statistic('utility:balance','€'),
-      secondary_statistics:statistic('utility:credit','€',true),
+      statistics:statistic('sensor.balance','€'),
+      secondary_statistics:statistic('sensor.credit','€',true),
     }]});
-    panel.hass = {connection:{},states:{},themes:{},language:'fr',config:{time_zone:'UTC'},
+    panel.hass = {connection:{},states:{},entities:Object.fromEntries(Object.keys(changes).map(id => [id,{display_precision:1}])),themes:{},language:'fr',config:{time_zone:'UTC'},
       callWS:async message => Object.fromEntries(message.statistic_ids.map(id =>
         [id,[{start:message.start_time,change:changes[id]}]]))};
     document.body.append(panel);

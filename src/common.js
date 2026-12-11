@@ -112,7 +112,7 @@ export function bindActions(element, hass, host, entityId, config = {}) {
     return action && action !== "none" && action.action !== "none";
   };
   const fire = name => {
-    if (element.isConnected) runAction(ctx.hass, ctx.host, ctx.entityId, ctx.config[name + "_action"], element);
+    if (element.isConnected && !element.disabled) runAction(ctx.hass, ctx.host, ctx.entityId, ctx.config[name + "_action"], element);
   };
   const childControl = event => {
     for (const el of event.composedPath()) {

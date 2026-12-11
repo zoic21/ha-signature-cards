@@ -27,7 +27,7 @@ const slotFields = [
 ];
 const slotAppearance = [
   field('name','Nom','Name'), field('icon','Icône','Icon',{icon:{}}), field('color','Couleur','Color'),
-  field('primary_unit','Unité principale','Primary unit'), field('primary_precision','Décimales de la valeur principale','Primary decimals',num(0,6)),
+  field('primary_unit','Unité principale','Primary unit'),
 ];
 const slotAdvanced = [
   field('primary_text','Valeur principale en texte ou modèle','Primary text or template',textField,{key:'primary',kind:'text_src'}),
@@ -57,7 +57,6 @@ export function dataSections(layout) {
       ]),
       section('appearance','','',root,[
         field('count','Nombre de prévisions','Number of forecasts',num(1,12)),
-        field('precision','Décimales des prévisions','Forecast decimals',num(0,1)),
         field('strip_height','Hauteur du bandeau (px)','Strip height (px)',num(40,140),{when:cfg=>(cfg.presentation ?? 'strip') === 'strip'}),
         field('show_current','Conditions actuelles','Current conditions',choice([
           ['auto','Automatique','Automatic'],['yes','Afficher','Show'],['no','Masquer','Hide']]),{kind:'tri',when:cfg=>(cfg.presentation ?? 'strip') !== 'strip'}),

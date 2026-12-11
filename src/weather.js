@@ -1,4 +1,4 @@
-import {numberFormatter} from './number-format.js';
+import {formatMeasurement, entityPrecision} from './number-format.js';
 // Port of the Signature Weather renderer. Forecasts and history use native HA APIs.
 import { attr, create, text, localeFor, updateWeatherAlert, weatherFrame } from "./weather-shared.js";
 import { numericValue as numeric } from "./appearance.js";
@@ -113,11 +113,6 @@ function createWeather(root) {
     const unit = state?.attributes?.[unitKey] ?? (key === 'humidity' ? '%' : '');
     return {value:key === 'condition' ? raw : numeric(raw),unit,entity:r.entity};
   };
-  r.format = (value, digits = 0) => {
-    if (value === null) return '—';
-    digits = Math.floor(Math.max(0,Math.min(2,numeric(digits) ?? 0)));
-    return numberFormatter(r.hass, digits, digits).format(value);
-  };
   r.date = (value, kind) => {
     const key = 'date|'+kind;
     if (!r.formatters.has(key)) r.formatters.set(key,new Intl.DateTimeFormat(kind === 'key' ? 'en-CA' : r.language,
@@ -146,7 +141,7 @@ function createWeather(root) {
     const now = new Date();
     const state = r.layout === 'strip' && r.options.message_entity ? r.hass.states[r.options.message_entity]?.state?.trim() : '';
     const messageText = state && state !== 'unknown' && state !== 'unavailable' ? state : '';
-    const inputs = [messageText,r.optionsKey,r.weather,r.language,r.numberFormat,r.timeZone,r.hass.locale?.time_format,r.hass.config?.unit_system?.temperature,
+    const inputs = [entityPrecision(r.hass,r.entity),messageText,r.optionsKey,r.weather,r.language,r.numberFormat,r.timeZone,r.hass.locale?.time_format,r.hass.config?.unit_system?.temperature,
       r.forecasts[r.period],r.period,r.phase,r.selected,Math.floor(now.getTime()/3600000)];
     if (!force && r.inputs && inputs.length === r.inputs.length && inputs.every((value,i) => value === r.inputs[i])) return;
     r.inputs = inputs;
@@ -173,7 +168,7 @@ function createWeather(root) {
       const temp = r.readCurrent('temperature'), currentCondition = r.readCurrent('condition');
       text(r.name,r.options.name || r.configName || r.weather?.attributes?.friendly_name || r.labels.weather);
       text(r.condition,r.conditionName(currentCondition.value)); r.icon(r.currentIcon,currentCondition.value);
-      text(r.temperatureValue,r.format(temp.value,1));
+      text(r.temperatureValue,temp.value === null ? '—' : formatMeasurement(r.hass,temp.value,temp.entity));
       text(r.temperatureUnit,temp.value === null ? '' : temp.unit);
       r.temperatureEntity = temp.entity; attr(r.temperature,'aria-label',r.labels.temperature+' · '+r.temperatureValue.textContent+' '+r.temperatureUnit.textContent);
     }
@@ -193,7 +188,7 @@ function createWeather(root) {
       node.el.hidden = !showCurrent || measurement.value === null;
       node.entity = measurement.entity;
       text(node.value,typeof measurement.value === 'string' ? measurement.value :
-        r.format(measurement.value,0)+(measurement.value === null || !measurement.unit ? '' : ' '+measurement.unit));
+        (measurement.value === null ? '—' : formatMeasurement(r.hass,measurement.value,measurement.entity))+(measurement.value === null || !measurement.unit ? '' : ' '+measurement.unit));
       attr(node.el,'aria-label',r.labels[key]+' · '+node.value.textContent); attr(node.el,'title',r.labels[key]);
       if (r.metricOrder !== metricOrder) r.metrics.appendChild(node.el);
     }
@@ -244,8 +239,8 @@ function createWeather(root) {
       const day = r.date(item.date,'key') === today ? r.labels.today : r.date(item.date,'day');
       const label = r.period === 'hourly' ? r.date(item.date,'hour') : day+(r.period === 'twice_daily' ? '\n'+(item.is_daytime === false ? r.labels.night : r.labels.day) : '');
       text(node.label,label); r.icon(node.icon,item.condition);
-      text(node.high,r.format(high,r.precision)+(high === null ? '' : '°'));
-      text(node.low,r.period === 'hourly' ? '' : r.format(low,r.precision)+(low === null ? '' : '°'));
+      text(node.high,high === null ? '—' : formatMeasurement(r.hass,high,r.entity)+'°');
+      text(node.low,r.period === 'hourly' ? '' : low === null ? '—' : formatMeasurement(r.hass,low,r.entity)+'°');
       node.low.hidden = r.period === 'hourly' && r.layout !== 'ranges'; node.el.hidden = false;
       const hasRange = high !== null && low !== null && high !== low;
       node.fill.hidden = !hasRange; node.point.hidden = hasRange || high === null;
@@ -266,7 +261,7 @@ function createWeather(root) {
       text(r.detailTitle,(r.period === 'hourly' ? r.date(item.date,'hour') : r.date(item.date,'full'))+
         (r.period === 'twice_daily' ? ' · '+(item.is_daytime === false ? r.labels.night : r.labels.day) : '')+' · '+r.conditionName(item.condition));
       const detailFields = {precipitation_probability:{icon:'water-outline',unit:'%',name:r.labels.rain_probability},
-        precipitation:{icon:'weather-rainy',unit:r.weather?.attributes?.precipitation_unit || '',name:r.labels.precipitation,precision:1},
+        precipitation:{icon:'weather-rainy',unit:r.weather?.attributes?.precipitation_unit || '',name:r.labels.precipitation},
         wind_speed:{icon:'weather-windy',unit:r.weather?.attributes?.wind_speed_unit || '',name:r.labels.wind_speed}};
       for (const [key,field] of Object.entries(detailFields)) {
         let node = r.detailNodes[key];
@@ -276,7 +271,7 @@ function createWeather(root) {
           node = r.detailNodes[key] = {el,value};
         }
         const value = numeric(item[key]); node.el.hidden = value === null;
-        text(node.value,r.format(value,field.precision)+(value === null || !field.unit ? '' : ' '+field.unit));
+        text(node.value,(value === null ? '—' : formatMeasurement(r.hass,item[key]))+(value === null || !field.unit ? '' : ' '+field.unit));
         attr(node.el,'aria-label',field.name+' · '+node.value.textContent); attr(node.el,'title',field.name);
       }
     }
@@ -302,7 +297,6 @@ export function renderWeather(root, config, hass) {
   runtime.configName = config.name;
   runtime.layout = ['strip','ribbon','ranges','summary'].includes(config.presentation) ? config.presentation : 'strip';
   runtime.count = Math.floor(Math.max(1,Math.min(12,numeric(runtime.options.count) ?? (runtime.layout === 'strip' ? 3 : 6))));
-  runtime.precision = Math.floor(Math.max(0,Math.min(1,numeric(runtime.options.precision) ?? 0)));
   const language = localeFor(hass);
   const numberFormat = hass.locale?.number_format;
   const timeZone = hass.config?.time_zone || 'UTC';

@@ -173,9 +173,9 @@ test('weather preserves provider units, suppresses stale data and recovers subsc
     return {initial,oldInitial,missing,oldMissing,lateIgnored,recovering,error,retried,coalesced,final,
       disposed:closed.length,requests:pending.length};
   },references.loadModule('signature-weather').code);
-  assert.deepEqual(result.initial,result.oldInitial);
+  assert.deepEqual(result.initial,{...result.oldInitial,temp:'53°F'});
   assert.deepEqual(result.initial.metrics,['Humidité · 68 %','Vent · 16 mph']);
-  assert.match(result.initial.temp,/53,0°F/); assert.match(result.initial.night,/Nuit/);
+  assert.match(result.initial.night,/Nuit/);
   assert.deepEqual(result.missing,result.oldMissing); assert.equal(result.missing.outlook,false);
   assert.match(result.missing.status,/Météo indisponible/); assert.deepEqual(result.missing.metrics,[]);
   assert.equal(result.lateIgnored,true); assert.equal(result.recovering.outlook,false);

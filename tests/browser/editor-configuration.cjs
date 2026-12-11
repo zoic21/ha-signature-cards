@@ -153,14 +153,14 @@ test('activity settings edit conditions and secondary text', {skip:!source}, asy
   });
 });
 
-test('sub-button titles stay short and numeric options replace formatting templates', {skip:!source}, async t => {
+test('sub-button titles stay short and readings track the entity display precision', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
   const {outputFiles} = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
   await page.addScriptTag({content:outputFiles[0].text});
   const result = await page.evaluate(async () => {
     customElements.define('ha-form',class extends HTMLElement {});
     const entity = 'sensor.processor';
-    const hass = {language:'fr',locale:{language:'fr'},connection:{},states:{
+    const hass = {language:'fr',locale:{language:'fr'},entities:{[entity]:{display_precision:2}},connection:{},states:{
       [entity]:{state:'2',attributes:{friendly_name:'Processeur',unit_of_measurement:'%'}},
     }};
     const editor = customElements.get('signature-header').getConfigElement();
@@ -168,7 +168,7 @@ test('sub-button titles stay short and numeric options replace formatting templa
     document.body.append(editor,card);
     editor.hass = card.hass = hass;
     const migrated = {type:'custom:signature-header',variant:'section',name:'Serveur',sub_buttons:[
-      {entity,name:'CPU',type:'metric',show_state:true,show_name:false,precision:1,fixed_precision:true,numeric_only:true},
+      {entity,name:'CPU',type:'metric',show_state:true,show_name:false,numeric_only:true},
     ]};
     editor.setConfig({...migrated,sub_buttons:[{entity,name:'{% set value = states(entity) %}{{ value }}'}]});
     const legacy = editor.shadowRoot.querySelector('[data-focus="item-0"] .content-label').textContent;
@@ -177,23 +177,19 @@ test('sub-button titles stay short and numeric options replace formatting templa
     editor.shadowRoot.querySelector('[data-focus="item-0"]').click();
     const precision = [...editor.shadowRoot.querySelectorAll('ha-form')]
       .find(form=>form.schema.some(field=>field.name==='precision'));
-    let config;
-    editor.addEventListener('config-changed',event=>{config=event.detail.config;});
-    precision.dispatchEvent(new CustomEvent('value-changed',{detail:{value:{...precision.data,precision:2}}}));
-    card.setConfig(config);
+    card.setConfig(migrated);
     await Promise.resolve();
     const reading = () => card.shadowRoot.querySelector('.caption').textContent;
     const value = reading();
     card.hass = {...hass,states:{[entity]:{...hass.states[entity],state:'unavailable'}}};
     await Promise.resolve();
-    return {legacy,summary,value,unavailable:reading(),button:config.sub_buttons[0]};
+    return {legacy,summary,value,unavailable:reading(),hasPrecision:!!precision};
   });
   assert.equal(result.legacy,'Processeur');
   assert.equal(result.summary,'CPU');
   assert.match(result.value,/2,00\s%/);
   assert.equal(result.unavailable,'—');
-  assert.equal(result.button.show_name,false);
-  assert.equal(result.button.precision,2);
+  assert.equal(result.hasPrecision,false);
 });
 
 test('simplified editors show active settings for each presentation', {skip:!source}, async t => {
@@ -221,7 +217,7 @@ test('simplified editors show active settings for each presentation', {skip:!sou
       humidifier:open({type:'custom:signature-humidifier',entity:'humidifier.diffuser',light_entity:'light.diffuser'}),
     };
   });
-  assert.ok(fields.compact.fields.includes('precision'));
+  assert.ok(!fields.compact.fields.includes('precision'));
   assert.ok(!fields.compact.fields.includes('styles'));
   assert.ok(fields.hue.fields.includes('selection_entity'));
   assert.ok(!fields.hue.fields.some(k=>['icon','show_icon','show_state','selected'].includes(k)));
@@ -371,14 +367,14 @@ test('Gauge and Details visually edit measurements and nested sections without s
     const badge = gauge.config.badge;
 
     const details = run({type:'custom:signature-details',name:'Circuit & eau chaude',sections:[
-      {name:'Pompe',layout:'inline',custom_label:'préservé',items:[{entity:'sensor.pressure',precision:2,tap_action:{action:'more-info'}}]},
+      {name:'Pompe',layout:'inline',custom_label:'préservé',items:[{entity:'sensor.pressure',tap_action:{action:'more-info'}}]},
     ]});
     const open = key => details.root.querySelector('[data-focus="'+key+'"]').click();
     const back = () => details.root.querySelector('.content-back').click();
     const edit = (key,value) => details.change(details.field(key),{[key]:value});
     const tool = name => [...details.root.querySelectorAll('.content-tools button')].find(b=>!b.hidden && b.title===name).click();
     open('appearance');
-    const defaultPrecision = details.field('precision').data.precision;
+    const hasPrecision = !!details.field('precision');
     open('content');
     open('add-section');
     edit('name','Diagnostic');
@@ -394,7 +390,6 @@ test('Gauge and Details visually edit measurements and nested sections without s
     open('add-row-1');
     edit('entity','sensor.starts');
     edit('name','Démarrages');
-    edit('precision',0);
     tool('Monter');
     const focusedRow = details.root.activeElement.dataset.focus;
     open('section-1');
@@ -410,7 +405,7 @@ test('Gauge and Details visually edit measurements and nested sections without s
     tool('Supprimer');
     const removedOnlyRow = details.config.sections[0].items.length===1 && details.config.sections[1].items.length===1;
     return {invalidWasLocal,bounds,noObjectPicker,nativeReadingPicker,draftWasLocal,maxThree,readings,gaugeCountAfterRemove,badge,
-      emptyUntilAction,sections,cancelWasLocal,sameForm,focusedRow,focusedSection,defaultPrecision,removedOnlyRow};
+      emptyUntilAction,sections,cancelWasLocal,sameForm,focusedRow,focusedSection,hasPrecision,removedOnlyRow};
   });
   assert.deepEqual(result,{
     invalidWasLocal:true,bounds:[120,200],noObjectPicker:true,nativeReadingPicker:true,draftWasLocal:true,maxThree:true,
@@ -421,11 +416,11 @@ test('Gauge and Details visually edit measurements and nested sections without s
     ],
     gaugeCountAfterRemove:2,badge:{entity:'binary_sensor.flame',tap_action:{action:'more-info'}},
     emptyUntilAction:true,sections:[
-      {items:[{entity:'sensor.starts',name:'Démarrages',precision:0},
+      {items:[{entity:'sensor.starts',name:'Démarrages'},
         {name:'Historique',tap_action:{action:'navigate',navigation_path:'#history'}}],name:'Diagnostic',collapsible:true},
-      {name:'Pompe',layout:'inline',custom_label:'préservé',items:[{entity:'sensor.pressure',precision:2,tap_action:{action:'more-info'}}]},
+      {name:'Pompe',layout:'inline',custom_label:'préservé',items:[{entity:'sensor.pressure',tap_action:{action:'more-info'}}]},
     ],
-    cancelWasLocal:true,sameForm:true,focusedRow:'row-1-0',focusedSection:'section-0',defaultPrecision:1,removedOnlyRow:true,
+    cancelWasLocal:true,sameForm:true,focusedRow:'row-1-0',focusedSection:'section-0',hasPrecision:false,removedOnlyRow:true,
   });
 });
 

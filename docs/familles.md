@@ -175,11 +175,11 @@ Dans une popup Bubble, ajoutez cette carte après l’en-tête de la popup dans 
 
 ### Jauge
 
-La jauge affiche une entité numérique sur un cadran en lecture seule. Par défaut, les bornes sont `0` et `100` et la valeur affiche au plus une décimale. L’unité vient du capteur ou de `unit`. `attribute` permet de lire un attribut numérique. Une valeur indisponible affiche un tiret et un cadran neutre. Une valeur hors échelle reste lisible et le cadran s’arrête à sa borne.
+La jauge affiche une entité numérique sur un cadran en lecture seule. Par défaut, les bornes sont `0` et `100` et la valeur suit la précision d’affichage de l’entité dans Home Assistant. L’unité vient du capteur ou de `unit`. `attribute` permet de lire un attribut numérique. Une valeur indisponible affiche un tiret et un cadran neutre. Une valeur hors échelle reste lisible et le cadran s’arrête à sa borne.
 
 Dans l’éditeur, **Mesures sous la jauge** permet d’ajouter jusqu’à trois mesures, de sélectionner leur capteur, de régler leur affichage et leur action, puis de les réordonner. Ouvrez **Pastille d’état** dans **Contenu** pour régler son entité et son action.
 
-La pastille `badge` et les trois mesures au maximum de `information` sont facultatives. La pastille peut afficher l’état de son entité ou un texte personnalisé dans `name`. Configurez `badge.tap_action` pour ouvrir sa fiche avec `more-info`. Les mesures acceptent notamment `name`, `unit` et `precision`. Un `tap_action` configuré agit sur l’en-tête. Configurez `value_tap_action` pour le cadran et `information[].tap_action` pour une mesure. Une action `more-info` ouvre la fiche du capteur correspondant.
+La pastille `badge` et les trois mesures au maximum de `information` sont facultatives. La pastille peut afficher l’état de son entité ou un texte personnalisé dans `name`. Configurez `badge.tap_action` pour ouvrir sa fiche avec `more-info`. Les mesures acceptent notamment `name` et `unit`. Un `tap_action` configuré agit sur l’en-tête. Configurez `value_tap_action` pour le cadran et `information[].tap_action` pour une mesure. Une action `more-info` ouvre la fiche du capteur correspondant.
 
 ```yaml
 type: custom:signature-gauge
@@ -201,7 +201,7 @@ information:
     name: Retour
 ```
 
-Les `sections` facultatives regroupent des mesures sous le cadran, sur la même surface. Une section contient ses lignes dans `items`. Utilisez `layout: inline` pour aligner les mesures et `collapsible: true` avec un `name` pour des détails repliés à l’ouverture. Une ligne accepte `entity`, `name`, `unit`, `precision` et un `state` personnalisé. `color` affiche un voyant. Une ligne nommée peut aussi ouvrir une fiche ou une vue avec `tap_action`.
+Les `sections` facultatives regroupent des mesures sous le cadran, sur la même surface. Une section contient ses lignes dans `items`. Utilisez `layout: inline` pour aligner les mesures et `collapsible: true` avec un `name` pour des détails repliés à l’ouverture. Une ligne accepte `entity`, `name`, `unit` et un `state` personnalisé. `color` affiche un voyant. Une ligne nommée peut aussi ouvrir une fiche ou une vue avec `tap_action`.
 
 Dans **Apparence → Position des sections**, choisissez **À côté de la jauge** (`sections_position: side`). Sous 270 px, les sections se placent sous le cadran.
 
@@ -215,7 +215,6 @@ sections:
     items:
       - entity: sensor.lab_boiler_pressure
         name: Pression
-        precision: 2
   - name: Compteurs et diagnostic
     collapsible: true
     items:
@@ -227,7 +226,7 @@ sections:
 
 Utilisez `show_name: false` pour masquer l’en-tête, par exemple si une seule section repliable porte déjà le titre de la carte.
 
-Utilisez **Signature Détails** pour afficher des mesures, des états et des raccourcis dans des sections. Le champ `sections` utilise le même format que celui de la jauge. Dans **Contenu**, touchez une ligne pour régler son entité, son format et son action. Le bouton de réglage à côté du titre de chaque section permet de choisir sa disposition et de la rendre repliable si elle a un titre. Les commandes de déplacement et de suppression agissent sur la ligne ou la section ouverte. Dans **Apparence**, réglez le titre de la carte, son icône, sa couleur et les décimales par défaut. Les sections repliables démarrent fermées.
+Utilisez **Signature Détails** pour afficher des mesures, des états et des raccourcis dans des sections. Le champ `sections` utilise le même format que celui de la jauge. Dans **Contenu**, touchez une ligne pour régler son entité, son format et son action. Le bouton de réglage à côté du titre de chaque section permet de choisir sa disposition et de la rendre repliable si elle a un titre. Les commandes de déplacement et de suppression agissent sur la ligne ou la section ouverte. Dans **Apparence**, réglez le titre de la carte, son icône et sa couleur. Les sections repliables démarrent fermées.
 
 ```yaml
 type: custom:signature-details
@@ -239,7 +238,6 @@ sections:
     items:
       - entity: sensor.lab_boiler_pressure
         name: Pression
-        precision: 2
         tap_action:
           action: more-info
   - name: Compteurs et diagnostic
@@ -291,7 +289,7 @@ Dans un panneau classique de mesures, ouvrez **Apparence → Valeurs et libellé
 Dans **Valeurs et libellés**, renseignez aussi **Libellé secondaire** (`subtitle`) pour afficher un texte sous le titre, au-dessus des mesures. Ce texte accepte Jinja pour suivre l’état d’un équipement.
 Choisissez **Sur la même ligne** (`subtitle_position: inline`) pour afficher ce texte après le titre, séparé par un point médian. Sous 330 px de largeur de carte, il repasse sous le titre.
 
-Pour plusieurs mesures, configurez l’entité principale et jusqu’à deux entrées supplémentaires dans `information`. Chaque entrée accepte par exemple `entity`, `name`, `unit` ou `tap_action`. Appliquez `precision: 1` à la carte ou à une entrée pour limiter les décimales de l’état numérique de son entité. `show_state: false` masque la mesure principale. Le style par défaut est **Classique** (`classic`). Sélectionnez **Bandeau** (`strip`) pour la présentation en bandeau. Une mesure peut aussi lire les variations cumulées du jour via `statistics.statistic_ids` et soustraire des compteurs via `subtract_statistic_ids`. Utilisez des compteurs que Recorder suit dans une même unité.
+Pour plusieurs mesures, configurez l’entité principale et jusqu’à deux entrées supplémentaires dans `information`. Chaque entrée accepte par exemple `entity`, `name`, `unit` ou `tap_action`. Chaque mesure utilise la précision d’affichage de son entité dans Home Assistant. Pour un cumul Recorder avec plusieurs sources ou une conversion, la carte affiche au plus deux décimales. `show_state: false` masque la mesure principale. Le style par défaut est **Classique** (`classic`). Sélectionnez **Bandeau** (`strip`) pour la présentation en bandeau. Une mesure peut aussi lire les variations cumulées du jour via `statistics.statistic_ids` et soustraire des compteurs via `subtract_statistic_ids`. Utilisez des compteurs que Recorder suit dans une même unité.
 
 Avec un `media_player`, choisissez `media_layout: classic`, `aligned` ou `expanded`. La disposition alignée peut ajouter la position et la durée transmises par l’appareil avec `media_progress: true`. La pochette suit `entity_picture` si la source en fournit une. Les commandes dépendent des capacités déclarées par le lecteur.
 

@@ -91,8 +91,8 @@ test('Square keeps full labels and units in compact tiles with right-aligned val
     const draw = async (data, options) => {
       const [name,state,unit,icon,precision] = data;
       const entity = 'sensor.test';
-      card.setConfig({type:'custom:signature-square',entity,name,icon,precision,auto_height:true,...options});
-      card.hass = {connection:{},language:'fr',states:{[entity]:{state,attributes:{unit_of_measurement:unit}}}};
+      card.setConfig({type:'custom:signature-square',entity,name,icon,auto_height:true,...options});
+      card.hass = {connection:{},language:'fr',entities:{[entity]:{display_precision:precision}},states:{[entity]:{state,attributes:{unit_of_measurement:unit}}}};
       await Promise.resolve();
     };
     const measurements = [];
@@ -146,8 +146,8 @@ test('Square places the icon to the right of the reading in compact automatic ti
         const card = document.createElement('signature-square');
         row.append(card);
         const entity = 'sensor.test';
-        card.setConfig({type:'custom:signature-square',entity,name,icon,precision,auto_height:true,icon_position:'bottom_right'});
-        card.hass = {connection:{},language:'fr',states:{[entity]:{state,attributes:{unit_of_measurement:unit}}}};
+        card.setConfig({type:'custom:signature-square',entity,name,icon,auto_height:true,icon_position:'bottom_right'});
+        card.hass = {connection:{},language:'fr',entities:{[entity]:{display_precision:precision}},states:{[entity]:{state,attributes:{unit_of_measurement:unit}}}};
       }
       return row;
     });

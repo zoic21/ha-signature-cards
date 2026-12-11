@@ -65,10 +65,10 @@ function mountIllustration(card) {
   };
 }
 
-function mount(root, config) {
+function mount(root, config, rawConfig) {
   const host = root.host;
   const id = config.entity;
-  const ids = collectEntityIds(config);
+  const ids = collectEntityIds(rawConfig);
   const style = node('style');
   style.textContent = coverStyles;
   const card = node('ha-card', 'cover');
@@ -176,7 +176,7 @@ function mount(root, config) {
   input.addEventListener('blur', stopEditing);
   input.addEventListener('pointercancel', stopEditing);
 
-  function update(next) {
+  function update(next, config) {
     hass = next;
     const entity = hass.states?.[id];
     cover = coverState(entity);
@@ -210,17 +210,17 @@ function mount(root, config) {
     paint();
   }
 
-  return {config, card, update, dispose:cancelPending};
+  return {rawConfig, variant:config.variant, card, update, dispose:cancelPending};
 }
 
-export function renderCover(root, config, hass) {
+export function renderCover(root, config, hass, rawConfig = config) {
   let view = views.get(root);
-  if (!view || view.config !== config || view.card.parentNode !== root) {
+  if (!view || view.rawConfig !== rawConfig || view.variant !== config.variant || view.card.parentNode !== root) {
     view?.dispose();
-    view = mount(root, config);
+    view = mount(root, config, rawConfig);
     views.set(root, view);
   }
-  view.update(hass);
+  view.update(hass, config);
 }
 
 export function disposeCover(root) {

@@ -1,17 +1,26 @@
-import {numberFormatter} from './number-format.js';
+import {formatMeasurement} from './number-format.js';
 import { formatState } from './common.js';
 import { numericValue } from './appearance.js';
 
 const entityId = /^[a-z][a-z0-9_]*\.[a-z0-9_]+$/;
 
-export function stateParts(hass, id, attribute, precision, fixed = false) {
+export function stateParts(hass, id, attribute) {
   const state = hass.states?.[id];
   const raw = attribute ? state?.attributes?.[attribute] : state?.state;
   const number = numericValue(raw);
   const numeric = number !== null;
+  if (numeric) {
+    const parts = attribute ? hass.formatEntityAttributeValueToParts?.(state,attribute) : hass.formatEntityStateToParts?.(state);
+    if (parts) {
+      const text = parts.map(part => part.value).join('');
+      const unit = parts.find(part => part.type === 'unit')?.value ?? '';
+      const value = unit ? parts.filter(part => part.type !== 'unit').map(part => part.value).join('').trim() : text;
+      return {text, value, unit, numeric};
+    }
+  }
   const unit = numeric && !attribute ? String(state?.attributes?.unit_of_measurement ?? '') : '';
-  if (numeric && Number.isInteger(precision) && precision >= 0 && precision <= 6) {
-    const value = numberFormatter(hass, precision, fixed ? precision : 0).format(number);
+  if (numeric && !(attribute ? hass.formatEntityAttributeValue : hass.formatEntityState)) {
+    const value = formatMeasurement(hass, raw, attribute ? undefined : id);
     return { value, unit, text: unit ? `${value} ${unit}` : value, numeric };
   }
   const text = String(formatState(hass, id, attribute) ?? '—');
@@ -22,7 +31,7 @@ export function stateParts(hass, id, attribute, precision, fixed = false) {
 }
 
 export function subButtonReading(hass,id,options) {
-  const reading = stateParts(hass,id,options.attribute,options.precision,options.fixed_precision);
+  const reading = stateParts(hass,id,options.attribute);
   return options.numeric_only && !reading.numeric ? '—' : reading.text;
 }
 
