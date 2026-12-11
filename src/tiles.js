@@ -2,7 +2,7 @@ import {formatMeasurement} from './number-format.js';
 import {roomMeasurementClasses} from './cards.js';
 import {entitySelect} from './entity-select.js';
 import { node as elt, text } from './card-dom.js';
-import {mediaPosition, mediaClock} from './media-time.js';
+import {mediaPosition, mediaClock, watchPlayback} from './media-time.js';
 import {bindActions, createArtwork, createIcon, formatState, runAction} from './common.js';
 import {applyIconContrast, applyIndicatorStyle, numericValue, resolveAccent} from './appearance.js';
 import {collectEntityIds, makeAlertBadge, applyAlertTint} from './alerts.js';
@@ -418,7 +418,7 @@ function updateNative(v, media) {
 }
 function progress(v, media) {
   const c = v.config;
-  const canPlay = media && c.media_layout === 'aligned' && c.media_progress === true && mediaReading(v.hass,c).active;
+  const canPlay = media && c.media_layout === 'aligned' && c.media_progress === true && v.mediaActive;
   const playback = canPlay ? mediaPosition(v.hass.states[c.entity]) : null;
   const pos = playback?.duration != null ? playback : null;
   const value = !media ? numericValue(c.progress?.value) : null;
@@ -433,12 +433,8 @@ function progress(v, media) {
     v.bar.setAttribute('aria-label',v.bar.value + ' %');
   }
   v.bar.style.accentColor = resolveAccent(c.progress?.color,'var(--accent)');
-  if (pos?.ticking && !v.tick) {
-    v.tick = setInterval(() => {
-      if (!v.root.host.isConnected) { clearInterval(v.tick); v.tick = null; }
-      else progress(v,true);
-    },1000);
-  } else if (!pos?.ticking && v.tick) { clearInterval(v.tick); v.tick = null; }
+  if (pos?.ticking) v.stopPlayback ??= watchPlayback(v.progress, () => progress(v,true));
+  else if (v.stopPlayback) { v.stopPlayback(); v.stopPlayback = null; }
 }
 
 export function renderRoom(root, config, hass) {
@@ -486,6 +482,7 @@ export function renderPanel(root, config, hass) {
     const mode = ['expanded','aligned'].includes(config.media_layout) ? config.media_layout : 'classic';
     v.card.classList.add(mode);
     const info = mediaReading(hass,config);
+    v.mediaActive = info.active;
     const picture = hass.states[config.entity]?.attributes.entity_picture;
     const usePicture = mode === 'classic' || info.active;
     if (!usePicture) artOptions = {...config,icon:'mdi:speaker',illustration:{...(typeof config.illustration === 'object' ? config.illustration : {image:config.illustration || config.image}),media_artwork:false}};
@@ -525,6 +522,6 @@ export function disposeTiles(root) {
   views.delete(root);
   stopStatisticClock(v);
   for (const row of v.rows.values()) row.request = null;
-  clearInterval(v.tick);
+  v.stopPlayback?.();
   v.nativeControls?.dispose();
 }

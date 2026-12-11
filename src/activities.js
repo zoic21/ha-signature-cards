@@ -1,9 +1,9 @@
 import { cardStyle } from './card-style.js';
 import { node, setCardVisible, text } from './card-dom.js';
-import {isMediaPlaying, mediaPosition, mediaClock} from './media-time.js';
+import {isMediaPlaying, mediaPosition, mediaClock, watchPlayback} from './media-time.js';
 import { bindActions, collectEntityIds, createArtwork, createIcon, formatState, makeAlertBadge, runAction } from "./common.js";
 import { activityAlertPolicy, alertSourceIds, applyAlertTint } from "./alerts.js";
-import { readSecondary } from "./value.js";
+import { readSecondary, sameFormatters } from "./value.js";
 import { matchesVisibility } from "./visibility.js";
 
 
@@ -135,7 +135,8 @@ export function activityDetail(hass, item, entity, mode, playback = playbackFor(
 function refreshDetail(row) {
   const {hass, item, entity, mode} = row.current;
   const playback = playbackFor(item, entity, mode);
-  row.ticking = !!playback?.ticking;
+  if (playback?.ticking) row.stopPlayback ??= watchPlayback(row.el, () => refreshDetail(row));
+  else if (row.stopPlayback) { row.stopPlayback(); row.stopPlayback = null; }
   const caption = activityDetail(hass, item, entity, mode, null);
   const clock = playback ? " · " + mediaClock(playback.position) : "";
   row.detail.classList.toggle("with-clock",!!playback);
@@ -150,12 +151,6 @@ function refreshDetail(row) {
   text(row.clockValue,clock);
   const title = [row.name.textContent, caption + clock].filter(Boolean).join(" · ");
   if (row.main.title !== title) row.main.title = title;
-}
-
-function schedulePlayback(view) {
-  const playing = !document.hidden && Array.from(view.rows.values()).some(row => row.ticking);
-  if (playing && !view.clock) view.clock = setInterval(view.tick, 1000);
-  else if (!playing && view.clock) { clearInterval(view.clock); view.clock = undefined; }
 }
 
 const noAction = action => action == null || action === 'none' || action.action === 'none';
@@ -210,7 +205,7 @@ function updateRow(row, item, config, hass, labels) {
   const previous = row.current?.hass;
   const policyChanged = row.policyParent !== config || row.policyItem !== item;
   if (!policyChanged && previous && previous.connection === hass.connection &&
-      previous.locale === hass.locale && previous.themes === hass.themes &&
+      sameFormatters(previous,hass) && previous.locale === hass.locale && previous.themes === hass.themes &&
       previous.entities === hass.entities && previous.config === hass.config &&
       previous.localize === hass.localize && previous.language === hass.language &&
       row.ids.every(id => previous.states?.[id] === hass.states?.[id]) &&
@@ -328,11 +323,6 @@ function createView(root) {
   prev.addEventListener("click", () => page(view, -1));
   next.addEventListener("click", () => page(view, 1));
   rail.addEventListener("scroll", () => updateNavigation(view), { passive: true });
-  view.tick = () => {
-    if (!document.hidden) for (const row of view.rows.values()) if (row.ticking) refreshDetail(row);
-    schedulePlayback(view);
-  };
-  document.addEventListener("visibilitychange", view.tick);
   view.observer = new ResizeObserver(() => {
     // Arrow visibility changes the observed rail width.
     view.navigationFrame = requestAnimationFrame(() => updateNavigation(view));
@@ -349,9 +339,7 @@ export function disposeActivities(root) {
   view.observer.disconnect();
   cancelAnimationFrame(view.navigationFrame);
   document.removeEventListener("keydown", view.onTab, true);
-  document.removeEventListener("visibilitychange", view.tick);
-  clearInterval(view.clock);
-  for (const row of view.rows.values()) clearTimeout(row.reconcile);
+  for (const row of view.rows.values()) { clearTimeout(row.reconcile); row.stopPlayback?.(); }
   setCardVisible(view, true);
 }
 
@@ -369,6 +357,7 @@ export function renderActivities(root, config, hass) {
   for (const [index, row] of view.rows) {
     if (!visible.has(index)) {
       clearTimeout(row.reconcile);
+      row.stopPlayback?.();
       view.observer.unobserve(row.el);
       row.el.remove();
       view.rows.delete(index);
@@ -393,5 +382,4 @@ export function renderActivities(root, config, hass) {
   const hideEmpty = !visible.size && config.hide_empty === true && !root.host.editMode && !root.host.preview;
   setCardVisible(view, !hideEmpty);
   updateNavigation(view);
-  schedulePlayback(view);
 }

@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {test} = require('node:test');
-const {build} = require('esbuild');
+const loadBundle = require('../helpers/load-bundle.cjs');
 const source = process.env.SIGNATURE_BUBBLE_SOURCE;
 const fixture = source && require(path.resolve(source, 'styles/test/browser.cjs')).fixture;
 
@@ -10,8 +10,7 @@ async function signaturePage(t) {
   const page = await fixture(t, {prepare:null, viewport:{width:420,height:720}});
   await page.route('http://signature.test/**', route => route.fulfill({contentType:'text/html', body:'<main></main>'}));
   await page.goto('http://signature.test/lovelace/home');
-  const compiled = await build({entryPoints:[path.resolve(__dirname,'../../src/index.js')],bundle:true,format:'iife',write:false});
-  await page.addScriptTag({content:compiled.outputFiles[0].text});
+  await loadBundle(page);
   page.setDefaultTimeout(5000);
   return page;
 }
@@ -146,7 +145,7 @@ test('the card picker opens and saves the dedicated editors', {skip:!source}, as
       await Promise.resolve();
       const rendered = card.shadowRoot.children.length > 0;
       card.remove();
-      const editor = Constructor.getConfigElement();
+      const editor = await Constructor.getConfigElement();
       editor.hass = hass;
       editor.setConfig(initial);
       document.body.append(editor);
@@ -203,9 +202,9 @@ test('the card picker opens and saves the dedicated editors', {skip:!source}, as
 
 test('native form edits survive when Home Assistant changes its data before sending the event', {skip:!source}, async t => {
   const page = await signaturePage(t);
-  const observed = await page.evaluate(() => {
+  const observed = await page.evaluate(async () => {
     customElements.define('ha-form', class extends HTMLElement {});
-    const editor = document.createElement('signature-card-editor');
+    const editor = await customElements.get('signature-compact').getConfigElement();
     editor.hass = {language:'fr',user:{id:'qa'},connection:{},states:{}};
     const original = {type:'custom:signature-header',name:'Initial',reactions:{enabled:false,rules:[
       {trigger:'idle',seconds:120,action:{action:'navigate',navigation_path:'/lovelace/old'}}

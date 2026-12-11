@@ -86,7 +86,10 @@ export class ContentEditor {
         tab.dataset.focus = target;
         tab.setAttribute('aria-pressed',String(page === target));
       }
-      if (page === 'appearance') this.appearance(main);
+      if (page === 'appearance') {
+        this.appearance(main);
+        if (this.config.state_styles) this.rootForm(main,['state_styles']);
+      }
       else {
         this.overview(main);
         const showPin = ['compact','header','panel','thermostat','cover','humidifier'].includes(kind) || this.config.pin != null;

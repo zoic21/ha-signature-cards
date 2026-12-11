@@ -1,5 +1,5 @@
 import {formatMeasurement} from './number-format.js';
-import {stateParts} from './value.js';
+import {stateParts, sameFormatters} from './value.js';
 import { bindActions } from './common.js';
 import { applyAlertTint, collectEntityIds, makeAlertBadge, selectAlert } from './alerts.js';
 import { numericValue, resolveAccent } from './appearance.js';
@@ -101,7 +101,7 @@ export function renderFlow(root, config, hass, original = config) {
   const previous = view.hass;
   // A new resolved config also covers changes to templated values and actions.
   const reuseSlots = view.config === config && view.original === original && previous &&
-    previous.language === hass.language && previous.locale === hass.locale && previous.entities === hass.entities &&
+    previous.language === hass.language && sameFormatters(previous,hass) && previous.locale === hass.locale && previous.entities === hass.entities &&
     previous.user === hass.user && previous.connection === hass.connection;
   view.config = config;
   view.original = original;

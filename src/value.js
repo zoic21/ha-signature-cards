@@ -4,6 +4,14 @@ import { numericValue } from './appearance.js';
 
 const entityId = /^[a-z][a-z0-9_]*\.[a-z0-9_]+$/;
 
+// HA publishes the new registry first, then the functions which close over it.
+export function sameFormatters(previous, next) {
+  return previous.formatEntityStateToParts === next.formatEntityStateToParts
+    && previous.formatEntityState === next.formatEntityState
+    && previous.formatEntityAttributeValueToParts === next.formatEntityAttributeValueToParts
+    && previous.formatEntityAttributeValue === next.formatEntityAttributeValue;
+}
+
 export function stateParts(hass, id, attribute) {
   const state = hass.states?.[id];
   const raw = attribute ? state?.attributes?.[attribute] : state?.state;

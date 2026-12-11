@@ -6,7 +6,7 @@ La suite pilote le vrai frontend et modifie les helpers du tableau de bord de te
 
 1. Activez les packages et copiez [entities.yaml](../fixtures/entities.yaml) et [families_entities.yaml](../fixtures/families_entities.yaml) dans deux fichiers du dossier `config/packages/`. Copiez [families-dashboard.yaml](../fixtures/families-dashboard.yaml) vers `config/families.yaml`.
 2. Créez un code numérique réservé au test et affectez-le à `QA_PIN` dans le terminal qui lancera les essais. Calculez son SHA-256 avec `printf %s "$QA_PIN" | sha256sum`. Dans la **copie** du tableau de bord, remplacez `REPLACE_WITH_QA_PIN_SHA256` par les 64 caractères du condensat.
-3. Enregistrez le JavaScript compilé de Signature Cards dans `config/www/signature.js` et la distribution Bubble Card 3.4.3 dans `config/www/bubble-card.js`. Installez dans Bubble les modules Signature du [dépôt de référence](https://github.com/zoic21/ha_bubble_module/tree/53a1fd5a45cdefc95e7bce674bce2f3ac944ba1e). Le projet fournit la distribution YAML de chaque module sous `dist/`.
+3. Enregistrez le JavaScript compilé de Signature Cards dans `config/www/signature.js`, son éditeur de la même version dans `config/www/ha-signature-editor.js` et la distribution Bubble Card 3.4.3 dans `config/www/bubble-card.js`. Installez dans Bubble les modules Signature du [dépôt de référence](https://github.com/zoic21/ha_bubble_module/tree/53a1fd5a45cdefc95e7bce674bce2f3ac944ba1e). Le projet fournit la distribution YAML de chaque module sous `dist/`.
 4. Déclarez le tableau de bord et ses deux ressources, puis redémarrez Home Assistant.
 
 ```yaml

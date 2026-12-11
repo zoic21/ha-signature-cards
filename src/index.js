@@ -1,3 +1,4 @@
+import {sameFormatters} from './value.js';
 import {watchControlVisibility} from './visibility.js';
 import { renderCompact, disposeCompact } from "./compact.js";
 import { renderThermostat, disposeThermostat } from "./thermostat.js";
@@ -10,7 +11,7 @@ import { renderSquare } from "./square.js";
 import { renderActivities, disposeActivities } from "./activities.js";
 import { collectEntityIds, alertSourceIds, retainTemplateEntities } from "./alerts.js";
 import { compileTemplates, watchTemplates } from "./templates.js";
-import "./editor.js";
+import {applyStateStyles, updateStateStyles} from './state-styles.js';
 
 import { renderHeader, renderNavigation, disposeStructure, structureItems } from "./structure.js";
 import { renderRoom, renderPanel, disposeTiles } from "./tiles.js";
@@ -58,7 +59,10 @@ class SignatureCard extends HTMLElement {
     this._listeners = [];
   }
 
-  static getConfigElement() { return document.createElement("signature-card-editor"); }
+  static async getConfigElement() {
+    await import("./editor.js");
+    return document.createElement("signature-card-editor");
+  }
   static getStubConfig(hass, entities = [], fallback = []) {
     return stubConfig(this.kind, hass, entities, fallback);
   }
@@ -69,7 +73,8 @@ class SignatureCard extends HTMLElement {
     config = normalizeCardConfig(config,kind);
     this._stop();
     this._config = config;
-    this._fields = compileTemplates(config);
+    this._styles = [];
+    this._fields = compileTemplates(config, this._styles);
     this._watch = dependencies(config, kind);
     this._last = null;
     this._schedule();
@@ -151,7 +156,7 @@ class SignatureCard extends HTMLElement {
       this._templates = watchTemplates(this._config, this._fields, hass.connection, () => {
         this._dirty = this._templateChanged = true;
         this._schedule();
-      });
+      }, hass.entities);
       this._templateChanged = true;
       const refresh = () => { this._dirty = true; this._schedule(); };
       this._listeners.push(watchControlVisibility(this._config,hass.connection,refresh));
@@ -161,21 +166,24 @@ class SignatureCard extends HTMLElement {
         this._listeners.push(() => media.removeEventListener("change", refresh));
       }
     }
+    if (!initialize && prev?.entities !== hass.entities) this._templates.refreshPrecision?.(hass.entities);
     // A reaction may dispatch immediately when its first template result arrives.
     // The same PIN policy must already govern manual and automatic UI actions.
     installPin(this, this._config, hass);
     updateReactions(this, this._config, hass);
     if (!initialize && !force && prev && hass.connection === prev.connection && hass.language === prev.language
         && hass.locale === prev.locale && hass.themes === prev.themes && hass.user === prev.user
-        && hass.entities === prev.entities && hass.config === prev.config && hass.localize === prev.localize
+        && sameFormatters(prev,hass) && hass.entities === prev.entities && hass.config === prev.config && hass.localize === prev.localize
         && (!this._watch.location || hass.states === prev.states)
         && this._watch.ids.every(id => hass.states[id] === prev.states[id])
         && (kind !== 'printer' || Object.values(printerDeviceEntities(hass.entities,this._renderConfig?.entity))
           .every(id => hass.states[id] === prev.states[id]))) return;
 
-    if (this._templateChanged) {
+    const styleChanged = updateStateStyles(this._styles, hass);
+    if (this._templateChanged || styleChanged) {
       this._templateChanged = false;
-      this._renderConfig = this._fields.length ? structuredClone(this._templates.config) : this._config;
+      this._renderConfig = this._fields.length || this._styles.length ? structuredClone(this._templates.config) : this._config;
+      applyStateStyles(this._renderConfig, this._styles);
       if (this._fields.length) retainTemplateEntities(this._config, this._renderConfig);
     }
     this._last = hass;

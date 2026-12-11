@@ -64,3 +64,29 @@ test("a reopened view uses recent template results until HA confirms a fresh val
   assert.equal(next.config.name, 'Current value');
   next.dispose();
 });
+
+test('rounded Jinja fields refresh once across cards when their entity precision changes', async () => {
+  const field = "{{ states('sensor.energy', rounded=True) }}";
+  const config = {name:field,subtitle:'{{ unrelated }}'};
+  const fields = compileTemplates(config);
+  const calls = [];
+  const connection = {async subscribeMessage(notify,{template}) {
+    const record = {template,notify,closed:false};calls.push(record);return () => {record.closed=true;};
+  }};
+  const one = {'sensor.energy':{display_precision:1}};
+  const a = watchTemplates(config,fields,connection,()=>{},one);
+  const b = watchTemplates(config,fields,connection,()=>{},one);
+  await Promise.resolve();
+  calls[0].notify({result:'12.3'});
+  a.refreshPrecision({...one,'sensor.other':{display_precision:2}});
+  const zero = {'sensor.energy':{display_precision:0}};
+  a.refreshPrecision(zero);b.refreshPrecision(zero);
+  await Promise.resolve();
+  assert.equal(calls.length,3);
+  assert.equal(a.config.name,'12.3');
+  calls[2].notify({result:'12'});
+  calls[0].notify({result:'stale'});
+  assert.equal(a.config.name,'12');assert.equal(b.config.name,'12');
+  assert.equal(calls.filter(c=>c.template!==field).length,1);
+  a.dispose();b.dispose();
+});
