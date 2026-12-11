@@ -122,7 +122,7 @@ test('Narrow panels align readings with missing labels and room columns align th
   assert.deepEqual(layout.controls.slice(0,3),layout.controls.slice(3));
 });
 
-test('Large panel titles adapt to card width and keep readings and artwork separate', {skip:!source}, async t => {
+test('Panel titles and subtitles keep readings and artwork separate', {skip:!source}, async t => {
   const page = await fixture(t,{prepare:null});
   await page.addScriptTag({path:path.resolve(__dirname,'../../dist/ha-signature-cards.js')});
   await page.route('https://tiles.example.invalid/title.svg',route => route.fulfill({
@@ -143,6 +143,7 @@ test('Large panel titles adapt to card width and keep readings and artwork separ
       await Promise.resolve();
       const {shadowRoot:root} = panel;
       const title = root.querySelector('.name');
+      const subtitle = root.querySelector('.subtitle');
       const style = getComputedStyle(title);
       const rect = title.getBoundingClientRect();
       return {
@@ -152,6 +153,12 @@ test('Large panel titles adapt to card width and keep readings and artwork separ
           && rect.bottom <= root.querySelector('.metrics').getBoundingClientRect().top + 1,
         reading:getComputedStyle(root.querySelector('.number')).fontSize,
         artwork:root.querySelector('.art').getBoundingClientRect().width,
+        subtitle:subtitle.hidden ? null : {
+          text:subtitle.textContent,
+          aligned:subtitle.getBoundingClientRect().left === rect.left,
+          fits:subtitle.getBoundingClientRect().top >= rect.bottom
+            && subtitle.getBoundingClientRect().bottom <= root.querySelector('.metrics').getBoundingClientRect().top,
+        },
       };
     }
     return {
@@ -159,6 +166,7 @@ test('Large panel titles adapt to card width and keep readings and artwork separ
       narrow:await measure(304,{title_size:'large'}),
       wide:await measure(512,{title_size:'large'}),
       wrapped:await measure(304,{title_size:'large',title:'Chambre principale avec un intitulé très long'}),
+      withSubtitle:await measure(304,{subtitle:'Nettoyage en cours',sub_buttons:[{type:'command',name:'Pause'}]}),
       reset:await measure(304,{title_size:'standard'}),
     };
   });
@@ -166,6 +174,8 @@ test('Large panel titles adapt to card width and keep readings and artwork separ
   assert.equal(result.wide.size,24);
   assert.equal(result.wrapped.lines,2);
   assert.equal(result.standard.artwork,80);
+  assert.equal(result.standard.subtitle,null);
+  assert.deepEqual(result.withSubtitle.subtitle,{text:'Nettoyage en cours',aligned:true,fits:true});
   assert.deepEqual(result.reset,result.standard);
   for (const key of ['narrow','wide','wrapped']) {
     assert.equal(result[key].fits,true,key);

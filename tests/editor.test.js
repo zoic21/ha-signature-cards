@@ -91,3 +91,16 @@ test('only classic measurement panels offer the adaptive title size', async () =
   assert.deepEqual(large,{...config,title_size:'large'});
   assert.deepEqual(editField(large,'title_size','standard'),config);
 });
+
+test('classic panels expose and preserve a templated subtitle', async () => {
+  const {appearanceFields} = await import('../src/editor-options.js');
+  const config = {type:'custom:signature-panel',entity:'vacuum.robot',title:'Aspirateur'};
+  assert.ok(appearanceFields('panel',config).includes('subtitle'));
+  for (const other of [{variant:'strip'},{variant:'room_header'},{entity:'media_player.tv'}]) {
+    assert.ok(!appearanceFields('panel',{...config,...other}).includes('subtitle'));
+  }
+  const subtitle = '{{ states(entity) }}';
+  const edited = editField(config,'subtitle',subtitle);
+  assert.deepEqual(edited,{...config,subtitle});
+  assert.deepEqual(editField(edited,'subtitle',''),config);
+});

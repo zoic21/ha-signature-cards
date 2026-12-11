@@ -116,14 +116,16 @@ function art(box, hass, entity, options) {
 function createView(root) {
   const style = elt('style'); style.textContent = tileStyles;
   const card = elt('ha-card'), surface = elt('button','surface',card), body = elt('div','body',card);
-  const header = elt('div','header',body), glyph = elt('div','glyph',header), name = elt('div','name',header);
+  const header = elt('div','header',body), glyph = elt('div','glyph',header);
+  const headingText = elt('div','heading-text',header), name = elt('div','name',headingText);
+  const subtitle = elt('span','subtitle',headingText);
   const titleDetail = elt('span','title-detail',header);
   const metrics = elt('div','metrics',body), detail = elt('button','detail',body);
   const artwork = elt('div','art',body), artInner = elt('div','art-inner',artwork), artButton = elt('button','art-trigger',artwork);
   const badges = elt('div','badges',header), alert = elt('div','alert',body);
   const footer = elt('div','footer',card), commands = elt('div','commands',footer), native = elt('div','native',footer);
   const progress = elt('div','progress',card), elapsed = elt('span','elapsed',progress), bar = elt('progress','',progress), total = elt('span','total',progress);
-  const v = {root,card,surface,body,header,glyph,name,titleDetail,metrics,detail,artwork,artInner,artButton,badges,alert,
+  const v = {root,card,surface,body,header,glyph,headingText,name,subtitle,titleDetail,metrics,detail,artwork,artInner,artButton,badges,alert,
     footer,commands,native,progress,elapsed,bar,total,rows:new Map(),subs:new Map()};
   root.replaceChildren(style,card); views.set(root,v); return v;
 }
@@ -152,9 +154,12 @@ function view(root, config, hass, layout) {
   return v;
 }
 
-function header(v, title, glyph) {
+function header(v, title, glyph, subtitle) {
   const {config:c,hass} = v;
   text(v.name,title);
+  text(v.subtitle,subtitle);
+  v.subtitle.hidden = !subtitle;
+  v.headingText.classList.toggle('has-subtitle',!!subtitle);
   text(v.titleDetail,c.title_detail ?? '');
   v.titleDetail.hidden = !c.title_detail;
   v.glyph.hidden = !glyph;
@@ -162,7 +167,7 @@ function header(v, title, glyph) {
     art(v.glyph,hass,c.entity,{icon:c.icon});
     applyIndicatorStyle(v.glyph,c,hass,c.entity);
   }
-  v.header.hidden = !title && !glyph && v.badges.hidden;
+  v.header.hidden = !title && !subtitle && !glyph && v.badges.hidden;
 }
 function scaledArt(v, options, visible) {
   const {hass,config:c} = v;
@@ -505,7 +510,8 @@ export function renderPanel(root, config, hass) {
     return (counts.get(v.commands) || 0) < 3 ? v.commands : null;
   });
   const name = config.show_name !== false ? config.name ?? hass.states[config.entity]?.attributes.friendly_name : '';
-  header(v,config.title || (variant === 'classic' ? name : ''),false);
+  const subtitle = !media && variant === 'classic' && config.variant !== 'room_header' ? config.subtitle : undefined;
+  header(v,config.title || (variant === 'classic' ? name : ''),false,subtitle);
   updateNative(v,media); progress(v,media);
   v.footer.hidden = v.commands.hidden && v.native.hidden;
 }

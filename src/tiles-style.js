@@ -26,6 +26,10 @@ button:focus-visible,select:focus-visible,input:focus-visible {outline:2px solid
 .body button,.body select,.body input,.footer button,.footer input,.footer select {pointer-events:auto}
 .body {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr auto;align-content:center;align-items:center;gap:3px 8px}
 .header {display:flex;align-items:center;gap:6px;min-width:0;grid-column:1;grid-row:1}
+.heading-text:not(.has-subtitle) {display:contents}
+.heading-text.has-subtitle {display:grid;gap:2px;min-width:0}
+.heading-text.has-subtitle .name:empty {display:none}
+.panel .subtitle {color:var(--muted);font-size:var(--signature-caption-font-size,12px);line-height:1.25;overflow-wrap:anywhere}
 .glyph {width:36px;height:36px;border-radius:var(--signature-icon-border-radius,12px);display:grid;place-items:center;flex:none;--mdc-icon-size:22px}
 .name,.label,.detail,.number,.caption {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .name {font-size:var(--signature-name-font-size,14px);font-weight:var(--signature-font-weight-semibold,600);line-height:1.2}
@@ -142,7 +146,7 @@ progress::-webkit-progress-value {background:var(--accent);border-radius:inherit
   --art-width:calc(var(--art) * var(--art-ratio,1));
   grid-template-rows:minmax(min-content,1fr) auto;gap:0;padding:7px 11px;
   & .body {grid-template-rows:16px minmax(0,1fr) auto;row-gap:0}
-  &.large-title .body {grid-template-rows:auto minmax(0,1fr) auto}
+  &.large-title .body,& .body:has(.has-subtitle) {grid-template-rows:auto minmax(0,1fr) auto}
   & .body.has-art {grid-template-columns:minmax(0,1fr) var(--art-width)}
   & .art {position:absolute;grid-area:auto;inset-inline-end:0;top:calc(50% + 22px);transform:translateY(-50%)}
   &:not(.large-title) .name {font-size:calc(var(--signature-caption-font-size,12px) + 1px);line-height:16px;font-weight:var(--signature-font-weight-medium,500);letter-spacing:-.2px}
