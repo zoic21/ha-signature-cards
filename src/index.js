@@ -103,10 +103,11 @@ class SignatureCard extends HTMLElement {
     if (kind === 'printer') {
       const c = this._config ?? {};
       const {pause,resume,stop} = printerDeviceEntities(this._hass?.entities,c.entity);
-      return 2 + (c.camera_entity ? 4 : 0) + (c.progress_entity || c.remaining_time_entity || c.end_time_entity || c.stage_entity || c.filament_weight_entity ? 2 : 0)
-        + (c.nozzle_entity || c.bed_entity || c.chamber_entity || c.layer_entity || c.total_layers_entity ? 2 : 0)
+      return 1 + (c.camera_entity ? 4 : 0)
+        + (c.progress_entity || c.remaining_time_entity || c.end_time_entity || c.layer_entity || c.total_layers_entity || c.stage_entity || c.filament_weight_entity ? 1 : 0)
+        + (c.nozzle_entity || c.bed_entity || c.chamber_entity ? 2 : 0)
         + Math.ceil((c.ams_tray_entities?.length ?? 0) / 2)
-        + (c.pause_action || c.resume_action || c.stop_action || c.light_entity || pause || resume || stop ? 1 : 0)
+        + (c.pause_action || c.resume_action || c.stop_action || (!c.camera_entity && c.light_entity) || pause || resume || stop ? 1 : 0)
         + (c.sections?.length ?? 0);
     }
     if (kind === 'thermostat') {

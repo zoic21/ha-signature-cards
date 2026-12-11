@@ -26,7 +26,8 @@ Pour un nom, prévoir une hauteur de ligne adaptée aux lettres descendantes et 
 
 - **Carré** donne la priorité à la mesure. Son titre discret mesure 13 px par défaut (taille de légende + 1 px), en graisse 500.
 - **Thermostat et Volet** utilisent une consigne de 16 à 25 px sur la réglette. Le cadran de thermostat passe de 22 à 25 px à partir de 210 px de largeur. Le volet illustré affiche normalement 22 px, l’humidificateur 24 px.
-- **Jauge et Imprimante 3D** réservent leur plus grande taille à la donnée centrale. La Jauge adapte la mesure entre 16 et 31 px selon la largeur du cadran. L’Imprimante affiche la progression à 42 px, puis 34 px lorsque son conteneur interne mesure 275 px ou moins.
+- **Jauge** adapte la mesure entre 16 et 31 px selon la largeur du cadran.
+- **Imprimante 3D** aligne la progression, le temps restant et la couche à 20 px, avec les unités et les cibles à 13 px. Les mesures passent à 16 px lorsque la carte mesure 320 px ou moins.
 - **En-tête de pièce, scène Hue ou lecteur multimédia** peuvent employer un titre de bannière ou une légende selon la disposition. Réutiliser la variante correspondante quand ce rôle existe déjà.
 
 ## Surfaces, arrondis et séparateurs
@@ -47,8 +48,6 @@ Les valeurs communes du cadre sont définies dans [card-style.js](../src/card-st
 
 Utiliser les couleurs de texte primaire et secondaire de Home Assistant. Pour une couleur d’état, réutiliser la palette du thème et conserver le libellé ou l’icône qui donne son sens. Les teintes d’alerte, les illustrations et les palettes Hue se superposent à la surface de base.
 
-Le badge de statut de l’imprimante garde 10 px de chaque côté (8 px en largeur réduite). Son point de 6 px et son libellé sont séparés de 5 px. Pour un badge avec texte, mesurer les deux retraits jusqu’au contenu visible.
-
 ## Marges et densité par carte
 
 Le tableau donne le retrait **intérieur** du contenu. L’espace **entre** deux cartes appartient à la grille ou à la pile du tableau de bord. Pour une nouvelle disposition, partir de la famille la plus proche.
@@ -61,7 +60,7 @@ Le tableau donne le retrait **intérieur** du contenu. L’espace **entre** deux
 | Thermostat et Volet | Réglette standard 7 px en haut et sur les côtés, 1 px en bas. Cadran et volet illustré 6 px en haut, 10 px sur les côtés, 7 px en bas | Les deux variantes hautes partagent une ligne de titre de 32 px minimum. Les boutons latéraux conservent une hauteur d’action de 44 px. |
 | Humidificateur | 9 px en haut, 13 px sur les côtés, 10 px en bas | La réglette occupe 40 px de haut, les commandes de lumière 44 × 44 px. |
 | Jauge et Détails | Retrait de 13 px, intervalle de 9 px entre les grandes sections | Détails sans en-tête réduit le retrait vertical à 7 px. |
-| Imprimante 3D | Retrait de 16 px et intervalle de 16 px entre les grandes sections | La caméra conserve le format 16:9. Les commandes ont une hauteur minimale de 44 px et peuvent revenir à la ligne. |
+| Imprimante 3D | Résumé et températures avec 13 px de retrait, puis 10 px à 320 px ou moins. Intervalle de pile de 8 px par défaut. | La caméra conserve le format 16:9. La lumière se trouve à côté d’Agrandir, avec une cible tactile de 44 px. |
 | Activités | Pastille standard 2 px verticalement, 6 px horizontalement. 7 px entre pastilles | Hauteur de 52 px, largeur selon le contenu. Sur le lecteur, garder 8 px de retrait visuel à gauche de la pochette et à droite du fond de la commande. |
 | En-tête et Navigation | Titre de page 6 px en haut et en bas. Barre de navigation 6 px de retrait et 4 px entre éléments | Barre de 64 px de haut, boutons de 52 px. La vue réserve en bas la place occupée par la barre flottante. |
 | Météo et Rose des vents | Conditions actuelles et barre d’onglets à 16 px des côtés. Rose des vents avec 16 px de retrait autour du contenu horizontal | Le bandeau météo compact occupe 52 px avec sa bordure. Le détail des prévisions et le graphique peuvent grandir. |

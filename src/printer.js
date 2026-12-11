@@ -21,11 +21,10 @@ const statusAliases = {
   printing:'running', paused:'pause', preparing:'prepare', completed:'finish',
   finished:'finish', cancelled:'canceled', stopped:'canceled', error:'failed',
 };
-const measures = [
+const temperatures = [
   ['nozzle_entity','Buse','Nozzle','nozzle_target_entity'],
   ['bed_entity','Plateau','Bed','bed_target_entity'],
   ['chamber_entity','Enceinte','Chamber','chamber_target_entity'],
-  ['layer_entity','Couche','Layer'],
 ];
 const summaryFields = [
   ['finish','Fin','Finished'], ['duration','Durée','Duration'], ['weight','Filament prévu','Planned filament'],
@@ -159,7 +158,8 @@ function mountModelPreview(header) {
 }
 
 function mountCamera(host, card, id) {
-  const button = node('button','camera',card);
+  const frame = node('div','camera-frame',card);
+  const button = node('button','camera',frame);
   const image = node('img','',button);
   image.alt = '';
   image.decoding = 'async';
@@ -167,7 +167,9 @@ function mountCamera(host, card, id) {
   const empty = node('span','camera-empty',button);
   empty.append(createIcon('mdi:video-off-outline'));
   const emptyLabel = node('span','',empty);
-  const caption = node('span','camera-zoom',button);
+  const tools = node('div','camera-tools',frame);
+  const caption = node('span','camera-zoom',tools);
+  caption.setAttribute('aria-hidden','true');
   caption.append(createIcon('mdi:arrow-expand'));
   const label = node('span','',caption);
   let picture, timer, observer, french, failed = false, visible = false;
@@ -208,6 +210,7 @@ function mountCamera(host, card, id) {
   image.hidden = true;
 
   return {
+    tools,
     connect() {
       if (observer || visible) return;
       if (globalThis.IntersectionObserver) {
@@ -255,16 +258,17 @@ function mountCamera(host, card, id) {
 function mountSpools(card, entities) {
   const section = node('section','ams',card);
   const header = node('header','ams-header',section);
-  text(node('h3','',header),'AMS');
+  const title = node('h3','',header);
+  title.append(createIcon('mdi:printer-3d-nozzle-outline'), 'AMS');
   const humidity = infoButton(header,'humidity');
   const list = node('ul','spools',section);
   const rows = entities.map((id,index) => {
     const row = node('li','spool',list);
     const button = infoButton(row,'spool-info');
     const heading = node('span','spool-heading',button);
-    text(node('span','slot',heading),`A${index + 1}`);
     const swatch = node('span','swatch',heading);
     swatch.setAttribute('aria-hidden','true');
+    text(node('span','slot',heading),`A${index + 1}`);
     const material = node('strong','material',heading);
     const amounts = node('span','spool-amounts',button);
     const percent = node('strong','spool-percent',amounts);
@@ -274,63 +278,64 @@ function mountSpools(card, entities) {
   return {humidity, rows};
 }
 
+function mountMeasure(parent, id, targetId, fr, en, layer = false) {
+  const group = node('div',layer ? 'layer' : 'temperature',parent);
+  const label = infoButton(group,'label');
+  label.tabIndex = -1;
+  const value = node('div','measure-value',group);
+  const measured = id ? infoButton(value,'measured') : node('span','measured',value);
+  const main = node('span','',measured);
+  const unit = node('small','',measured);
+  const target = targetId ? infoButton(value,layer ? 'total' : 'target') : null;
+  const targetValue = target ? node('small','',target) : null;
+  return {group,id,targetId,fr,en,layer,label,measured,main,unit,target,targetValue};
+}
+
 function mount(root, config) {
   const style = node('style');
   style.textContent = printerStyles;
-  const card = node('ha-card','printer');
+  const card = node('div','printer');
   root.replaceChildren(style,card);
-  const header = node('header','printer-header',card);
-  const modelPreview = mountModelPreview(header);
-  const device = node('div','device',header);
-  const name = node('h2','',device);
-  const job = infoButton(device,'job');
-  const status = infoButton(header,'status');
+  const header = node('ha-card','printer-header',card);
+  const device = node('header','device',header);
+  const title = node('h2','',device);
+  const name = node('span','',title);
+  const status = infoButton(title,'status');
   status.setAttribute('aria-live','polite');
-  const camera = config.camera_entity ? mountCamera(root.host,card,config.camera_entity) : null;
+  const job = infoButton(device,'job');
+  const modelPreview = mountModelPreview(header);
 
-  const progress = node('section','progress',card);
-  const values = node('div','progress-values',progress);
+  const values = node('div','summary-values',header);
   const completion = infoButton(values,'completion');
   const progressLabel = node('span','label',completion);
-  const percent = node('strong','percent',completion);
+  const percent = node('strong','',completion);
   const percentage = node('span','',percent);
   text(node('small','',percent),' %');
-  const remaining = infoButton(values,'remaining');
+  const schedule = node('div','schedule',values);
+  const remaining = infoButton(schedule,'remaining');
   const remainingLabel = node('span','label',remaining);
   const time = node('strong','',remaining);
-  const barButton = infoButton(progress,'progress-bar');
-  barButton.tabIndex = -1;
-  const bar = node('progress','',barButton);
-  bar.max = 100;
-  const timings = node('div','timings',progress);
-  const eta = infoButton(timings,'eta');
-  const elapsed = infoButton(timings,'elapsed');
+  const eta = infoButton(schedule,'eta');
+  const layer = config.layer_entity || config.total_layers_entity
+    ? mountMeasure(values,config.layer_entity,config.total_layers_entity,'Couche','Layer',true) : null;
+  const timings = node('div','timings',header);
   const stage = infoButton(timings,'stage');
+  const elapsed = infoButton(timings,'elapsed');
 
-  const result = node('div','print-result',card);
+  const result = node('div','print-result',header);
   const resultRows = summaryFields.map(([key,fr,en]) => {
     const row = infoButton(result);
     return {key,fr,en,row,label:node('span','label',row),value:node('strong','result-value',row)};
   });
 
-  const readings = node('dl','measures',card);
-  const rows = measures.filter(([key]) => config[key] || key === 'layer_entity' && config.total_layers_entity)
-    .map(([key,fr,en,targetKey]) => {
-      const group = node('div','',readings);
-      const label = infoButton(node('dt','',group),'label');
-      label.tabIndex = -1;
-      const value = node('dd','',group);
-      const id = config[key];
-      const measured = id ? infoButton(value,'measured') : node('span','measured',value);
-      const main = node('span','',measured);
-      const unit = node('small','',measured);
-      const layer = key === 'layer_entity';
-      const targetId = layer ? config.total_layers_entity : config[targetKey];
-      const target = targetId ? infoButton(value,layer ? 'total' : 'target') : null;
-      const targetValue = target ? node('small','',target) : null;
-      return {id,fr,en,label,measured,main,unit,target,targetValue,targetId,layer};
-    });
+  const camera = config.camera_entity ? mountCamera(root.host,card,config.camera_entity) : null;
+  const readings = node('ha-card','temperatures',card);
+  const readingsTitle = node('h3','',readings);
+  const measures = node('div','measures',readings);
+  const rows = temperatures.filter(([key]) => config[key]).map(([key,fr,en,targetKey]) =>
+    mountMeasure(measures,config[key],config[targetKey],fr,en));
   readings.hidden = !rows.length;
+  if (layer) rows.push(layer);
 
   const ams = config.ams_humidity_entity || config.ams_tray_entities?.length ? mountSpools(card,config.ams_tray_entities ?? []) : null;
   const controls = node('footer','controls',card);
@@ -339,14 +344,15 @@ function mount(root, config) {
     ['stop','mdi:stop','Arrêter','Stop'],
     ['light','mdi:lightbulb-outline','Lumière','Light'],
   ].map(([key,glyph,fr,en]) => {
-    const button = node('button',`command ${key}`,controls);
+    const overlay = key === 'light' && camera;
+    const button = node('button',`command ${key}`,overlay ? camera.tools : controls);
     const icon = createIcon(glyph);
     button.append(icon);
     return {key,button,icon,label:node('span','',button),fr,en};
   });
-  const sections = mountReadingSections(card,config.sections ?? [],moreInfo);
-  return {config,card,modelPreview,name,job,status,camera,sections,progress,values,completion,progressLabel,percentage,remaining,
-    remainingLabel,time,bar,barButton,timings,eta,elapsed,stage,result,resultRows,rows,ams,controls,actions};
+  const sections = config.sections?.length ? mountReadingSections(node('ha-card','',card),config.sections,moreInfo) : [];
+  return {config,card,modelPreview,name,job,status,camera,sections,values,completion,progressLabel,percentage,remaining,
+    remainingLabel,time,schedule,timings,eta,elapsed,stage,result,resultRows,readingsTitle,layer,rows,ams,controls,actions};
 }
 
 function paintResult(view, config, hass, language, french, state, bindInfo) {
@@ -388,29 +394,27 @@ function paintProgress(view, config, hass, language, french, state, bindInfo) {
   const elapsed = printerDuration(current('elapsed_time_entity'),language);
   const active = !config.entity || activePrintStates.has(state);
   const stage = current('stage_entity');
-  view.progress.hidden = !mayPrint || !view.result.hidden;
-  view.completion.hidden = !config.progress_entity || total === null;
-  view.remaining.hidden = !config.remaining_time_entity || remaining === null || !active;
-  view.barButton.hidden = view.completion.hidden;
-  view.eta.hidden = !finished || !active || state === 'pause';
-  view.elapsed.hidden = elapsed === null;
-  view.stage.hidden = !active || !available(stage);
-  view.values.hidden = view.completion.hidden && view.remaining.hidden;
-  view.timings.hidden = view.eta.hidden && view.elapsed.hidden && view.stage.hidden;
-  view.progress.hidden ||= view.values.hidden && view.timings.hidden;
-  const label = french ? 'Progression' : 'Progress';
-  text(view.progressLabel,label);
-  text(view.remainingLabel,french ? 'Temps restant' : 'Time remaining');
+  const showProgress = mayPrint && view.result.hidden;
+  view.completion.hidden = !showProgress || total === null;
+  view.remaining.hidden = !showProgress || remaining === null || !active;
+  view.eta.hidden = !showProgress || !finished || !active || state === 'pause';
+  view.schedule.hidden = view.remaining.hidden && view.eta.hidden;
+  if (view.layer) view.layer.group.hidden = !mayPrint;
+  view.values.hidden = view.completion.hidden && view.schedule.hidden && (!view.layer || view.layer.group.hidden);
+  view.elapsed.hidden = !showProgress || elapsed === null;
+  const stageText = available(stage) ? formatState(hass,config.stage_entity) : '';
+  const stageState = stage?.state?.toLowerCase();
+  const repeatsStatus = stageText === view.status.textContent || (statusAliases[stageState] ?? stageState) === state;
+  view.stage.hidden = !showProgress || !active || !stageText || repeatsStatus;
+  view.timings.hidden = view.elapsed.hidden && view.stage.hidden;
+  text(view.progressLabel,french ? 'Progression' : 'Progress');
+  text(view.remainingLabel,french ? 'Restant' : 'Remaining');
   text(view.percentage,total === null ? '' : numberFormatter(hass, 0).format(total));
-  view.bar.setAttribute('aria-label',label);
-  view.barButton.setAttribute('aria-label',label);
-  view.bar.value = total ?? 0;
   text(view.time,remaining);
-  text(view.eta,(french ? 'Fin estimée à ' : 'Estimated finish at ') + (finished ?? ''));
+  text(view.eta,(french ? 'Fin à ' : 'Ends at ') + (finished ?? ''));
   text(view.elapsed,(french ? 'Écoulé ' : 'Elapsed ') + (elapsed ?? ''));
-  text(view.stage,view.stage.hidden ? '' : formatState(hass,config.stage_entity));
+  text(view.stage,stageText);
   bindInfo(view.completion,config.progress_entity);
-  bindInfo(view.barButton,config.progress_entity);
   bindInfo(view.remaining,config.remaining_time_entity);
   bindInfo(view.eta,config.end_time_entity);
   bindInfo(view.elapsed,config.elapsed_time_entity);
@@ -445,6 +449,8 @@ function paintActions(view, config, hass, host, french, state) {
     if (isLight) {
       const on = light?.state === 'on';
       button.setAttribute('aria-pressed',String(on));
+      button.setAttribute('aria-label',french ? fr : en);
+      button.title = french ? fr : en;
       icon.icon = on ? 'mdi:lightbulb-on' : 'mdi:lightbulb-outline';
     }
     if (isPause) icon.icon = paused ? 'mdi:play' : 'mdi:pause';
@@ -452,7 +458,7 @@ function paintActions(view, config, hass, host, french, state) {
     bindActions(button,hass,host,isLight ? config.light_entity : config.entity,
       isLight ? {tap_action:action,hold_action:moreInfo} : {tap_action:action});
   }
-  view.controls.hidden = view.actions.every(({button}) => button.hidden);
+  view.controls.hidden = view.actions.every(({button}) => button.hidden || button.parentElement !== view.controls);
 }
 
 export function renderPrinter(root, config, hass, rawConfig) {
@@ -484,6 +490,7 @@ export function renderPrinter(root, config, hass, rawConfig) {
   view.camera?.update(hass,french);
   paintResult(view,config,hass,language,french,state,bindInfo);
   paintProgress(view,config,hass,language,french,state,bindInfo);
+  text(view.readingsTitle,french ? 'Températures' : 'Temperatures');
   for (const row of view.rows) {
     const label = french ? row.fr : row.en;
     text(row.label,label);
@@ -497,7 +504,9 @@ export function renderPrinter(root, config, hass, rawConfig) {
     bindInfo(row.measured,row.id);
     if (row.target) {
       const target = stateParts(hass,row.targetId,undefined,row.layer ? 0 : 1);
-      row.target.hidden = !row.layer && (!activePrintStates.has(state) || !target.numeric);
+      const rawTarget = numericValue(hass.states?.[row.targetId]?.state);
+      const chamberOff = row.targetId === config.chamber_target_entity && rawTarget === (target.unit === '°F' ? 32 : 0);
+      row.target.hidden = !row.layer && (!activePrintStates.has(state) || !target.numeric || chamberOff);
       if (!row.target.hidden) {
         const content = row.layer ? target.value : target.text;
         const descriptor = row.layer ? (french ? 'Nombre total de couches' : 'Total layers')
