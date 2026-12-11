@@ -75,6 +75,7 @@ function display(config, key) {
     case 'type': case 'compact_mode': return config[key] ?? 'default';
     case 'value_style': return config[key] ?? 'text';
     case 'value_alignment': return config[key] ?? 'left';
+    case 'icon_position': return config[key] ?? 'top_left';
     case 'dim_unavailable_icon': return config.dim_unavailable_icon ?? (config.icon_opacity_unavailable != null);
     case 'show_spool_color': return config.show_spool_color ?? !!config.secondary_swatch_attribute;
     case 'control': return config[key] ?? 'auto';
@@ -158,6 +159,7 @@ export function editField(config, key, value) {
     case 'layout': assign(next,key,value === 'stacked' ? undefined : value); break;
     case 'title_size': assign(next,key,value === 'large' ? value : undefined); break;
     case 'value_alignment': assign(next,key,value === 'right' ? value : undefined); break;
+    case 'icon_position': assign(next,key,value === 'bottom_right' ? value : undefined); break;
     case 'compact_header': assign(next,key,value === true ? true : undefined); break;
     case 'subtitle_position': assign(next,key,value === 'inline' ? value : undefined); break;
     case 'controls': assign(next,key,value === 'auto' ? undefined : value === 'none' ? false : value); break;

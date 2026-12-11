@@ -129,6 +129,61 @@ test('Square keeps full labels and units in compact tiles with right-aligned val
   assert.equal(result.defaultAlignment,'start');
 });
 
+test('Square places the icon to the right of the reading in compact automatic tiles', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  await page.setContent('<!doctype html><html lang="fr"><body></body></html>');
+  await page.addScriptTag({path:bundle});
+  const result = await page.evaluate(async () => {
+    const groups = [
+      [['PM 2,5','1','µg/m³','mdi:blur'],['Pollens','Très élevé','','mdi:flower-pollen-outline']],
+      [['Température','8.7','°C','mdi:thermometer',1],['Humidité','88','%','mdi:water-percent'],['Geiger','110','nSv/h','mdi:radioactive']],
+    ];
+    const rows = groups.map(group => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:grid;gap:8px;grid-template-columns:repeat(' + group.length + ',minmax(0,1fr))';
+      document.body.append(row);
+      for (const [name,state,unit,icon,precision=0] of group) {
+        const card = document.createElement('signature-square');
+        row.append(card);
+        const entity = 'sensor.test';
+        card.setConfig({type:'custom:signature-square',entity,name,icon,precision,auto_height:true,icon_position:'bottom_right'});
+        card.hass = {connection:{},language:'fr',states:{[entity]:{state,attributes:{unit_of_measurement:unit}}}};
+      }
+      return row;
+    });
+    const readings = [];
+    for (const width of [288,350,390]) {
+      for (const row of rows) row.style.width = width + 'px';
+      await Promise.resolve();
+      for (const card of rows.flatMap(row=>[...row.children])) {
+        const root = card.shadowRoot;
+        const box = selector => root.querySelector(selector).getBoundingClientRect();
+        const body = box('.body');
+        const icon = box('.main-icon');
+        const value = box('.value');
+        const title = root.querySelector('.title');
+        const unit = root.querySelector('.unit');
+        const unitRange = document.createRange();
+        unitRange.selectNodeContents(unit);
+        readings.push({
+          width, name:title.textContent, height:Math.round(box('ha-card').height),
+          labelFits:title.scrollWidth<=title.clientWidth+1,
+          unitFits:unitRange.getClientRects().length<=1,
+          leftGap:value.left-body.left, rightGap:body.right-icon.right,
+          separation:icon.left-value.right, bottomGap:Math.abs(value.bottom-icon.bottom),
+        });
+      }
+    }
+    return readings;
+  });
+  assert.equal(result.length,15);
+  for (const reading of result) {
+    assert.ok(reading.height===93 && reading.labelFits && reading.unitFits &&
+      reading.leftGap===9 && reading.rightGap===9 && reading.separation>=3 && reading.bottomGap<1,
+    JSON.stringify(reading));
+  }
+});
+
 test('Square matches Bubble geometry, units and themed atlas across 64 renderings', {skip:!source}, async t => {
   const page = await setup(t);
   for (const width of [142, 180, 328, 600]) {

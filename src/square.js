@@ -79,17 +79,30 @@ button:focus-visible { outline:2px solid var(--primary-color,#03a9f4); outline-o
 .auto.no-icon .body { padding-inline:11px }
 .auto .body:has(.secondary[hidden]):has(.buttons[hidden]) {
   grid-template-rows:var(--square-header-row,36px) var(--square-value-row,auto) }
-.compact-header { container-type:inline-size; --square-header-row:minmax(36px,auto);
+:is(.compact-header,.icon-bottom-right) { container-type:inline-size }
+.compact-header { --square-header-row:minmax(36px,auto);
   --square-value-row:minmax(calc(var(--signature-value-font-size,28px) * 1.1),auto) }
 .compact-header .body { grid-template-columns:24px minmax(0,1fr); column-gap:5px }
 .compact-header .main-icon { width:24px; height:24px; align-self:center;
   border-radius:8px; --mdc-icon-size:16px }
-.compact-header .title { white-space:normal; overflow-wrap:anywhere; text-overflow:clip; line-height:1.15 }
-.compact-header .value { display:flex; flex-wrap:wrap; align-items:baseline; align-self:end; gap:0 3px;
-  font-size:min(var(--signature-value-font-size,28px),clamp(20px,calc(31cqw - 10px),28px)) }
-.compact-header .number { min-width:0; white-space:normal; overflow-wrap:anywhere }
-.compact-header .unit { margin-inline-start:0; white-space:nowrap;
-  font-size:min(var(--signature-value-unit-font-size,16px),clamp(12px,13cqw,16px)) }
+:is(.compact-header,.icon-bottom-right) .title {
+  white-space:normal; overflow-wrap:anywhere; text-overflow:clip; line-height:1.15 }
+:is(.compact-header,.icon-bottom-right) .value {
+  display:flex; flex-wrap:wrap; align-items:baseline; align-self:end; gap:0 3px }
+:is(.compact-header,.icon-bottom-right) .number { min-width:0; white-space:normal; overflow-wrap:anywhere }
+:is(.compact-header,.icon-bottom-right) .unit { margin-inline-start:0; white-space:nowrap }
+.compact-header .value { font-size:min(var(--signature-value-font-size,28px),clamp(20px,calc(31cqw - 10px),28px)) }
+.compact-header .unit { font-size:min(var(--signature-value-unit-font-size,16px),clamp(12px,13cqw,16px)) }
+.icon-bottom-right { --square-header-row:auto; --square-value-row:minmax(min-content,1fr);
+  --square-corner-icon-size:clamp(22px,18cqw,28px) }
+.icon-bottom-right .body { min-height:91px; grid-template-columns:minmax(0,1fr) var(--square-corner-icon-size); column-gap:4px }
+.icon-bottom-right .title { grid-area:1/1/2/-1; align-self:start }
+.icon-bottom-right .main-icon { grid-area:2/2; align-self:end; justify-self:end;
+  width:var(--square-corner-icon-size); height:var(--square-corner-icon-size); border-radius:8px; --mdc-icon-size:16px }
+.icon-bottom-right .value { grid-area:2/1; --reading-size:clamp(20px,calc(26cqw - 9px),28px);
+  font-size:min(var(--signature-value-font-size,28px),var(--reading-size)) }
+.icon-bottom-right .value.textual { --reading-size:clamp(20px,calc(19cqw - 5px),28px) }
+.icon-bottom-right .unit { font-size:min(var(--signature-value-unit-font-size,16px),clamp(12px,11cqw,16px)) }
 .value-right .value { justify-self:right; justify-content:right; text-align:right }
 [hidden] { display:none!important }
 `;
@@ -281,7 +294,10 @@ export function renderSquare(root, config, hass) {
   if (max > 0) card.style.setProperty('--progress',Math.max(0,Math.min(100,(numericValue(entity?.state) ?? 0)*100/max))+'%');
   else card.style.removeProperty('--progress');
   card.classList.toggle('auto',config.auto_height === true);
-  card.classList.toggle('compact-header',config.compact_header === true && config.auto_height === true && !illustrated && config.controls !== 'measure');
+  const automaticTile = config.auto_height === true && !illustrated && config.controls !== 'measure';
+  const cornerIcon = automaticTile && !icon.hidden && config.icon_position === 'bottom_right';
+  card.classList.toggle('compact-header',automaticTile && !cornerIcon && config.compact_header === true);
+  card.classList.toggle('icon-bottom-right',cornerIcon);
   card.classList.toggle('value-right',config.value_alignment === 'right');
   card.classList.toggle('no-hover',config.hover === false);
   card.classList.toggle('multiline',config.multiline === true);
@@ -295,6 +311,7 @@ export function renderSquare(root, config, hass) {
   if (title.title !== name) title.title = name;
   text(number,mainValue.value);
   text(unit,units);
+  value.classList.toggle('textual',cornerIcon && !mainValue.numeric);
   value.toggleAttribute('hidden', config.show_state === false || mainValue.value === '');
   const valueTitle = [mainValue.value,units].filter(Boolean).join(' ');
   if (value.title !== valueTitle) value.title = valueTitle;

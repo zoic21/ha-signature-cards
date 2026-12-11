@@ -23,6 +23,8 @@ export const options = {
   color_background:toggle('Teinter le fond','Tint the background'),
   multiline:toggle('Texte sur plusieurs lignes','Wrap text'),
   compact_header:toggle('En-tête compact','Compact header'),
+  icon_position:select('Position de l’icône','Icon position',[
+    ['top_left','En haut à gauche','Top left'],['bottom_right','En bas à droite','Bottom right']]),
   value_alignment:select('Alignement de la valeur','Value alignment',[
     ['left','À gauche','Left'],['right','À droite','Right']]),
   secondary_bold:toggle('Autoriser le gras dans le texte secondaire','Allow bold secondary text'),
@@ -119,9 +121,13 @@ export function appearanceFields(kind, config) {
       return [...valueAppearance,...iconAppearance,...numeric,...secondary,'icon_rgb','color_background',
         'name_lines','multiline','secondary_bold','text_value_size','show_spool_color',
         ...(config.compact_mode === 'value' ? ['value_secondary_entity','value_secondary_text'] : [])];
-    case 'square':
+    case 'square': {
+      const standard = config.auto_height === true && config.controls !== 'measure' && !config.illustration && !config.image;
+      const cornerIcon = config.show_icon !== false && config.icon_position === 'bottom_right';
       return [...valueAppearance,...iconAppearance,'color_thresholds',...secondary,'art_align','card_only_action','progress_max','value_alignment',
-        ...(config.auto_height === true && config.controls !== 'measure' && !config.illustration && !config.image ? ['compact_header'] : [])];
+        ...(standard && config.show_icon !== false ? ['icon_position'] : []),
+        ...(standard && !cornerIcon ? ['compact_header'] : [])];
+    }
     case 'thermostat':
     case 'cover':
     case 'humidifier':

@@ -67,6 +67,8 @@ Dans **Apparence**, **Alignement de la valeur** permet d’aligner la valeur et 
 
 **En-tête compact** (`compact_header: true`) utilise une icône plus petite et laisse les noms longs revenir à la ligne. Ce réglage s’applique aux tuiles standard en hauteur automatique, sans illustration. Sur une tuile étroite, la valeur et l’unité adaptent leur taille. L’unité peut passer sur la ligne suivante pour laisser la valeur lisible.
 
+**Position de l’icône** permet de choisir **En bas à droite** (`icon_position: bottom_right`) sur les mêmes tuiles. Le nom occupe la première ligne et l’icône partage la seconde avec la valeur. Avec l’alignement à gauche, la valeur et l’unité commencent au bord gauche. Sur une tuile très étroite, l’unité peut passer sous le chiffre.
+
 ```yaml
 type: custom:signature-square
 entity: sensor.example_temperature
