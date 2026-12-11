@@ -106,6 +106,7 @@ progress::-webkit-progress-value {background:var(--accent);border-radius:inherit
 .room .commands.multi-row:has(.caption:not([hidden])) {padding-inline:4px}
 .room .commands.multi-row:has(.caption:not([hidden])) .sub {justify-content:flex-start}
 .room .commands .sub .glyph {height:36px;width:36px;max-width:100%;border-radius:50%}
+.room .commands .sub:not(.flat) .glyph[data-low-contrast] {box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 12%,transparent)}
 .room .commands .sub:has(.caption[hidden]) .glyph {--mdc-icon-size:20px}
 .room .commands .command .glyph {height:24px;width:24px}
 .room .metrics.in-header {grid-row:1;align-self:start;justify-self:end}

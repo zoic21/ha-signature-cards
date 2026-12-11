@@ -117,15 +117,28 @@ export function lightRgb(entity, requireColorMode = true) {
     && (!requireColorMode || supportsLightColor(entity)) ? rgb : undefined;
 }
 
-export function needsRgbOutline(rgb) {
+export function needsRgbOutline(rgb, darkMode) {
   const luminance = channels => channels.reduce((total,channel,index) => {
     const value = channel / 255;
     const linear = value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
     return total + linear * [.2126,.7152,.0722][index];
   },0);
   const foreground = luminance(rgb);
-  return [255,28].some(surface => {
+  const surfaces = darkMode == null ? [255,28] : [darkMode ? 28 : 255];
+  return surfaces.some(surface => {
     const background = luminance(rgb.map(value => value * .16 + surface * .84));
     return (Math.max(foreground,background) + .05) / (Math.min(foreground,background) + .05) < 3.05;
   });
+}
+
+// HA draws its icons with SVG paths. An inherited SVG stroke reaches the path
+// inside ha-icon's shadow tree and leaves the lamp's reported fill intact.
+export function applyIconContrast(element, useLightColor, darkMode, configuredOutline) {
+  const rgb = useLightColor && channels(element.style.color);
+  const lowContrast = Boolean(rgb && needsRgbOutline(rgb, darkMode));
+  const stroke = resolveAccent(configuredOutline, lowContrast ? 'var(--secondary-text-color,#5f6368)' : '');
+  element.style.stroke = stroke;
+  element.style.strokeWidth = stroke ? '1.5px' : '';
+  element.style.paintOrder = stroke ? 'stroke fill' : '';
+  element.toggleAttribute('data-low-contrast', lowContrast);
 }

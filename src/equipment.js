@@ -11,7 +11,7 @@ import {
 import { applyAlertTint } from "./alerts.js";
 import { renderCompact, disposeCompact } from "./compact.js";
 import { compactStyles } from "./compact-styles.js";
-import { lightRgb, resolveAccent } from "./appearance.js";
+import { applyIconContrast, lightRgb, resolveAccent } from "./appearance.js";
 import { mountGraduatedRuler } from "./graduated-ruler.js";
 import { graduatedRulerStyles } from "./graduated-tile-styles.js";
 const views = new WeakMap();
@@ -272,6 +272,7 @@ function updateTile(v, host, config, hass) {
       ? entity?.state === 'on' ? resolveAccent(config.color,'') : 'var(--secondary-text-color)'
       : '';
     v.icon.style.color = resolveAccent(config.icon_color,rgb ? 'rgb(' + rgb.join(',') + ')' : fallback);
+    applyIconContrast(v.icon, !!rgb, hass.themes?.darkMode);
     v.button.setAttribute("aria-pressed", String(entity?.state === "on"));
     tap = config.entity?.startsWith("light.") ? { action: "toggle" } : more;
   }

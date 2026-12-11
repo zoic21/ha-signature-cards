@@ -201,3 +201,54 @@ test('Hue group switch is independent of brightness and follows the reported lig
   assert.ok(await slider.isDisabled());
   assert.ok(await power.isEnabled());
 });
+
+test('pale lamp colors retain their fill and gain a visible SVG contour on Room and Hue', {skip}, async t => {
+  const page = await start(t);
+  await page.evaluate(() => {
+    const {add} = window.qa;
+    // ha-icon and ha-svg-icon use separate shadow roots. Check the painted path,
+    // since an outline on the surrounding span can leave the actual SVG invisible.
+    customElements.define('ha-svg-icon', class extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({mode:'open'}).innerHTML =
+          '<style>:host {fill:currentColor}</style><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/></svg>';
+      }
+    });
+    customElements.define('ha-icon', class extends HTMLElement {
+      constructor() {super(); this.attachShadow({mode:'open'}).append(document.createElement('ha-svg-icon'));}
+    });
+    document.body.style.setProperty('--secondary-text-color','#606060');
+    document.body.style.setProperty('--primary-text-color','#202124');
+    add({type:'custom:signature-hue', mode:'light', entity:'light.test', light_reading:'brightness'});
+    add({type:'custom:signature-room',sub_buttons:[
+      {entity:'light.test', icon:'mdi:floor-lamp'},
+      {entity:'light.test', icon:'mdi:floor-lamp', icon_outline_color:'var(--primary-text-color)'},
+    ]});
+  });
+  const lampPath = page.locator('.hue-tile.light ha-icon path');
+  const roomPaths = page.locator('.room .commands ha-icon path');
+  const ink = path => path.evaluate(el => [getComputedStyle(el).fill,getComputedStyle(el).stroke]);
+  async function report(rgb,state='on',darkMode=false) {
+    await page.evaluate(([rgb_color,state,darkMode])=>{
+      const {hass}=window.qa;
+      window.qa.hass={...hass, themes:{darkMode}, states:{'light.test':{state,attributes:{rgb_color}}}};
+      document.querySelectorAll('signature-hue,signature-room').forEach(el=>{el.hass=window.qa.hass;});
+    },[rgb,state,darkMode]);
+  }
+  for (const [rgb,outline] of [[[255,255,255],true],[[255,239,211],true],[[0,72,168],false]]) {
+    await report(rgb);
+    const fill='rgb('+rgb.join(', ')+')';
+    for (const path of [lampPath,roomPaths.first()]) {
+      assert.deepEqual(await ink(path),[fill,outline ? 'rgb(96, 96, 96)' : 'none']);
+    }
+    assert.deepEqual(await ink(roomPaths.last()),[fill,'rgb(32, 33, 36)']);
+    const ring = await page.locator('.room .commands .glyph').first().evaluate(el=>getComputedStyle(el).boxShadow);
+    assert.equal(ring !== 'none',outline);
+  }
+  await report([255,255,255],'on',true);
+  assert.deepEqual(await ink(lampPath),['rgb(255, 255, 255)','none']);
+  await report([255,255,255],'off');
+  assert.equal((await ink(lampPath))[1],'none');
+  assert.equal((await ink(roomPaths.first()))[1],'none');
+});
