@@ -269,7 +269,7 @@ function field(name, lng, valuesOverride) {
   else if (name === 'room_control_columns') selector = {number:{mode:'box',min:1,max:6,step:1}};
   else if (['information','palette'].includes(name)) selector={object:{}};
   else if (name === 'icon') selector = {icon:{}};
-  else if (['alert_badge','hide_empty','auto_height','show_state','media_progress'].includes(name)) selector = {boolean:{}};
+  else if (['alert_badge','hide_empty','auto_height','show_state','media_progress','show_power_switch'].includes(name)) selector = {boolean:{}};
   else if (name.endsWith('_action')) selector = {ui_action:{}};
   else selector = {text:{}};
   return {name, label:labels[name]?.[lng] ?? (lng ? editorOption?.en : editorOption?.fr) ?? name, selector};

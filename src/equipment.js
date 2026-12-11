@@ -35,6 +35,10 @@ ha-card:is(.hue-scene,.hue-brightness)::after{content:'';position:absolute;inset
 .scene[aria-pressed=true]::after{content:'✓';position:absolute;inset-block-start:8px;inset-inline-end:8px;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:#000b;color:#fff}
 .badge-slot{position:absolute;inset-block-start:2px;inset-inline-start:2px;pointer-events:none}
 .brightness{--track-color:color-mix(in srgb,var(--accent) 16%,var(--surface));display:grid;align-content:start;height:104px;padding:0 10px 10px;gap:2px}
+.brightness-header{display:flex;align-items:center;gap:6px;min-width:0}
+.brightness-header .preset-main{flex:1}
+.brightness-header output{flex:none}
+.brightness-header .switch{flex:none;height:44px}
 .brightness .preset-main{min-height:56px;display:flex;align-items:center;gap:10px}
 .brightness .icon{background:var(--track-color);flex:none}
 .brightness output{margin-inline-start:auto;display:grid;place-items:center;align-self:start;margin-block-start:1px;width:44px;height:36px;border-radius:var(--pill);background:var(--command);font-size:var(--signature-caption-font-size,12px)}
@@ -303,11 +307,15 @@ function sceneGrid(view, host, config, hass) {
 }
 function brightness(parent, host, graduated) {
   const wrap = node("div", "brightness", parent),
-    button = node("button", "preset-main", wrap);
+    header = node("div", "brightness-header", wrap),
+    button = node("button", "preset-main", header);
   const icon = createIcon("mdi:lightbulb");
   node("span", "icon", button).append(icon);
   const name = node("span", "name", button),
     out = node("output", "", button);
+  const power = node("button", "switch", header);
+  power.setAttribute("role", "switch");
+  power.dataset.pinIndex = "2";
   wrap.classList.toggle("graduated", graduated);
   const ruler = graduated ? mountGraduatedRuler(wrap, {intervals:20, majorEvery:5, labels:true}) : null;
   const input = ruler?.input ?? node("input", "solid", wrap);
@@ -326,7 +334,16 @@ function brightness(parent, host, graduated) {
     }
     text(out, caption);
   }
-  const view = { wrap, button, name, out, input, icon, paint };
+  const view = { wrap, button, name, out, input, icon, power, paint };
+  power.addEventListener("click", () => {
+    const id = view.config.entity;
+    const on = view.hass.states[id]?.state === "on";
+    runAction(view.hass, host, id, {
+      action: "perform-action",
+      perform_action: on ? "light.turn_off" : "light.turn_on",
+      target: {entity_id: id},
+    }, power);
+  });
   input.addEventListener("pointerdown", () => {
     view.dragging = true;
   });
@@ -370,6 +387,12 @@ function updateBrightness(v, host, config, hass) {
   const name =
     config.name ?? entity?.attributes?.friendly_name ?? config.entity ?? "";
   text(v.name, name);
+  v.power.hidden = config.show_power_switch !== true;
+  if (!v.power.hidden) {
+    v.power.disabled = !config.entity?.startsWith("light.") || !["on", "off"].includes(entity?.state);
+    v.power.setAttribute("aria-checked", String(entity?.state === "on"));
+    v.power.setAttribute("aria-label", trans(hass, "Marche/arrêt", "Power") + " · " + (entity?.attributes?.friendly_name || name));
+  }
   if (!v.dragging || v.input.disabled) v.paint(value);
   v.input.setAttribute(
     "aria-label",

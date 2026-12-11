@@ -8,6 +8,7 @@ export const equipmentLabels = {
   pin:['Protection par code PIN','PIN protection'], reactions:['Réactions','Reactions'], links:['Destinations','Destinations'],
   scenes:['Scènes','Scenes'], addScene:['Ajouter une scène','Add a scene'], newScene:['Nouvelle scène','New scene'],
   brightness_style:['Style du curseur','Slider style'],
+  show_power_switch:['Afficher l’interrupteur marche/arrêt','Show power switch'],
   addLink:['Ajouter une destination','Add destination'], newLink:['Nouvelle destination','New destination'],
 };
 const choice = (value,fr,en) => [value,fr,en];
@@ -27,7 +28,7 @@ export function equipmentFields(kind, config) {
     case 'header': return [['variant',opt(['page','Page','Page'],['section','Section','Section'])]];
     case 'hue': {
       const fields = {
-        light:['light_reading'], brightness:['brightness_style'],
+        light:['light_reading'], brightness:['brightness_style','show_power_switch'],
         scene:['palette','selection_entity','selection_light'], scene_grid:['selection_entity','selection_light'],
       };
       return ['mode', ...(fields[config.mode ?? 'light'] ?? [])];

@@ -146,3 +146,58 @@ test('Hue scene swatches and graduated brightness follow the bridge and native i
   assert.ok(await slider.isDisabled());
   assert.equal(await page.locator('.brightness output').textContent(),'—');
 });
+
+test('Hue group switch is independent of brightness and follows the reported light state', {skip}, async t => {
+  const page = await start(t);
+  await page.evaluate(() => {
+    const {add} = window.qa;
+    const cfg = {type:'custom:signature-hue', mode:'brightness', brightness_style:'graduated', entity:'light.test'};
+    add(cfg);
+    add({...cfg, show_power_switch:true});
+  });
+  const cards = page.locator('signature-hue');
+  const card = cards.nth(1);
+  const power = card.getByRole('switch', {name:'Marche/arrêt · Lampe'});
+  const slider = card.getByRole('slider');
+  assert.equal(await cards.first().getByRole('switch').count(),0);
+  assert.equal(await power.getAttribute('aria-checked'),'true');
+  for (const width of [320,390,768]) {
+    await page.locator('main').evaluate((main,width)=>main.style.width=width+'px', width);
+    const [badge,toggle,track] = await Promise.all([card.locator('output').boundingBox(),power.boundingBox(),slider.boundingBox()]);
+    assert.ok(toggle.x >= badge.x + badge.width && toggle.y < badge.y + badge.height && track.y >= toggle.y + toggle.height);
+    assert.ok(toggle.width >= 44 && toggle.height >= 44);
+    assert.equal((await card.boundingBox()).height,(await cards.first().boundingBox()).height);
+  }
+  await power.click();
+  const target = {entity_id:'light.test'};
+  assert.deepEqual(await page.evaluate(()=>window.qa.actions),[
+    {action:'perform-action',perform_action:'light.turn_off',target},
+  ]);
+  assert.equal(await power.getAttribute('aria-checked'),'true');
+  async function report(state,attributes = {}) {
+    await card.evaluate((host,[state,attrs])=>{
+      const id='light.test';
+      const states = {...host.hass.states, [id]:{entity_id:id,state,attributes:{friendly_name:'Lampe',...attrs}}};
+      host.hass={...host.hass,states};
+    },[state,attributes]);
+  }
+  await report('off');
+  assert.equal(await power.getAttribute('aria-checked'),'false');
+  assert.equal(await slider.inputValue(),'0');
+  await power.focus(); await power.press('Space');
+  assert.deepEqual(await page.evaluate(()=>window.qa.actions.at(-1)),{action:'perform-action',perform_action:'light.turn_on',target});
+  await report('on',{brightness:191});
+  assert.equal(await slider.inputValue(),'75');
+  assert.equal(await power.getAttribute('aria-checked'),'true');
+  await card.locator('.preset-main').click();
+  assert.equal(await page.evaluate(()=>window.qa.actions.at(-1).action),'more-info');
+  await slider.focus(); await slider.press('ArrowRight');
+  assert.equal(await page.evaluate(()=>window.qa.actions.at(-1).data.brightness_pct),76);
+  for (const state of ['unavailable','unknown']) {
+    await report(state);
+    assert.ok(await power.isDisabled());
+  }
+  await report('on',{supported_color_modes:['onoff']});
+  assert.ok(await slider.isDisabled());
+  assert.ok(await power.isEnabled());
+});

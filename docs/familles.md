@@ -318,11 +318,12 @@ Choisissez **Signature Hue**, puis sélectionnez le mode dans l’éditeur.
 type: custom:signature-hue
 mode: brightness
 brightness_style: graduated
+show_power_switch: true
 entity: light.qa_hue
 name: Éclairage du salon
 ```
 
-La réglette graduée affiche cinq repères de 0 à 100 % et se règle au pourcent près. La commande part au relâchement. À 0 %, le groupe s’éteint.
+La réglette graduée affiche cinq repères de 0 à 100 % et se règle au pourcent près. La commande part au relâchement. À 0 %, le groupe s’éteint. L’option **Afficher l’interrupteur marche/arrêt** ajoute la commande du groupe à droite du pourcentage. Au rallumage, la carte laisse le pont Hue déterminer la luminosité.
 
 Dans **Grille de scènes à pastilles**, ajoutez les scènes dans leur ordre d’affichage. La coche suit le nom renvoyé par `selection_entity`. Si `selection_light` est renseigné, elle apparaît lorsque ce groupe est allumé. Un appui active la scène et un appui long ouvre sa fiche.
 
