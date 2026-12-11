@@ -92,6 +92,20 @@ test('only classic measurement panels offer the adaptive title size', async () =
   assert.deepEqual(editField(large,'title_size','standard'),config);
 });
 
+test('Square exposes value alignment and enables compact headers on automatic tiles', async () => {
+  const {appearanceFields} = await import('../src/editor-options.js');
+  const config = {type:'custom:signature-square',entity:'sensor.temperature',auto_height:true};
+  assert.ok(appearanceFields('square',config).includes('value_alignment'));
+  assert.ok(appearanceFields('square',config).includes('compact_header'));
+  for (const other of [{auto_height:false},{controls:'measure'},{image:'/local/room.webp'}]) {
+    assert.ok(!appearanceFields('square',{...config,...other}).includes('compact_header'));
+  }
+  const aligned = editField(config,'value_alignment','right');
+  const compact = editField(aligned,'compact_header',true);
+  assert.deepEqual(compact,{...config,value_alignment:'right',compact_header:true});
+  assert.deepEqual(editField(editField(compact,'compact_header',false),'value_alignment','left'),config);
+});
+
 test('classic panels expose and preserve a templated subtitle', async () => {
   const {appearanceFields} = await import('../src/editor-options.js');
   const config = {type:'custom:signature-panel',entity:'vacuum.robot',title:'Aspirateur'};

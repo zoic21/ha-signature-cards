@@ -63,6 +63,20 @@ secondary:
 
 La valeur utilise le format local de Home Assistant, avec une unité distincte. `attribute` lit un attribut de l’entité principale et `unit` permet de préciser l’unité affichée. `show_icon: true` conserve une icône à côté du nom avec une illustration. `auto_height: true` adapte la hauteur au contenu. `center_value_without_secondary: true` centre davantage la valeur sur une tuile standard dépourvue d’illustration et de secondaire.
 
+Dans **Apparence**, **Alignement de la valeur** permet d’aligner la valeur et son unité à droite avec `value_alignment: right`. L’alignement par défaut est à gauche.
+
+**En-tête compact** (`compact_header: true`) utilise une icône plus petite et laisse les noms longs revenir à la ligne. Ce réglage s’applique aux tuiles standard en hauteur automatique, sans illustration. Sur une tuile étroite, la valeur et l’unité adaptent leur taille. L’unité peut passer sur la ligne suivante pour laisser la valeur lisible.
+
+```yaml
+type: custom:signature-square
+entity: sensor.example_temperature
+name: Température
+icon: mdi:thermometer
+auto_height: true
+compact_header: true
+value_alignment: right
+```
+
 `sub_buttons` accepte une liste. Avec `controls: measure`, la première commande se place en haut à droite et la deuxième en bas à droite. Un seul sous-bouton `type: badge` sans texte, valeur ni attribut peut occuper le coin d’une tuile de hauteur fixe. Le type `switch` garde une commande de bascule. Ces boutons s’ajoutent au badge automatique d’Alert Manager.
 
 ### Couleurs et illustrations

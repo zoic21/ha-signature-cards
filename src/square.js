@@ -74,9 +74,23 @@ button:focus-visible { outline:2px solid var(--primary-color,#03a9f4); outline-o
 .measure .sub[data-position="2"] { position:absolute; inset-inline-end:-5px; inset-block-end:-6px; height:24px; background:transparent!important; box-shadow:none!important }
 .measure .sub:not([data-position="1"],[data-position="2"]) { position:relative; grid-row:3; justify-self:end }
 .auto { min-height:0; height:100% }
-.auto .body { position:relative; inset:auto; padding:9px; grid-template-rows:36px auto auto }
+.auto .body { position:relative; inset:auto; padding:9px;
+  grid-template-rows:var(--square-header-row,36px) var(--square-value-row,auto) auto }
 .auto.no-icon .body { padding-inline:11px }
-.auto .body:has(.secondary[hidden]):has(.buttons[hidden]) { grid-template-rows:36px auto }
+.auto .body:has(.secondary[hidden]):has(.buttons[hidden]) {
+  grid-template-rows:var(--square-header-row,36px) var(--square-value-row,auto) }
+.compact-header { container-type:inline-size; --square-header-row:minmax(36px,auto);
+  --square-value-row:minmax(calc(var(--signature-value-font-size,28px) * 1.1),auto) }
+.compact-header .body { grid-template-columns:24px minmax(0,1fr); column-gap:5px }
+.compact-header .main-icon { width:24px; height:24px; align-self:center;
+  border-radius:8px; --mdc-icon-size:16px }
+.compact-header .title { white-space:normal; overflow-wrap:anywhere; text-overflow:clip; line-height:1.15 }
+.compact-header .value { display:flex; flex-wrap:wrap; align-items:baseline; align-self:end; gap:0 3px;
+  font-size:min(var(--signature-value-font-size,28px),clamp(20px,calc(31cqw - 10px),28px)) }
+.compact-header .number { min-width:0; white-space:normal; overflow-wrap:anywhere }
+.compact-header .unit { margin-inline-start:0; white-space:nowrap;
+  font-size:min(var(--signature-value-unit-font-size,16px),clamp(12px,13cqw,16px)) }
+.value-right .value { justify-self:right; justify-content:right; text-align:right }
 [hidden] { display:none!important }
 `;
 
@@ -267,6 +281,8 @@ export function renderSquare(root, config, hass) {
   if (max > 0) card.style.setProperty('--progress',Math.max(0,Math.min(100,(numericValue(entity?.state) ?? 0)*100/max))+'%');
   else card.style.removeProperty('--progress');
   card.classList.toggle('auto',config.auto_height === true);
+  card.classList.toggle('compact-header',config.compact_header === true && config.auto_height === true && !illustrated && config.controls !== 'measure');
+  card.classList.toggle('value-right',config.value_alignment === 'right');
   card.classList.toggle('no-hover',config.hover === false);
   card.classList.toggle('multiline',config.multiline === true);
   card.classList.toggle('tint',String(config.color_background).toLowerCase() === 'true');

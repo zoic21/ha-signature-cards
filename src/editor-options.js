@@ -22,6 +22,9 @@ export const options = {
   opacity:number('Opacité','Opacity',0,1,.05),
   color_background:toggle('Teinter le fond','Tint the background'),
   multiline:toggle('Texte sur plusieurs lignes','Wrap text'),
+  compact_header:toggle('En-tête compact','Compact header'),
+  value_alignment:select('Alignement de la valeur','Value alignment',[
+    ['left','À gauche','Left'],['right','À droite','Right']]),
   secondary_bold:toggle('Autoriser le gras dans le texte secondaire','Allow bold secondary text'),
   name_lines:number('Lignes du nom','Name lines',1,2),
   flat_button_padding:number('Marge des commandes sans fond (px)','Flat control padding (px)',0,8),
@@ -117,7 +120,8 @@ export function appearanceFields(kind, config) {
         'name_lines','multiline','secondary_bold','text_value_size','show_spool_color',
         ...(config.compact_mode === 'value' ? ['value_secondary_entity','value_secondary_text'] : [])];
     case 'square':
-      return [...valueAppearance,...iconAppearance,'color_thresholds',...secondary,'art_align','card_only_action','progress_max'];
+      return [...valueAppearance,...iconAppearance,'color_thresholds',...secondary,'art_align','card_only_action','progress_max','value_alignment',
+        ...(config.auto_height === true && config.controls !== 'measure' && !config.illustration && !config.image ? ['compact_header'] : [])];
     case 'thermostat':
     case 'cover':
     case 'humidifier':

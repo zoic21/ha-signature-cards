@@ -71,6 +71,64 @@ async function mountPair(page, width, mode, plain) {
   }, {moduleCode, width, mode});
 }
 
+test('Square keeps full labels and units in compact tiles with right-aligned values', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  await page.setContent('<!doctype html><html lang="fr"><body></body></html>');
+  await page.addScriptTag({path:bundle});
+  const result = await page.evaluate(async () => {
+    const readings = [
+      ['Température','8.7','°C','mdi:thermometer',1],
+      ['Humidité','88','%','mdi:water-percent',0],
+      ['Geiger','110','nSv/h','mdi:radioactive',0],
+    ];
+    const card = document.createElement('signature-square');
+    const slot = document.createElement('div');
+    slot.style.display = 'grid';
+    document.body.append(slot);
+    slot.append(card);
+    const root = card.shadowRoot;
+    const body = () => root.querySelector('.body');
+    const draw = async (data, options) => {
+      const [name,state,unit,icon,precision] = data;
+      const entity = 'sensor.test';
+      card.setConfig({type:'custom:signature-square',entity,name,icon,precision,auto_height:true,...options});
+      card.hass = {connection:{},language:'fr',states:{[entity]:{state,attributes:{unit_of_measurement:unit}}}};
+      await Promise.resolve();
+    };
+    const measurements = [];
+    for (const width of [91,125,190]) {
+      slot.style.width = width + 'px';
+      for (const data of readings) {
+        await draw(data,{compact_header:true,value_alignment:'right'});
+        const title = root.querySelector('.title');
+        const value = root.querySelector('.value').getBoundingClientRect();
+        const number = root.querySelector('.number').getBoundingClientRect();
+        const unit = root.querySelector('.unit').getBoundingClientRect();
+        const titleRange = document.createRange();
+        titleRange.selectNodeContents(title);
+        const titleBox = title.getBoundingClientRect();
+        measurements.push({
+          width, name:title.textContent, icon:root.querySelector('.main-icon').offsetWidth,
+          height:Math.round(root.querySelector('ha-card').getBoundingClientRect().height),
+          labelFits:[...titleRange.getClientRects()].every(rect=>rect.right <= titleBox.right + 1),
+          unitTogether:unit.top < number.bottom && unit.left >= number.right - 1,
+          rightGap:body().getBoundingClientRect().right - value.right - parseFloat(getComputedStyle(body()).paddingRight),
+        });
+      }
+    }
+    await draw(readings[0],{});
+    return {measurements, defaultIcon:root.querySelector('.main-icon').offsetWidth,
+      defaultAlignment:getComputedStyle(root.querySelector('.value')).justifySelf};
+  });
+  assert.equal(result.measurements.length,9);
+  for (const tile of result.measurements) {
+    assert.ok(tile.icon===24 && tile.height===93 && tile.labelFits && tile.unitTogether && Math.abs(tile.rightGap)<1,
+      JSON.stringify(tile));
+  }
+  assert.equal(result.defaultIcon,36);
+  assert.equal(result.defaultAlignment,'start');
+});
+
 test('Square matches Bubble geometry, units and themed atlas across 64 renderings', {skip:!source}, async t => {
   const page = await setup(t);
   for (const width of [142, 180, 328, 600]) {
