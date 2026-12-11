@@ -73,6 +73,39 @@ test('Compact shows the selected option and the humidifier setpoint with one swi
   ]);
 });
 
+test('Compact keeps the charge mode and chevron together before the power reading', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  const mode = 'select.zappi_charge_mode';
+  await page.evaluate(id => {
+    window.mount({type:'custom:signature-compact', entity:'sensor.charge_plan', name:'Plan terminé',
+      sub_buttons:[
+        {type:'select', entity:id, name:'Mode', show_icon:false, show_background:false},
+        {entity:'sensor.charger_power', name:'0,00 kW', show_icon:false, show_state:false}
+      ]});
+    window.state(id,'Eco+',{options:['Fast','Eco','Eco+','Stopped']});
+  }, mode);
+
+  const host = page.locator('signature-compact');
+  const selector = host.locator('.sub.selector');
+  assert.equal(await selector.locator('.caption').textContent(), 'Eco+');
+  for (const width of [320, 740]) {
+    await page.setViewportSize({width,height:350});
+    const layout = await host.locator('.subs').evaluate(subs => {
+      const caption = subs.querySelector('.select-face .caption').getBoundingClientRect();
+      const chevron = subs.querySelector('.chevron').getBoundingClientRect();
+      const power = subs.querySelector('.sub:not(.selector)').getBoundingClientRect();
+      return {offset:(caption.top + caption.bottom - chevron.top - chevron.bottom) / 2,
+        chevronAfterText:chevron.left >= caption.right, powerAfterChevron:power.left >= chevron.right};
+    });
+    assert.ok(Math.abs(layout.offset) < 1, 'Chevron and charge mode should share a line at ' + width + 'px');
+    assert.ok(layout.chevronAfterText && layout.powerAfterChevron);
+  }
+  await selector.locator('select').selectOption('Fast');
+  assert.deepEqual(await page.evaluate(() => window.commands), [
+    {action:'perform-action',perform_action:'select.select_option',target:{entity_id:mode},data:{option:'Fast'}}
+  ]);
+});
+
 test('Compact column selectors fill their button and center their caption through a slotted popup', {skip:!source}, async t => {
   const page = await dashboard(t);
   await page.evaluate(() => {
