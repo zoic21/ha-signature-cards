@@ -32,7 +32,7 @@ export const options = {
   subtitle:template('Libellé secondaire','Subtitle'),
   value_secondary_text:template('Texte sous la valeur','Text below the value'),
   subtitle_position:select('Position du libellé secondaire','Subtitle position',[
-    ['below','Sous la valeur','Below'],['inline','Sur la même ligne','Inline']]),
+    ['below','En dessous','Below'],['inline','Sur la même ligne','Inline']]),
   presence_indicators:toggle('Afficher les avatars et leur point de présence','Show avatars and presence indicators'),
   commands_only:toggle('Afficher uniquement les commandes','Show commands only'),
   sub_button_columns:number('Colonnes de commandes','Control columns',1,12),
@@ -129,7 +129,7 @@ export function appearanceFields(kind, config) {
         return ['show_name','image_url','title','color','icon_color','icon_opacity','hover',...secondary,'hide'];
       }
       return ['show_name','show_state','state','image_url','hover','color','icon_color','icon_opacity','precision',
-        'color_thresholds','title',...(!['strip','room_header'].includes(config.variant) ? ['subtitle'] : []),
+        'color_thresholds','title',...(!['strip','room_header'].includes(config.variant) ? ['subtitle','subtitle_position'] : []),
         ...(config.variant !== 'strip' ? ['title_size'] : []),
         'title_detail','metric_icon','muted',...secondary];
     case 'header':

@@ -30,6 +30,11 @@ button:focus-visible,select:focus-visible,input:focus-visible {outline:2px solid
 .heading-text.has-subtitle {display:grid;gap:2px;min-width:0}
 .heading-text.has-subtitle .name:empty {display:none}
 .panel .subtitle {color:var(--muted);font-size:var(--signature-caption-font-size,12px);line-height:1.25;overflow-wrap:anywhere}
+@container(min-width:330px) {
+  .panel .heading-text.inline-subtitle {display:block}
+  .panel .heading-text.inline-subtitle .name {display:inline;white-space:normal;overflow-wrap:anywhere}
+  .inline-subtitle .name:not(:empty) + .subtitle::before {content:' · '}
+}
 .glyph {width:36px;height:36px;border-radius:var(--signature-icon-border-radius,12px);display:grid;place-items:center;flex:none;--mdc-icon-size:22px}
 .name,.label,.detail,.number,.caption {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .name {font-size:var(--signature-name-font-size,14px);font-weight:var(--signature-font-weight-semibold,600);line-height:1.2}
