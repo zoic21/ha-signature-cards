@@ -1,4 +1,5 @@
-import {numberFormatter} from './number-format.js';
+import {formatMeasurement} from './number-format.js';
+import {stateParts} from './value.js';
 import { bindActions } from './common.js';
 import { applyAlertTint, collectEntityIds, makeAlertBadge, selectAlert } from './alerts.js';
 import { numericValue, resolveAccent } from './appearance.js';
@@ -28,10 +29,7 @@ export function flowMeasurement(hass, config, rawConfig, prefix, fallback) {
     const raw = numericValue(state?.state);
     const number = raw === null ? null : numericValue(raw * (numericValue(prefix === 'primary' ? config.primary_scale : 1) ?? 1));
     if (number !== null) {
-      const precision = (prefix === 'primary' ? config.primary_precision : undefined) ?? hass.entities?.[entity]?.display_precision
-        ?? state.attributes?.suggested_display_precision ?? state.attributes?.display_precision;
-      const digits = Math.floor(bounded(numericValue(precision) ?? 0, 0, 6));
-      value = numberFormatter(hass, digits, digits).format(number);
+      value = number === raw ? stateParts(hass,entity).value : formatMeasurement(hass,number,entity);
       suffix = String(unit ?? state.attributes?.unit_of_measurement ?? '');
     } else {
       const unavailable = !state || ['', 'unknown', 'unavailable', 'NaN', 'Infinity', '-Infinity'].includes(state.state);

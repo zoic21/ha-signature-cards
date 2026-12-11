@@ -8,7 +8,7 @@ const views = {
   setpoint:['Consigne','Setpoint'], modes:['Modes','Modes'], mode:['Mode','Mode'],
   headerActions:['Appui sur l’en-tête','Header actions'], format:['Format de la valeur','Value format'],
   backAppearance:['Retour à l’apparence','Back to appearance'],
-  defaultPrecision:['Décimales par défaut','Default decimal places'], back:['Retour au contenu','Back to content'],
+  back:['Retour au contenu','Back to content'],
   inline:['Sur une ligne','Inline'], stacked:['En liste','List'], dial:['Cadran circulaire','Circular dial'],
   ruler:['Réglette','Ruler'], computed:['Calculé','Computed'],
   toggle:['Basculer','Toggle'], 'more-info':['Plus d’informations','More info'],
@@ -117,9 +117,9 @@ export class ContentEditor {
   }
 
   appearance(main) {
-    const fields = this.kind === 'details' ? ['name','show_name','icon','color','precision','alert_badge']
+    const fields = this.kind === 'details' ? ['name','show_name','icon','color','alert_badge']
       : ['name','icon','color','icon_color','alert_badge'];
-    this.rootForm(main,fields,{precision:this.t('defaultPrecision')});
+    this.rootForm(main,fields);
   }
 
   overview(main) {
@@ -214,9 +214,7 @@ export class ContentEditor {
         this.link(list,() => this.itemTitle(row,this.t('row')+' '+(index+1)),{page:'row',section:s,index},() => {
           const state = this.host._hass.states?.[row.entity];
           const unit = row.unit ?? (!row.attribute && state?.attributes.unit_of_measurement);
-          const precision = row.precision ?? (unit ? this.config.precision ?? 1 : undefined);
-          return [unit,precision == null ? '' : precision+(this.host._language ? ' dp' : ' déc.'),
-            !unit && precision == null ? (row.entity ? row.attribute || this.t('state') : this.actionSummary(row.tap_action)) : ''].filter(Boolean).join(' · ');
+          return unit || (row.entity ? row.attribute || this.t('state') : this.actionSummary(row.tap_action));
         });
       });
       this.add(list,'addReadingRow',() => this.open({page:'row',section:s,index:section.items.length}),'add-row-'+s);
@@ -276,12 +274,12 @@ export class ContentEditor {
     text(node('h4','',format),this.t('format'));
     this.host._form(format,['attribute','state','color'],read,save);
     const numbers = node('div','',format);
-    this.host._form(numbers,['unit','precision','fixed_precision'],read,save);
+    this.host._form(numbers,['unit'],read,save);
     this.updates.push(() => {
       const row = read();
       format.hidden = !row.entity && !row.tap_action && row.state == null && !row.color && !row.attribute;
       numbers.hidden = row.entity?.startsWith('binary_sensor.') && !row.attribute &&
-        row.unit == null && row.precision == null && !row.fixed_precision;
+        row.unit == null;
     });
     this.host._form(main,['tap_action'],read,save);
     this.controls(main,() => group().items,index,write,'add-row-'+section);

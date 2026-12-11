@@ -42,11 +42,19 @@ test('formatting retains HA localization and renders the unit exactly once',() =
   assert.equal(readSecondary(hass,'Niveau stable').text,'Niveau stable');
 });
 
-test('display precision limits decimals without adding them to integers or unavailable states',() => {
-  const hass = {locale:{language:'fr'},states:{...states,'sensor.measure':entity('11.647',{unit_of_measurement:'kWh'})}};
-  assert.deepEqual(stateParts(hass,'sensor.measure',undefined,1),{text:'11,6 kWh',value:'11,6',unit:'kWh',numeric:true});
-  assert.equal(stateParts(hass,'sensor.watts',undefined,1).text,'400 W');
-  assert.equal(stateParts({...hass,formatEntityState:() => 'Indisponible'},'sensor.missing',undefined,1).text,'Indisponible');
+test('readings follow the entity precision, including zero, and retain HA unavailable labels',() => {
+  const hass = {locale:{language:'fr'},entities:{'sensor.measure':{display_precision:1},'sensor.watts':{display_precision:0}},states:{...states,'sensor.measure':entity('11.647',{unit_of_measurement:'kWh'})}};
+  assert.deepEqual(stateParts(hass,'sensor.measure'),{text:'11,6 kWh',value:'11,6',unit:'kWh',numeric:true});
+  assert.equal(stateParts(hass,'sensor.watts').text,'400 W');
+  assert.equal(stateParts({...hass,formatEntityState:() => 'Indisponible'},'sensor.missing').text,'Indisponible');
+});
+
+test('native number parts preserve currency placement and independent attribute units', () => {
+  const hass = {states:{'sensor.measure':entity('12.50',{value:12.5})},
+    formatEntityStateToParts:() => [{type:'unit',value:'$'},{type:'value',value:'12.50'}],
+    formatEntityAttributeValueToParts:() => [{type:'value',value:'12,5'},{type:'literal',value:' '},{type:'unit',value:'%'}]};
+  assert.deepEqual(stateParts(hass,'sensor.measure'),{text:'$12.50',value:'12.50',unit:'$',numeric:true});
+  assert.deepEqual(stateParts(hass,'sensor.measure','value'),{text:'12,5 %',value:'12,5',unit:'%',numeric:true});
 });
 
 test('steppers respect domains, decimal precision, reported bounds and unset target readings',() => {

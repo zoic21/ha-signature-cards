@@ -7,8 +7,6 @@ import {runAction} from './common.js';
 export function mountRange(card, config, host) {
   const {entity, min, max, step = 1, end_value, unit = ''} = config;
   const wrap = node('div','range',card);
-  const color = resolveAccent(config.color,'');
-  if (color) wrap.style.setProperty('--range-accent',color);
   const output = node('output','range-value',wrap);
   const input = node('input','range-input',wrap);
   const error = node('span','range-error',wrap);
@@ -29,7 +27,9 @@ export function mountRange(card, config, host) {
   const matches = (chosen, reported) => domain === 'input_text'
     ? chosen === reported : Number(chosen) === numericValue(reported);
   const chosen = () => end_value != null && Number(input.value) > max ? end_value : input.value;
-  function update(next) {
+  function update(next, options = config) {
+    config = options;
+    wrap.style.setProperty('--range-accent',resolveAccent(config.color,''));
     hass = next;
     const source = hass.states?.[entity];
     const raw = source?.state;

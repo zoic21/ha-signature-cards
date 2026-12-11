@@ -1,4 +1,4 @@
-import {numberFormatter} from './number-format.js';
+import {formatMeasurement, numberFormatter} from './number-format.js';
 import { numericValue } from './appearance.js';
 import { node, text } from './card-dom.js';
 import { bindActions, createIcon, formatState, safeImage } from './common.js';
@@ -367,7 +367,7 @@ function paintResult(view, config, hass, language, french, state, bindInfo) {
   const finish = Number.isFinite(endStamp) && !pastEnd ? null : clockTime(end,hass,language);
   const minutes = pastEnd && endStamp >= startStamp ? Math.round((endStamp - startStamp) / 60_000) : null;
   const elapsed = printerDuration(hass.states?.[config.elapsed_time_entity],language);
-  const planned = stateParts(hass,config.filament_weight_entity,undefined,1);
+  const planned = stateParts(hass,config.filament_weight_entity);
   const values = {
     finish:[finish,config.end_time_entity],
     duration:[elapsed ?? (minutes === null ? null : '≈ ' + formatMinutes(minutes,language)),
@@ -409,7 +409,11 @@ function paintProgress(view, config, hass, language, french, state, bindInfo) {
   view.timings.hidden = view.elapsed.hidden && view.stage.hidden;
   text(view.progressLabel,french ? 'Progression' : 'Progress');
   text(view.remainingLabel,french ? 'Restant' : 'Remaining');
-  text(view.percentage,total === null ? '' : numberFormatter(hass, 0).format(total));
+  let percentage = '';
+  if (total !== null) percentage = total === percent
+    ? stateParts(hass,config.progress_entity).value
+    : formatMeasurement(hass,total,config.progress_entity);
+  text(view.percentage,percentage);
   text(view.time,remaining);
   text(view.eta,(french ? 'Fin à ' : 'Ends at ') + (finished ?? ''));
   text(view.elapsed,(french ? 'Écoulé ' : 'Elapsed ') + (elapsed ?? ''));
@@ -494,7 +498,7 @@ export function renderPrinter(root, config, hass, rawConfig) {
   for (const row of view.rows) {
     const label = french ? row.fr : row.en;
     text(row.label,label);
-    const reading = stateParts(hass,row.id,undefined,row.layer ? 0 : 1);
+    const reading = stateParts(hass,row.id);
     const value = reading.numeric ? reading.value : '—';
     const unit = !row.layer && reading.unit ? ' ' + reading.unit : '';
     text(row.main,value);
@@ -503,7 +507,7 @@ export function renderPrinter(root, config, hass, rawConfig) {
     bindInfo(row.label,row.id ?? row.targetId);
     bindInfo(row.measured,row.id);
     if (row.target) {
-      const target = stateParts(hass,row.targetId,undefined,row.layer ? 0 : 1);
+      const target = stateParts(hass,row.targetId);
       const rawTarget = numericValue(hass.states?.[row.targetId]?.state);
       const chamberOff = row.targetId === config.chamber_target_entity && rawTarget === (target.unit === '°F' ? 32 : 0);
       row.target.hidden = !row.layer && (!activePrintStates.has(state) || !target.numeric || chamberOff);
@@ -519,7 +523,7 @@ export function renderPrinter(root, config, hass, rawConfig) {
     }
   }
   if (view.ams) {
-    const humidity = stateParts(hass,config.ams_humidity_entity,undefined,0);
+    const humidity = stateParts(hass,config.ams_humidity_entity);
     view.ams.humidity.hidden = !config.ams_humidity_entity || !humidity.numeric;
     text(view.ams.humidity,(french ? 'Humidité ' : 'Humidity ') + humidity.text);
     bindInfo(view.ams.humidity,config.ams_humidity_entity);

@@ -1,4 +1,4 @@
-import {numberFormatter} from './number-format.js';
+import {formatMeasurement} from './number-format.js';
 import {roomMeasurementClasses} from './cards.js';
 import {entitySelect} from './entity-select.js';
 import { node as elt, text } from './card-dom.js';
@@ -202,15 +202,17 @@ function customReading(input, unit) {
 }
 function formatStatistic(hass, spec, raw) {
   if (raw === null) return {value:'—', unit:''};
-  const digits = Math.max(0,Math.min(6,Math.trunc(numericValue(spec.decimals) ?? 2)));
-  const value = numberFormatter(hass, digits, digits).format(raw);
+  const [first, second] = spec.statistic_ids ?? [];
+  const singleSource = !second && !spec.subtract_statistic_ids?.length && (spec.operation ?? 'sum') === 'sum'
+    && (spec.factor ?? 1) === 1;
+  const value = formatMeasurement(hass, raw, singleSource ? first : undefined, 2);
   return {value,unit:spec.unit || ''};
 }
 function paintMetric(row, v, item, changes) {
   const {hass} = v;
   let reading;
   if (item.statistics) reading = formatStatistic(hass,item.statistics,statisticResult(statisticSpec(item.statistics),changes));
-  else reading = item.state != null ? customReading(item.state,item.unit) : stateParts(hass,item.entity,item.attribute,item.precision);
+  else reading = item.state != null ? customReading(item.state,item.unit) : stateParts(hass,item.entity,item.attribute);
   const unit = item.unit ?? reading.unit;
   let suffix = unit;
   if (item.cls === 'room-temperature') {

@@ -115,14 +115,15 @@ export function mountReadingSections(card, sections, defaultAction) {
   });
 }
 
-function sectionReading(hass, item, precision) {
+function sectionReading(hass, item) {
   if (item.state != null) return item.state;
   if (!item.entity) return '';
   const entity = hass.states[item.entity];
   const raw = item.attribute ? entity?.attributes[item.attribute] : entity?.state;
   if (raw == null || ['unknown','unavailable'].includes(raw)) return '—';
-  const reading = stateParts(hass, item.entity, item.attribute, item.precision ?? precision, item.fixed_precision);
-  return reading.numeric ? [reading.value, item.unit ?? reading.unit].filter(Boolean).join(' ') : reading.text;
+  const reading = stateParts(hass, item.entity, item.attribute);
+  if (!reading.numeric || item.unit == null) return reading.text;
+  return [reading.value,item.unit].filter(Boolean).join(' ');
 }
 
 export function paintReadingSections(views, config, hass, host) {
@@ -133,7 +134,7 @@ export function paintReadingSections(views, config, hass, host) {
       const item = section.items[itemIndex];
       const state = hass.states[item.entity];
       const label = item.name ?? (item.state == null ? state?.attributes.friendly_name ?? item.entity : '');
-      const caption = sectionReading(hass, item, config.precision ?? 1);
+      const caption = sectionReading(hass, item);
       text(name, label);
       name.hidden = tile || !label;
       text(value, caption);

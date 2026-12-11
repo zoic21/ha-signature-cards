@@ -33,7 +33,6 @@ sub_buttons:
 |---|---|
 | `compact_mode: default` ou `value` | Place l’état sous le nom ou la valeur à droite. `name_lines: 2` autorise deux lignes pour le titre en mode valeur. |
 | `compact_mode: metrics` | Place les sous-boutons de mesure dans un bandeau sous le titre, en deux colonnes par défaut. Le réglage `sub_button_columns` change le nombre de colonnes. Une action d’ouverture sur la tuile affiche un chevron. |
-| `precision: 1` | Affiche l’état numérique de l’entité avec au plus une décimale. Les unités et les états indisponibles suivent le format de Home Assistant. |
 | `value_style` | Affiche la valeur en texte (par défaut), en pastille avec fond (`button`) ou sans fond (`button_flat`). |
 | `icon_rgb: true` | Reprend la couleur de la lumière. Un contour automatique aide à distinguer les couleurs peu contrastées. |
 | `show_spool_color: true` | Affiche la couleur de la bobine à côté du texte secondaire, d’après les attributs `color` et `empty` du capteur AMS. |

@@ -81,6 +81,7 @@ button:focus-visible,select:focus-visible,input:focus-visible { outline:2px soli
 .switch::before,.switch::after { content:''; grid-area:1/1; }
 .switch::before { width:48px; height:28px; border-radius:20px; background:color-mix(in srgb,currentColor 24%,var(--surface)); }
 .switch::after { background:var(--signature-switch-thumb-color,#fff); height:22px; width:22px; border-radius:50%; transform:translateX(-10px); box-shadow:0 1px 3px #0003; }
+.switch:disabled::after { transform:none }
 .switch[aria-checked=true]::before { background:var(--switch-accent,var(--accent)); }
 .switch[aria-checked=true]::after { transform:translateX(10px); }
 /* Keep the reference 128 × 44 control lane in a half-width dashboard tile. */

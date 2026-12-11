@@ -60,7 +60,6 @@ function display(config, key) {
     case 'media_layout': return config.media_layout ?? 'classic';
     case 'mode': return config.mode ?? 'light';
     case 'brightness_style': return config.brightness_style ?? 'solid';
-    case 'precision': return config.precision ?? (['gauge','details'].includes(cardKind(config)) ? 1 : undefined);
     case 'min': case 'max':
       return config[key] ?? (cardKind(config) === 'gauge' ? {min:0,max:100}[key] : undefined);
     case 'threshold_background': return config.background !== false;
@@ -573,7 +572,7 @@ class SignatureCardEditor extends HTMLElement {
         ...(['compact','header'].includes(kind) ? ['opacity'] : []),
         ...(kind === 'compact' ? ['group_name','image_url','width','subtitle','border_color',...(row.type === 'select' ? ['subtitle_position'] : [])] : []),
         ...(kind === 'panel' ? ['active','disabled'] : [])],read,save);
-      this._form(this._details(group,t('formatValue'),key+'format'),['attribute','precision','fixed_precision','numeric_only'],read,save);
+      this._form(this._details(group,t('formatValue'),key+'format'),['attribute','numeric_only'],read,save);
       if (kind === 'header') this._form(this._details(group,t('indicators'),key+'indicators'),
         ['badge_start','badge_end','badge_start_color','badge_end_color','feedback_entity','feedback_seconds','feedback_color'],read,save);
       const thresholds = this._details(group,field('color_thresholds',this._language).label,key+'thresholds');

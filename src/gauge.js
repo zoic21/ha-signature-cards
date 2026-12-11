@@ -132,8 +132,8 @@ function mount(root, config) {
     label, value, unit, lower, upper, gaugeAction, measurements, sections};
 }
 
-function paintReading(target, hass, config, precision) {
-  const reading = stateParts(hass, config.entity, config.attribute, precision, config.fixed_precision);
+function paintReading(target, hass, config) {
+  const reading = stateParts(hass, config.entity, config.attribute);
   text(target.value, reading.numeric ? reading.value : '—');
   const unit = reading.numeric ? config.unit ?? reading.unit : '';
   text(target.unit, unit);
@@ -172,13 +172,13 @@ export function renderGauge(root, config, hass, rawConfig) {
   view.badge.style.setProperty('--badge-tone', resolveAccent(status?.color, 'var(--quiet)'));
   if (view.badge.localName === 'button') bindActions(view.badge, hass, root.host, status.entity ?? config.entity, status);
 
-  const {min = 0, max = 100, precision = 1} = config;
+  const {min = 0, max = 100} = config;
   const raw = config.attribute ? state?.attributes[config.attribute] : state?.state;
   const value = numericValue(raw);
   const fraction = value === null ? null : Math.max(0, Math.min(1, (value - min) / (max - min)));
   view.paintDial(fraction || null);
   text(view.label, label);
-  const unit = paintReading(view, hass, config, precision);
+  const unit = paintReading(view, hass, config);
   const caption = [view.value.textContent, unit].filter(Boolean).join(' ');
   paintMeasureAction(view.gaugeAction, hass, root.host, config.entity, config.value_tap_action, label, caption);
   const boundUnit = config.unit ?? (config.attribute ? '' : state?.attributes.unit_of_measurement ?? '');
@@ -200,7 +200,7 @@ export function renderGauge(root, config, hass, rawConfig) {
     const item = config.information[index];
     const label = item.name || hass.states[item.entity]?.attributes.friendly_name || item.entity;
     text(row.description, label);
-    const unit = paintReading(row, hass, item, item.precision ?? precision);
+    const unit = paintReading(row, hass, item);
     const caption = [row.value.textContent, unit].filter(Boolean).join(' ');
     paintMeasureAction(row.action, hass, root.host, item.entity, item.tap_action, label, caption);
   });

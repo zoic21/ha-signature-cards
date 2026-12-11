@@ -63,14 +63,14 @@ function mountSub(parent, iconBox, opts, host, config, index) {
     const select = entitySelect(host);
     parent.append(select.el);
     select.el.dataset.pinIndex = String(index + 1);
-    select.el.dataset.classes = opts.css_class || '';
-    if (Number.isFinite(opts.width)) select.el.style.maxWidth = opts.width + 'px';
-    select.el.classList.toggle('flat',opts.show_background === false);
-    if (opts.subtitle) {
-      select.face.classList.toggle('inline-subtitle',opts.subtitle_position === 'inline');
-      setText(node('span','sub-detail',select.face),opts.subtitle);
-    }
-    return hass => {
+    const detail = node('span','sub-detail',select.face);
+    return (hass, opts) => {
+      select.el.dataset.classes = opts.css_class || '';
+      select.el.style.maxWidth = Number.isFinite(opts.width) ? opts.width + 'px' : '';
+      select.el.classList.toggle('flat',opts.show_background === false);
+      select.face.classList.toggle('inline-subtitle',!!opts.subtitle && opts.subtitle_position === 'inline');
+      detail.hidden = !opts.subtitle;
+      setText(detail,opts.subtitle);
       select.el.hidden = !matchesVisibility(hass,opts.visibility,id);
       select.update(hass,id,opts.name,false,opts);
     };
@@ -79,32 +79,34 @@ function mountSub(parent, iconBox, opts, host, config, index) {
   const toggle = opts.type === 'switch';
   const metric = config.compact_mode === 'metrics' && !mode && !toggle && !!opts.entity && opts.show_state !== false;
   const sub = node('button',mode ? 'mode-badge' : toggle ? 'switch' : 'sub',mode ? iconBox : parent);
-  sub.dataset.classes = opts.css_class || '';
   sub.dataset.pinIndex = String(index + 1);
-  if (Number.isFinite(opts.width)) sub.style.width = opts.width+'px';
-  const graphic = !toggle && !mode && opts.show_icon !== false && (opts.icon || opts.image || opts.illustration || opts.show_icon === true || (!opts.show_state && !opts.name)) ? node('span','sub-icon',sub) : null;
+  const graphic = !toggle && !mode && opts.show_icon !== false ? node('span','sub-icon',sub) : null;
   const caption = !toggle ? node('span',metric ? 'measurement-label' : 'caption',sub) : null;
   const reading = metric ? node('span','measurement-reading',sub) : null;
   const number = reading && node('span',null,reading);
   const unit = reading && node('span','measurement-unit',reading);
   sub.classList.toggle('measurement',metric);
-  const detail = !toggle && !mode && opts.subtitle ? node('span','sub-detail',sub) : null;
-  if (detail) setText(detail,opts.subtitle);
+  const detail = !toggle && !mode && opts.subtitle != null ? node('span','sub-detail',sub) : null;
   let lastArt;
-  sub.classList.toggle('flat',!!opts && (opts.show_background === false || opts.color_thresholds?.background === false));
   if (toggle) sub.setAttribute('role','switch');
-  return (hass) => {
+  return (hass, opts) => {
     sub.hidden = !matchesVisibility(hass,opts.visibility,id);
     if (sub.hidden) return;
     const entity = hass.states?.[id];
 
+    sub.dataset.classes = opts.css_class || '';
+    sub.style.width = Number.isFinite(opts.width) ? opts.width+'px' : '';
+    sub.classList.toggle('flat',opts.show_background === false || opts.color_thresholds?.background === false);
+    if (detail) { detail.hidden = !opts.subtitle; setText(detail,opts.subtitle); }
+    const showGraphic = graphic && opts.show_icon !== false && !!(opts.icon || opts.image || opts.illustration || opts.show_icon === true || (!opts.show_state && !opts.name));
+    if (graphic) graphic.hidden = !showGraphic;
     let name = opts.name ?? ((opts.show_name || mode || metric) ? entity?.attributes?.friendly_name : '');
     if (mode && !opts.name) name = entity?.state === 'on' ? 'Auto' : entity?.state === 'off' ? ((hass.language || '').startsWith('fr') ? 'Manuel' : 'Manual') : '—';
-    const showState = opts.show_state ?? (!graphic && !name && !toggle);
+    const showState = opts.show_state ?? (!showGraphic && !name && !toggle);
     const visibleName = opts.show_name === false ? '' : name;
     let stateText;
     if (metric) {
-      const reading = stateParts(hass,id,opts.attribute,opts.precision,opts.fixed_precision);
+      const reading = stateParts(hass,id,opts.attribute);
       const unavailable = opts.numeric_only && !reading.numeric;
       stateText = unavailable ? '—' : reading.text;
       setText(caption,visibleName);
@@ -117,14 +119,22 @@ function mountSub(parent, iconBox, opts, host, config, index) {
     const label = String(text || name || entity?.attributes?.friendly_name || id || '—');
     const opacity = numericValue(opts.opacity);
     sub.style.opacity = opacity === null ? '' : String(Math.max(0,Math.min(1,opacity)));
-    if (toggle && opts.color) sub.style.setProperty('--switch-accent',resolveAccent(opts.color,'var(--accent)'));
-    if (!toggle && !mode && opts.color) sub.style.color = resolveAccent(opts.color,'');
-    if (!mode && !toggle && opts.show_background !== false && opts.background) sub.style.backgroundColor = resolveAccent(opts.background,'');
+    if (toggle) sub.style.setProperty('--switch-accent',resolveAccent(opts.color,''));
+    else sub.style.color = resolveAccent(opts.color,'');
+    sub.style.backgroundColor = !toggle && (mode || opts.show_background !== false) ? resolveAccent(opts.background,'') : '';
     sub.style.setProperty('--sub-border',resolveAccent(opts.border_color,'transparent'));
     sub.setAttribute('aria-label',[label,opts.subtitle].filter(Boolean).join(' · ')); sub.title = label;
     if (caption && !metric) setText(caption,mode ? label.charAt(0) : text);
-    if (toggle) sub.setAttribute('aria-checked',String(entity?.state === 'on' || entity?.state === 'locked'));
-    if (graphic) {
+    if (toggle) {
+      sub.disabled = !entity || ['unknown','unavailable'].includes(entity.state);
+      sub.setAttribute('aria-checked',String(entity?.state === 'on' || entity?.state === 'locked'));
+      if (sub.disabled) {
+        const unavailable = (hass.language || '').startsWith('fr') ? 'Indisponible' : 'Unavailable';
+        sub.title = label + ' · ' + unavailable;
+        sub.setAttribute('aria-label',sub.title);
+      }
+    }
+    if (showGraphic) {
       const key = [opts.image,opts.illustration,hass.themes?.darkMode,opts.icon || entity?.attributes?.icon,entity?.attributes?.entity_picture,!!entity];
       if (!lastArt || key.some((part,i) => part !== lastArt[i])) {
         graphic.replaceChildren(createArtwork(hass,id,opts));
@@ -136,16 +146,24 @@ function mountSub(parent, iconBox, opts, host, config, index) {
         if (opts.color_thresholds && opts.color_thresholds.background !== false && opts.show_background !== false) {
           sub.style.backgroundColor = `color-mix(in srgb, ${graphic.style.color} 16%, var(--surface))`;
         }
-      }
+      } else if (graphic.hasAttribute('style')) graphic.removeAttribute('style');
     }
-    if (mode && opts.background) sub.style.backgroundColor = resolveAccent(opts.background,'');
-    if (mode && opts.color) sub.style.color = resolveAccent(opts.color,'');
     const action = (toggle || mode) ? {action:'toggle'} : id ? moreInfo : noAction;
     bindActions(sub,hass,host,id, { ...opts, tap_action:opts.tap_action ?? action });
   };
 }
 
-function mount(root, config) {
+// Only changes in the control layout require a new set of interactive nodes.
+function layoutChanged(before, after) {
+  if (['compact_mode','controls','control_layout','sub_button_layout','sub_buttons_position','sub_button_columns',
+    'text_value_size','show_icon','commands_only','presence_indicators','value_style','value_background'].some(key => before[key] !== after[key])) return true;
+  return (before.sub_buttons ?? []).some((button,i) => {
+    const next = after.sub_buttons[i];
+    return button?.type !== next?.type || button?.group_name !== next?.group_name || button?.show_state !== next?.show_state || button?.show_icon !== next?.show_icon;
+  });
+}
+
+function mount(root, config, rawConfig) {
   const style = node('style'); style.textContent = compactStyles;
   const card = node('ha-card');
   const metricsMode = config.compact_mode === 'metrics';
@@ -186,7 +204,6 @@ function mount(root, config) {
   const range = config.range && mountRange(card,config.range,root.host);
   card.classList.toggle('has-range',!!range);
   const native = mountControls(controls,config,root.host);
-  const entries = (config.sub_buttons ?? []).filter(Boolean);
   const groups = new Map();
   function group(position) {
     if (!position) return subs;
@@ -197,11 +214,12 @@ function mount(root, config) {
     }
     return groups.get(position);
   }
-  const subUpdates = entries.map((opts,index) => mountSub(group(opts.group_name),iconBox,opts,root.host,config,index));
-  const ids = collectEntityIds(config);
+  const subUpdates = (config.sub_buttons ?? []).map((opts,i) => opts && mountSub(group(opts.group_name),iconBox,opts,root.host,config,i));
   let lastArt, badge;
-  const view = {root,config,card,update,dispose() { native.dispose(); range?.dispose(); }};
-  function update(hass) {
+  const view = {root,config,rawConfig,card,update,dispose() { native.dispose(); range?.dispose(); }};
+  function update(hass, config) {
+    view.config = config;
+    const ids = collectEntityIds(config);
     const id = config.entity, entity = hass.states?.[id];
     const kind = controlKind(config);
     const valueMode = config.compact_mode === 'value';
@@ -223,7 +241,7 @@ function mount(root, config) {
     name.hidden = config.show_name === false;
     name.classList.toggle('two-lines',config.name_lines === 2 || !valueMode);
     setText(name,String(primary));
-    let parts = stateParts(hass,id,config.attribute,config.precision);
+    let parts = stateParts(hass,id,config.attribute);
     if (config.state != null) {
       const custom = String(config.state);
       const match = custom.match(/^([−+-]?[\d\s.,]+)\s+([^\d].*)$/);
@@ -269,7 +287,7 @@ function mount(root, config) {
       artwork.setAttribute('aria-label',config.icon_actions.label || primary);
       bindActions(artwork,hass,root.host,id,config.icon_actions);
     }
-    const artworkKey = [!!entity,entity?.attributes?.entity_picture,entity?.attributes?.icon,hass.themes?.darkMode];
+    const artworkKey = [config.icon,config.image,config.illustration,!!entity,entity?.attributes?.entity_picture,entity?.attributes?.icon,hass.themes?.darkMode];
     if (!lastArt || artworkKey.some((key,i) => key !== lastArt[i])) {
       artwork.replaceChildren(createArtwork(hass,id,config)); lastArt = artworkKey;
     }
@@ -285,24 +303,25 @@ function mount(root, config) {
     if (badge) { iconBox.append(badge); iconBox.style.minWidth = artwork.hidden ? '16px' : ''; }
     else iconBox.style.minWidth = '';
     iconBox.hidden = artwork.hidden && !badge;
-    for (const refreshSub of subUpdates) refreshSub(hass);
+    subUpdates.forEach((refreshSub,i) => refreshSub?.(hass,config.sub_buttons[i]));
     for (const lane of groups.values()) lane.hidden = ![...lane.children].some(child => !child.hidden);
     subs.hidden = ![...subs.children].some((item) => !item.hidden);
-    range?.update(hass);
-    native.update(hass); applyAlertTint(card,hass,config,ids);
+    range?.update(hass,config.range);
+    native.update(hass,config); applyAlertTint(card,hass,config,ids);
     if (config.commands_only) setCardVisible(view,!subs.hidden || root.host.editMode || root.host.preview);
   }
   return view;
 }
 
-export function renderCompact(root, config, hass) {
+export function renderCompact(root, config, hass, rawConfig = config) {
   let view = views.get(root);
-  if (!view || view.config !== config || view.card.parentNode !== root) {
+  if (!view || view.rawConfig !== rawConfig || view.card.parentNode !== root ||
+      (view.config !== config && layoutChanged(view.config,config))) {
     const hidden = view?.ownsHidden;
-    view?.dispose(); view = mount(root,config); view.ownsHidden = hidden; views.set(root,view);
+    view?.dispose(); view = mount(root,config,rawConfig); view.ownsHidden = hidden; views.set(root,view);
     if (hidden && !config.commands_only) setCardVisible(view,true);
   }
-  view.update(hass);
+  view.update(hass,config);
 }
 
 export function disposeCompact(root) {

@@ -11,8 +11,6 @@ export const options = {
   show_background:toggle('Afficher le fond','Show background'),
   hover:toggle('Effet au survol','Hover effect'),
   state:template('Valeur personnalisée ou Jinja','Custom value or Jinja'),
-  precision:number('Décimales','Decimal places',0,6),
-  fixed_precision:toggle('Garder les zéros après la virgule','Keep trailing zeros'),
   numeric_only:toggle('Afficher un tiret si la valeur est indisponible','Use a dash for unavailable readings'),
   icon_color:field('Couleur de l’icône','Icon color'),
   background:field('Couleur du fond','Background color'),
@@ -112,7 +110,7 @@ export const options = {
 };
 const iconAppearance = ['show_icon','color','icon_color','icon_opacity','dim_unavailable_icon'];
 const valueAppearance = ['show_name','show_state','state','image_url','hover'];
-const numeric = ['attribute','precision','color_thresholds'];
+const numeric = ['attribute','color_thresholds'];
 const secondary = ['secondary_entity','secondary_text'];
 
 export function appearanceFields(kind, config) {
@@ -138,7 +136,7 @@ export function appearanceFields(kind, config) {
       if (config.entity?.startsWith('media_player.')) {
         return ['show_name','image_url','title','color','icon_color','icon_opacity','hover',...secondary,'hide'];
       }
-      return ['show_name','show_state','state','image_url','hover','color','icon_color','icon_opacity','precision',
+      return ['show_name','show_state','state','image_url','hover','color','icon_color','icon_opacity',
         'color_thresholds','title',...(!['strip','room_header'].includes(config.variant) ? ['subtitle','subtitle_position'] : []),
         ...(config.variant !== 'strip' ? ['title_size'] : []),
         'title_detail','metric_icon','muted',...secondary];

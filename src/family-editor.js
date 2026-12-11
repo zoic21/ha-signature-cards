@@ -180,7 +180,7 @@ export class FamilyEditor extends ContentEditor {
       case 'item': this.itemForm(main); break;
       case 'reading': this.readingForm(main); break;
       case 'gaugeSource':
-        this.rootForm(main,['entity','attribute','unit','precision','label']);
+        this.rootForm(main,['entity','attribute','unit','label']);
         this.host._gaugeBounds(main,read,save); break;
       case 'badge': this.host._nested(main,'badge',read,save,['entity','name','color','tap_action']); break;
       case 'buttonLayout':
@@ -234,7 +234,7 @@ export class FamilyEditor extends ContentEditor {
     const items = () => this.config.information ?? [];
     const read = () => this.draft ?? items()[index] ?? {};
     const write = information => ({...this.config,information});
-    this.host._form(main,['entity','name','attribute','unit','precision','fixed_precision','tap_action'],read,value => {
+    this.host._form(main,['entity','name','attribute','unit','tap_action'],read,value => {
       if (!/^[a-z][a-z0-9_]*\.[a-z0-9_]+$/.test(value.entity ?? '')) {
         this.draft = value; this.host._render(); return;
       }

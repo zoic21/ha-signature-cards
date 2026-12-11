@@ -270,7 +270,7 @@ export function renderSquare(root, config, hass) {
   const name = config.name ?? entity?.attributes?.friendly_name ?? id ?? '';
   const secondaryValue = readSecondary(hass,config.secondary,id);
   const hasSecondary = secondaryValue.text.trim() !== '';
-  const mainValue = config.state == null ? stateParts(hass,id,config.attribute,config.precision) : {value:String(config.state),unit:'',text:String(config.state)};
+  const mainValue = config.state == null ? stateParts(hass,id,config.attribute) : {value:String(config.state),unit:'',text:String(config.state)};
   const units = mainValue.unit;
   const illustration = config.illustration || config.image;
   let illustrated = false;
