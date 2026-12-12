@@ -13,7 +13,7 @@ test('equipment names and card frames follow the same defaults and live theme', 
     const hass = {connection:{}, states:{[entity]:{entity_id:entity, state:'10', attributes:{}}}};
     for (const [kind,config] of [
       ['compact',{entity}], ['room',{}], ['cover',{}], ['gauge',{entity}],
-      ['details',{}], ['printer',{}], ['activities',{items:[{entity, name:'Exemple'}]}],
+      ['details',{}], ['schedule',{}], ['printer',{}], ['activities',{items:[{entity, name:'Exemple'}]}],
     ]) {
       const card = document.createElement('signature-' + kind);
       card.setConfig({type:'custom:' + card.localName, name:'Exemple', ...config});

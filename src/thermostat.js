@@ -9,10 +9,61 @@ import { mountModeBadge } from './mode-badge.js';
 import { mountThermostatClimate } from './thermostat-climate.js';
 import { mountThermostatDial } from './thermostat-dial.js';
 import { thermostatStyles } from './thermostat-styles.js';
+import { profileFields } from './schedule-data.js';
 
 const views = new WeakMap();
 const unavailableStates = new Set(['unavailable', 'unknown']);
 const activeHeating = new Set(['heating', 'preheating']);
+
+function mountScheduleButton(root,row) {
+  const host = root.host;
+  const button = node('button','open-schedule',row);
+  button.append(createIcon('mdi:calendar-clock'));
+  button.setAttribute('aria-haspopup','dialog');
+  let dialog, schedule, config, hass, name;
+  function close() {
+    dialog?.close();
+    dialog?.remove();
+    dialog = schedule = undefined;
+  }
+  function sync() {
+    if (!schedule) return;
+    schedule.preview = host.preview;
+    schedule.editMode = host.editMode;
+    schedule.hass = hass;
+  }
+  button.addEventListener('click', event => {
+    event.stopPropagation();
+    if (dialog) return;
+    dialog = node('dialog','schedule-dialog',root);
+    dialog.setAttribute('aria-label',button.title);
+    schedule = node('signature-schedule',null,dialog);
+    schedule.closeSchedule = close;
+    schedule.setConfig({type:'custom:signature-schedule',entity:config.schedule_entity,
+      climate_entity:config.entity,name,pin:config.pin,
+      ...Object.fromEntries(profileFields.map(key => [key,config[key]]))});
+    sync();
+    const current = dialog;
+    dialog.addEventListener('close',() => { if (dialog === current) close(); });
+    dialog.addEventListener('click',event => {
+      event.stopPropagation();
+      if (event.target !== current) return;
+      const rect = current.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) close();
+    });
+    dialog.addEventListener('keydown',event => event.stopPropagation());
+    dialog.showModal();
+  });
+  return {close,update(next,resolved,title,french) {
+    if (hass && hass.user?.id !== next.user?.id) close();
+    hass = next;
+    config = resolved;
+    name = title;
+    button.title = (french ? 'Ouvrir le planning' : 'Open schedule') + ' · ' + name;
+    button.setAttribute('aria-label',button.title);
+    sync();
+  }};
+}
 
 function mount(root, config, rawConfig) {
   const host = root.host;
@@ -28,6 +79,7 @@ function mount(root, config, rawConfig) {
   const icon = createIcon('mdi:radiator');
   node('span', 'icon', iconBox).append(icon);
   const updateModeBadge = mountModeBadge(row, iconBox, host, config.mode_badge?.tap_action);
+  const schedule = config.schedule_entity ? mountScheduleButton(root,row) : null;
   const isDial = config.variant === 'dial';
   const body = isDial ? node('div', 'dial-controls', card) : card;
   const dial = isDial ? mountThermostatDial(body, stopEditing) : null;
@@ -137,6 +189,7 @@ function mount(root, config, rawConfig) {
     reported = available && supportsSingleTarget(entity) ? numericValue(attrs.temperature) : null;
 
     const name = String(config.name || attrs.friendly_name || id || 'Thermostat');
+    schedule?.update(hass, config, name, french);
     text(label, name);
     heading.disabled = !id;
     heading.setAttribute('aria-label', name);
@@ -190,6 +243,7 @@ function mount(root, config, rawConfig) {
   }
 
   return {rawConfig, isDial, card, update, dispose() {
+    schedule?.close();
     cancelPending();
     climate?.dispose();
   }};
