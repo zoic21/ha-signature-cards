@@ -1,6 +1,6 @@
 import {entitySelect} from './entity-select.js';
-import { node, setCardVisible, text as setText } from './card-dom.js';
-import { bindActions, collectEntityIds, createArtwork, createIcon, makeAlertBadge } from './common.js';
+import { node, setCardVisible, text as setText, secondaryText } from './card-dom.js';
+import { bindActions, collectEntityIds, updateArtwork, createIcon, makeAlertBadge } from './common.js';
 import { applyAlertTint } from './alerts.js';
 import { applyIndicatorStyle, lightRgb, needsRgbOutline, numericValue, resolveAccent } from './appearance.js';
 import { stateParts, readSecondary, subButtonReading } from './value.js';
@@ -53,15 +53,12 @@ function compactReading(hass, config) {
   return {text,value:match ? match[1].trim() : text,unit:match?.[2] || '',numeric:numericValue(text) !== null || !!match};
 }
 
-function secondaryText(element, text, bold) {
-  if (!bold || !text.includes('**')) { setText(element, text); return; }
-  if (element.dataset.boldText === text && element.querySelector('strong')) return;
-  element.dataset.boldText = text;
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
-  element.replaceChildren(...parts.map((part) => {
-    if (!part.startsWith('**') || !part.endsWith('**')) return document.createTextNode(part);
-    const strong = node('strong'); strong.textContent = part.slice(2,-2); return strong;
-  }));
+function updateDetail(button, hass, host, detail, bold = false) {
+  button.hidden = !detail.text;
+  button.classList.toggle('action',!!detail.entity);
+  button.tabIndex = detail.entity ? 0 : -1;
+  if (detail.entity) bindActions(button,hass,host,detail.entity,{tap_action:moreInfo});
+  secondaryText(button,detail.text,bold,/\*\*([^*]+)\*\*/g);
 }
 
 function mountSub(parent, iconBox, opts, host, config, index) {
@@ -94,7 +91,6 @@ function mountSub(parent, iconBox, opts, host, config, index) {
   const unit = reading && node('span','measurement-unit',reading);
   sub.classList.toggle('measurement',metric);
   const detail = !toggle && !mode && opts.subtitle != null ? node('span','sub-detail',sub) : null;
-  let lastArt;
   if (toggle) sub.setAttribute('role','switch');
   return (hass, opts) => {
     sub.hidden = !matchesVisibility(hass,opts.visibility,id);
@@ -142,12 +138,7 @@ function mountSub(parent, iconBox, opts, host, config, index) {
       }
     }
     if (showGraphic) {
-      const key = [opts.image,opts.illustration,hass.themes?.darkMode,opts.icon || entity?.attributes?.icon,entity?.attributes?.entity_picture,!!entity];
-      if (!lastArt || key.some((part,i) => part !== lastArt[i])) {
-        graphic.replaceChildren(createArtwork(hass,id,opts));
-        lastArt = key;
-      }
-      if (graphic.firstChild?.localName === 'ha-state-icon') { graphic.firstChild.hass = hass; graphic.firstChild.stateObj = entity; }
+      updateArtwork(graphic,hass,id,opts);
       if (opts.color || opts.icon_color || opts.color_thresholds) {
         applyIndicatorStyle(graphic, { ...opts, show_background:false },hass,id);
         if (opts.color_thresholds && opts.color_thresholds.background !== false && opts.show_background !== false) {
@@ -222,7 +213,7 @@ function mount(root, config, rawConfig) {
     return groups.get(position);
   }
   const subUpdates = (config.sub_buttons ?? []).map((opts,i) => opts && mountSub(group(opts.group_name),iconBox,opts,root.host,config,i));
-  let lastArt, badge;
+  let badge;
   const view = {root,config,rawConfig,card,update,dispose() { native.dispose(); range?.dispose(); }};
   function update(hass, config) {
     view.config = config;
@@ -256,14 +247,7 @@ function mount(root, config, rawConfig) {
       value.classList.toggle('textual',!parts.numeric && !/^\d+:\d\d(:\d\d)?$/.test(parts.value));
       if (id) { bindActions(value,hass,root.host,id,{tap_action:moreInfo}); value.setAttribute('aria-label',`${primary} · ${parts.text}`); }
       setText(reading,parts.value); setText(unit,parts.unit); unit.hidden = !parts.unit;
-      if (valueStack) {
-        const {text,entity} = readSecondary(hass,config.value_secondary,id);
-        valueDetail.hidden = !text;
-        valueDetail.classList.toggle('action',!!entity);
-        valueDetail.tabIndex = entity ? 0 : -1;
-        if (entity) bindActions(valueDetail,hass,root.host,entity,{tap_action:moreInfo});
-        setText(valueDetail,text);
-      }
+      if (valueStack) updateDetail(valueDetail,hass,root.host,readSecondary(hass,config.value_secondary,id));
     }
     const detail = readSecondary(hass,config.secondary,id);
     if (config.secondary == null && !valueMode && config.show_state !== false && (id || config.state != null)) {
@@ -271,12 +255,8 @@ function mount(root, config, rawConfig) {
         ? [entity.attributes.media_title,entity.attributes.media_artist].filter(Boolean).join(' · ')
         : String(config.state ?? stateParts(hass,id,config.attribute).text);
     }
-    secondary.hidden = !detail.text;
     secondary.classList.toggle('multiline',config.multiline === true || (valueMode && config.secondary != null && config.multiline !== false));
-    secondary.classList.toggle('action',!!detail.entity);
-    secondary.tabIndex = detail.entity ? 0 : -1;
-    if (detail.entity) bindActions(secondary,hass,root.host,detail.entity,{tap_action:moreInfo});
-    secondaryText(secondary,detail.text,config.secondary_bold);
+    updateDetail(secondary,hass,root.host,detail,config.secondary_bold);
     const colorAttribute = config.show_spool_color ? 'color' : config.secondary_swatch_attribute;
     const emptyAttribute = config.show_spool_color ? 'empty' : config.secondary_swatch_empty_attribute;
     const swatch = entity?.attributes?.[colorAttribute];
@@ -293,11 +273,7 @@ function mount(root, config, rawConfig) {
       artwork.setAttribute('aria-label',config.icon_actions.label || primary);
       bindActions(artwork,hass,root.host,id,config.icon_actions);
     }
-    const artworkKey = [config.icon,config.image,config.illustration,!!entity,entity?.attributes?.entity_picture,entity?.attributes?.icon,hass.themes?.darkMode];
-    if (!lastArt || artworkKey.some((key,i) => key !== lastArt[i])) {
-      artwork.replaceChildren(createArtwork(hass,id,config)); lastArt = artworkKey;
-    }
-    if (artwork.firstChild?.localName === 'ha-state-icon') { artwork.firstChild.hass = hass; artwork.firstChild.stateObj = entity; }
+    updateArtwork(artwork,hass,id,config);
     const rgb = config.icon_rgb && lightRgb(entity);
     const color = rgb ? 'rgb(' + rgb.join(', ') + ')' : undefined;
     applyIndicatorStyle(artwork,color ? {...config,color,icon_color:color} : compactIconOptions(config,entity,kind),hass,id);

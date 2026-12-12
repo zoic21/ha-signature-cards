@@ -1,9 +1,9 @@
 import {formatMeasurement} from './number-format.js';
 import {roomMeasurementClasses} from './cards.js';
 import {entitySelect} from './entity-select.js';
-import { node as elt, text } from './card-dom.js';
+import { node as elt, text, secondaryText } from './card-dom.js';
 import {mediaPosition, mediaClock, watchPlayback} from './media-time.js';
-import {bindActions, createArtwork, createIcon, formatState, runAction} from './common.js';
+import {bindActions, updateArtwork, createIcon, formatState, runAction} from './common.js';
 import {applyIconContrast, applyIndicatorStyle, numericValue, resolveAccent} from './appearance.js';
 import {collectEntityIds, makeAlertBadge, applyAlertTint} from './alerts.js';
 import {mountControls} from './compact-controls.js';
@@ -13,23 +13,13 @@ import {dayStart, getDailyChanges, statisticResult, statisticSpec} from './panel
 import {tileStyles} from './tiles-style.js';
 
 const views = new WeakMap();
+const emphasis = /\*\*(.+?)\*\*/g;
 const more = {action:'more-info'};
 const none = {action:'none'};
 const yes = value => value === true || value === 'true';
 const isOff = state => ['off','idle','standby','closed','unknown','unavailable'].includes(state);
 const validEntity = id => typeof id === 'string' && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(id);
 
-function rich(e, value, bold) {
-  value = String(value ?? '');
-  if (e._value === value && e._bold === bold) return;
-  e._value = value;
-  e._bold = bold;
-  if (!bold) { text(e,value); return; }
-  e.replaceChildren(...value.split(/\*\*(.+?)\*\*/g).map((part,i) => {
-    if (!(i % 2)) return document.createTextNode(part);
-    const strong = elt('strong'); strong.textContent = part; return strong;
-  }));
-}
 function actions(e, v, entity, options, fallback) {
   const tap = options?.tap_action ?? fallback;
   e.disabled = (!tap || tap.action === 'none') && !options?.hold_action && !options?.double_tap_action;
@@ -101,18 +91,6 @@ export function mediaReading(hass, config) {
   return {active:!!active, title, detail};
 }
 
-function art(box, hass, entity, options) {
-  const state = hass.states[entity];
-  const key = JSON.stringify([entity,options.icon,options.image,options.illustration,hass.themes?.darkMode,state?.attributes?.icon,state?.attributes?.entity_picture]);
-  if (key !== box._artKey) {
-    box._artKey = key;
-    box.replaceChildren(createArtwork(hass,entity,options));
-  }
-  if (box.firstChild?.localName === 'ha-state-icon') {
-    box.firstChild.hass = hass;
-    box.firstChild.stateObj = state;
-  }
-}
 function createView(root) {
   const style = elt('style'); style.textContent = tileStyles;
   const card = elt('ha-card'), surface = elt('button','surface',card), body = elt('div','body',card);
@@ -165,7 +143,7 @@ function header(v, title, glyph, subtitle) {
   v.titleDetail.hidden = !c.title_detail;
   v.glyph.hidden = !glyph;
   if (glyph) {
-    art(v.glyph,hass,c.entity,{icon:c.icon});
+    updateArtwork(v.glyph,hass,c.entity,{icon:c.icon});
     applyIndicatorStyle(v.glyph,c,hass,c.entity);
   }
   v.header.hidden = !title && !subtitle && !glyph && v.badges.hidden;
@@ -173,8 +151,7 @@ function header(v, title, glyph, subtitle) {
 function scaledArt(v, options, visible) {
   const {hass,config:c} = v;
   if (visible) {
-    art(v.artInner,hass,c.entity,options);
-    const artwork = v.artInner.firstChild;
+    const artwork = updateArtwork(v.artInner,hass,c.entity,options);
     visible = artwork?.dataset.artwork && artwork.dataset.artwork !== 'empty';
   }
   v.artwork.hidden = !visible;
@@ -233,7 +210,7 @@ function paintMetric(row, v, item, changes) {
     const parts = formatStatistic(hass,item.secondary_statistics,statisticResult(statisticSpec(item.secondary_statistics),row.secondaryValid ? changes : null));
     secondary.text = [parts.value,parts.unit].filter(Boolean).join(' ');
   }
-  rich(row.detail,secondary.text,v.config.secondary_bold);
+  secondaryText(row.detail,secondary.text,v.config.secondary_bold,emphasis);
   row.detail.hidden = !secondary.text;
   actions(row.detail,v,secondary.entity || item.entity,{},secondary.entity ? more : infoAction);
   if (item.index) { row.value.dataset.pinIndex = item.index; row.detail.dataset.pinIndex = item.index; }
@@ -368,7 +345,7 @@ function updateSub(entry, v, item) {
   if (!badge && (item.show_state || item.attribute)) label.push(subButtonReading(hass,item.entity,item));
   text(entry.caption,label.join(' ')); entry.caption.hidden = !label.length;
   entry.glyph.hidden = item.show_icon === false;
-  art(entry.glyph,hass,item.entity,{icon:item.icon});
+  updateArtwork(entry.glyph,hass,item.entity,{icon:item.icon});
   const autoColor = checked && state?.attributes?.rgb_color;
   const rgb = Array.isArray(autoColor) && autoColor.length === 3 && autoColor.every(Number.isFinite) ? 'rgb(' + autoColor.join(',') + ')' : undefined;
   const accent = item.color || rgb || (checked ? v.config.color : 'var(--secondary-text-color)');
@@ -446,7 +423,7 @@ export function renderRoom(root, config, hass) {
   v.artButton.hidden = true;
   updateMetrics(v,plan.metrics);
   const details = readSecondary(hass, config.secondary, config.entity);
-  rich(v.detail,details.text,config.secondary_bold);
+  secondaryText(v.detail,details.text,config.secondary_bold,emphasis);
   v.detail.hidden = !details.text;
   actions(v.detail,v,details.entity,{},details.entity ? more : none);
   const inHeader = config.room_measures_position === 'header' && !plan.illustrated && !details.text && !plan.metrics.some(m => m.cls === 'state');

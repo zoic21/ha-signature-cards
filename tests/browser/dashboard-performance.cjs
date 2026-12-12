@@ -159,3 +159,49 @@ test('Compact formats only visible native readings, including after state change
     calls:2,readings:['','','Session','Libre',['15','kW'],value+' W',[value,'W']],
   })));
 });
+
+test('shared artwork and emphasis follow templates and theme without losing detail actions', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  await page.route('https://images.test/**', route => route.fulfill({
+    contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>',
+  }));
+  await loadBundle(page);
+  const results = await page.evaluate(async () => {
+    const id = 'sensor.test', other = 'sensor.other';
+    const targets = [], callbacks = [];
+    const connection = {subscribeMessage(cb) { callbacks.push(cb); return Promise.resolve(() => {}); }};
+    document.addEventListener('hass-action', e => targets.push(e.detail.config.entity));
+    const cards = ['compact','square','panel','room'].map(kind => {
+      const el = document.createElement('signature-'+kind);
+      el.setConfig({type:'custom:signature-'+kind,entity:id,secondary_bold:true,
+        secondary:{entity:other,text:'{{ states(entity) }}'},
+        illustration:{image:'https://images.test/day.svg',image_dark:'https://images.test/night.svg'}});
+      document.body.append(el);
+      return el;
+    });
+    const read = async (state,darkMode) => {
+      const states = {[id]:{entity_id:id,state,attributes:{}},[other]:{entity_id:other,state:'1',attributes:{}}};
+      for (const card of cards) card.hass = {connection,states,themes:{darkMode}};
+      await new Promise(requestAnimationFrame);
+    };
+    const send = async result => {
+      for (const cb of callbacks) cb({result});
+      await new Promise(requestAnimationFrame);
+    };
+    const images = () => cards.map(c => c.shadowRoot.querySelector('img'));
+    await read('1',false);
+    const original = images();
+    await send('**First** <i>label</i>');
+    const buttons = cards.map(c => c.shadowRoot.querySelector('strong').closest('button'));
+    for (const button of buttons) button.click();
+    const safe = buttons.every(b => b.querySelector('strong').textContent === 'First'
+      && !b.querySelector('i') && b.textContent === 'First <i>label</i>');
+    await read('2',false);
+    await send('Second');
+    const stable = images().every((img,i) => img && img === original[i]);
+    const plain = buttons.every(b => !b.querySelector('strong') && b.textContent === 'Second');
+    await read('3',true);
+    return {safe,stable,plain,targets,dark:images().every(img => img?.src === 'https://images.test/night.svg')};
+  });
+  assert.deepEqual(results,{safe:true,stable:true,plain:true,targets:Array(4).fill('sensor.other'),dark:true});
+});

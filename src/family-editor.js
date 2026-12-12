@@ -1,6 +1,6 @@
 import {ContentEditor} from './content-editor.js';
 import {node, text} from './card-dom.js';
-import {appearanceFields} from './editor-options.js';
+import {appearanceFields, actionFields} from './editor-options.js';
 import {equipmentFields} from './equipment-fields.js';
 import {dataSections} from './data-editor.js';
 import {roomMeasurementKey} from './tiles.js';
@@ -22,7 +22,7 @@ const entityLabels = {
 const compactOptions = {
   range:['entity','min','max','step','unit','label','end_value','color'],
   fill:['enabled','reference_entity','max'],
-  icon_actions:['label','tap_action','hold_action','double_tap_action'],
+  icon_actions:['label',...actionFields],
 };
 const iconFields = new Set(['show_icon','icon_color','icon_opacity','dim_unavailable_icon','color','icon_rgb',
   'color_background','border_color','metric_icon']);
@@ -200,7 +200,7 @@ export class FamilyEditor extends ContentEditor {
         if (this.items.filter(item => roomMeasurementKey(item) === key).length > 1) {
           text(node('h4','',group),this.itemTitle(entry,this.t(key)+' '+(index+1)));
         }
-        this.host._form(group,['show_state','icon','tap_action','hold_action','double_tap_action'],read,value => {
+        this.host._form(group,['show_state','icon',...actionFields],read,value => {
           const sub_buttons = [...this.items];
           sub_buttons[index] = value;
           this.host._emit({...this.config,sub_buttons});
@@ -212,17 +212,11 @@ export class FamilyEditor extends ContentEditor {
   itemForm(main) {
     const {index} = this.route;
     const write = items => ({...this.config,[this.listKey]:items});
-    const save = value => {
-      if ((this.kind === 'activities' && !value.entity) || (this.sceneGrid && !/^scene\.[a-z0-9_]+$/.test(value.entity))) {
-        this.draft = value; this.host._render(); return;
-      }
-      this.draft = undefined;
-      const items = [...this.items];
-      items[index] = value;
-      this.host._emit(write(items));
-    };
+    const save = this.entrySaver(() => this.items,write,value =>
+      (!this.sceneGrid || /^scene\.[a-z0-9_]+$/.test(value.entity)) &&
+      (this.kind !== 'activities' || !!value.entity));
     if (this.sceneGrid) {
-      this.host._form(main,['entity','name','palette','tap_action','hold_action','double_tap_action'],() => this.item,save);
+      this.host._form(main,['entity','name','palette',...actionFields],() => this.item,save);
     } else {
       this.host._itemFields(main,this.kind,() => this.item,save);
     }
@@ -234,14 +228,8 @@ export class FamilyEditor extends ContentEditor {
     const items = () => this.config.information ?? [];
     const read = () => this.draft ?? items()[index] ?? {};
     const write = information => ({...this.config,information});
-    this.host._form(main,['entity','name','attribute','unit','tap_action'],read,value => {
-      if (!/^[a-z][a-z0-9_]*\.[a-z0-9_]+$/.test(value.entity ?? '')) {
-        this.draft = value; this.host._render(); return;
-      }
-      this.draft = undefined;
-      const entries = [...items()]; entries[index] = value;
-      this.host._emit(write(entries));
-    });
+    const save = this.entrySaver(items,write,value => /^[a-z][a-z0-9_]*\.[a-z0-9_]+$/.test(value.entity ?? ''));
+    this.host._form(main,['entity','name','attribute','unit','tap_action'],read,save);
     this.controls(main,items,index,write,'add-reading');
   }
 }

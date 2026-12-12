@@ -5,6 +5,7 @@ const block = (fr,en) => field(fr,en,{object:{}});
 const source = (fr,en) => field(fr,en,{entity:{}});
 const template = (fr,en) => field(fr,en,{text:{multiline:true}});
 const select = (fr,en,options) => ({fr,en,options});
+export const actionFields = ['tap_action','hold_action','double_tap_action'];
 export const options = {
   show_name:toggle('Afficher le nom','Show name'),
   show_icon:toggle('Afficher l’icône','Show icon'),

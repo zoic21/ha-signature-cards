@@ -1,7 +1,7 @@
 import { cardStyle } from './card-style.js';
 import { node, setCardVisible, text } from './card-dom.js';
 import {isMediaPlaying, mediaPosition, mediaClock, watchPlayback} from './media-time.js';
-import { bindActions, collectEntityIds, createArtwork, createIcon, formatState, makeAlertBadge, runAction } from "./common.js";
+import { bindActions, collectEntityIds, updateArtwork, createIcon, formatState, makeAlertBadge, runAction } from "./common.js";
 import { activityAlertPolicy, alertSourceIds, applyAlertTint } from "./alerts.js";
 import { readSecondary, sameFormatters } from "./value.js";
 import { matchesVisibility } from "./visibility.js";
@@ -222,18 +222,7 @@ function updateRow(row, item, config, hass, labels) {
   row.main.disabled = item.tap_action != null && noAction(item.tap_action) &&
     noAction(item.hold_action) && noAction(item.double_tap_action);
   bindActions(row.main, hass, row.host, item.entity, item);
-  const artKey = JSON.stringify([item.entity, item.illustration || item.image, item.icon,
-    entity?.attributes?.entity_picture, entity?.attributes?.icon, hass.themes?.darkMode, !!entity]);
-  if (row.artKey !== artKey) {
-    const art = createArtwork(hass, item.entity, item);
-    if (row.artwork) row.artwork.replaceWith(art);
-    else row.art.append(art);
-    row.artwork = art;
-    row.artKey = artKey;
-  } else if (row.artwork.localName === "ha-state-icon") {
-    row.artwork.hass = hass;
-    row.artwork.stateObj = entity;
-  }
+  updateArtwork(row.art, hass, item.entity, item);
   if (policyChanged) {
     row.policyParent = config;
     row.policyItem = item;

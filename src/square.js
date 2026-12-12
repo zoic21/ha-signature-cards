@@ -1,5 +1,6 @@
+import { text, secondaryText } from './card-dom.js';
 import { cardStyle } from './card-style.js';
-import { bindActions, collectEntityIds, createArtwork, makeAlertBadge } from './common.js';
+import { bindActions, collectEntityIds, updateArtwork, makeAlertBadge } from './common.js';
 import { applyAlertTint } from './alerts.js';
 import { applyIndicatorStyle, numericValue, resolveAccent } from './appearance.js';
 import { readSecondary, stateParts, subButtonReading } from './value.js';
@@ -145,40 +146,6 @@ function viewFor(root) {
   return result;
 }
 
-function text(element, value) {
-  const next = value == null ? '' : String(value);
-  if (element.textContent !== next) element.textContent = next;
-}
-
-function secondaryText(element, value, bold) {
-  if (element._signatureText === value && element._signatureBold === bold) return;
-  element._signatureText = value;
-  element._signatureBold = bold;
-  const parts = bold ? String(value).split(/(\*\*[^*\n]+\*\*)/g) : [String(value)];
-  const result = parts.map((part, i) => {
-    if (i % 2 === 0) return document.createTextNode(part);
-    const strong = document.createElement('strong');
-    strong.textContent = part.slice(2, -2);
-    return strong;
-  });
-  element.replaceChildren(...result);
-}
-
-function setArtwork(wrapper, hass, entity, config) {
-  // Update stateful HA icons on the existing element. Do not reload the same artwork on each state change.
-  const key = JSON.stringify([entity, config.icon, config.image, config.illustration, hass.themes?.darkMode, hass.states?.[entity]?.attributes?.entity_picture, hass.states?.[entity]?.attributes?.icon, !!hass.states?.[entity]]);
-  if (wrapper._signatureArt !== key) {
-    wrapper.replaceChildren(createArtwork(hass, entity, config));
-    wrapper._signatureArt = key;
-  }
-  const image = wrapper.firstElementChild;
-  if (image?.localName === 'ha-state-icon') {
-    image.hass = hass;
-    image.stateObj = hass.states?.[entity];
-  }
-  return image;
-}
-
 export function squareSubButtons(config) {
   return (config.sub_buttons ?? []).flatMap((button,index) =>
     button ? [{...button,entity:button.entity || config.entity,index}] : []);
@@ -245,7 +212,7 @@ function updateSubButtons(view, root, config, hass) {
       element.removeAttribute('aria-checked');
     }
     icon.hidden = button.show_icon === false || isSwitch;
-    if (!icon.hidden) setArtwork(icon,hass,button.entity,{icon:button.icon});
+    if (!icon.hidden) updateArtwork(icon,hass,button.entity,{icon:button.icon});
     applyIndicatorStyle(element,{...button,color:button.color ?? config.color},hass,button.entity);
     const alert = makeAlertBadge(hass,config,button.entity ? [button.entity] : []);
     badge.replaceChildren(...(alert ? [alert] : []));
@@ -275,14 +242,14 @@ export function renderSquare(root, config, hass) {
   const illustration = config.illustration || config.image;
   let illustrated = false;
   if (illustration) {
-    const result = setArtwork(art,hass,id,config);
+    const result = updateArtwork(art,hass,id,config);
     illustrated = !!result && (result.localName === 'img' || !!result.querySelector('img'));
   }
   art.toggleAttribute('hidden', !illustrated);
   // A standalone image already identifies the tile. Explicit show_icon retains both.
   icon.toggleAttribute('hidden', config.show_icon === false || (config.show_icon !== true && !!illustration));
   if (!icon.hidden) {
-    setArtwork(icon,hass,id,{icon:config.icon});
+    updateArtwork(icon,hass,id,{icon:config.icon});
     applyIndicatorStyle(icon,config,hass,id);
   }
   card.classList.toggle('no-icon',icon.hidden);

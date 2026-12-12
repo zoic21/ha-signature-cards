@@ -1,3 +1,4 @@
+import {actionFields} from './editor-options.js';
 import {node, text} from './card-dom.js';
 import {cards, validSectionItem} from './cards.js';
 import {createIcon} from './common.js';
@@ -138,7 +139,7 @@ export class ContentEditor {
       case 'modes': this.rootForm(main,['mode_entity','mode_state']); break;
       case 'setpoint': this.rootForm(main,['entity',variants,'climate_controls'],{entity:'Thermostat'}); break;
       case 'actions': case 'headerActions':
-        this.rootForm(main,['tap_action','hold_action','double_tap_action',
+        this.rootForm(main,[...actionFields,
           ...(['panel','gauge'].includes(this.kind) ? ['value_tap_action'] : [])]);
         break;
       case 'mode_badge': {
@@ -262,16 +263,27 @@ export class ContentEditor {
     this.controls(main,() => this.sections,section,items => ({...this.config,sections:items}),'add-section');
   }
 
+  // Read the latest list on save, including edits echoed by Home Assistant.
+  // Keep incomplete entries local until they are valid card configuration.
+  entrySaver(items, write, valid) {
+    const {index} = this.route;
+    return value => {
+      if (!valid(value)) {
+        this.draft = value;
+        this.host._render();
+        return;
+      }
+      this.draft = undefined;
+      this.host._emit(write(replaceAt(items(),index,value)));
+    };
+  }
+
   rowForm(main) {
     const {section,index} = this.route;
     const group = () => this.sections[section];
     const read = () => this.draft ?? group().items[index] ?? {};
     const write = items => this.withSection({...group(),items});
-    const save = value => {
-      if (!validSectionItem(value)) { this.draft = value; this.host._render(); return; }
-      this.draft = undefined;
-      this.host._emit(write(replaceAt(group().items,index,value)));
-    };
+    const save = this.entrySaver(() => group().items,write,validSectionItem);
     this.host._form(main,['entity','name'],read,save);
     const format = node('div','',main);
     text(node('h4','',format),this.t('format'));
@@ -292,15 +304,9 @@ export class ContentEditor {
     const {index} = this.route;
     const read = () => this.draft ?? this.modes[index] ?? {};
     const write = items => ({...this.config,mode_buttons:items});
-    this.host._form(main,['name','state','tap_action'],read,value => {
-      if (index === this.modes.length && !(value.name && value.state != null && value.tap_action)) {
-        this.draft = value;
-        this.host._render();
-        return;
-      }
-      this.draft = undefined;
-      this.host._emit(write(replaceAt(this.modes,index,value)));
-    },{state:this.t('mode_value')});
+    const save = this.entrySaver(() => this.modes,write,value =>
+      index !== this.modes.length || (value.name && value.state != null && value.tap_action));
+    this.host._form(main,['name','state','tap_action'],read,save,{state:this.t('mode_value')});
     this.controls(main,() => this.modes,index,write,'add-mode');
   }
 

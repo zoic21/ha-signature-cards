@@ -32,22 +32,36 @@ function channels(color) {
   return result.every((component) => component <= 255) ? result.map(Math.round) : null;
 }
 
+// Reuse parsed stops until the editor or a template supplies a different scale.
+const preparedScales = new WeakMap();
+function prepareStops(values) {
+  const cached = preparedScales.get(values);
+  if (cached && cached.source.length === values.length &&
+      cached.source.every((p,i) => p.value === values[i]?.value && p.color === values[i]?.color)) return cached.stops;
+  const source = [], stops = [];
+  for (const point of values) {
+    const value = point?.value, color = point?.color;
+    source.push({value,color});
+    const at = numericValue(value);
+    const rgb = channels(color);
+    if (at !== null && rgb) stops.push({ at, rgb });
+  }
+  stops.sort((left, right) => left.at - right.at);
+  preparedScales.set(values, {source,stops});
+  return stops;
+}
+
 /** A valid scale with a missing reading deliberately paints a neutral indicator. */
 export function thresholdColor(scale, value) {
   if (scale?.enabled === false || !Array.isArray(scale?.values)) return null;
-  const stops = [];
-  for (const point of scale.values) {
-    const at = numericValue(point?.value);
-    const rgb = channels(point?.color);
-    if (at !== null && rgb) stops.push({ at, rgb });
-  }
+  const stops = prepareStops(scale.values);
   if (!stops.length) return null;
-  stops.sort((left, right) => left.at - right.at);
   const n = numericValue(value);
   if (n === null) return 'var(--secondary-text-color, #888)';
   const asCss = (rgb) => `rgb(${rgb.join(', ')})`;
   let previous = stops[0];
-  for (const next of stops.slice(1)) {
+  for (let i = 1; i < stops.length; i++) {
+    const next = stops[i];
     if (n <= next.at) {
       if (scale.transition === 'hard' || n <= previous.at) return asCss(previous.rgb);
       const position = (n - previous.at) / (next.at - previous.at);

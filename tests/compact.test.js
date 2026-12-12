@@ -90,3 +90,18 @@ test('Compact tints the tile icon surface while keeping the ordinary glyph in th
   const scale = {values:[{value:0,color:'#00ff00'}]};
   assert.equal(compactIconOptions({color_thresholds:scale},entity('25',{}),'number').color_thresholds,scale);
 });
+
+test('prepared thresholds follow edited colors and bounds without reordering the source', () => {
+  const scale = {values:[{value:10,color:'#fff'},{value:0,color:'#000'}]};
+  assert.equal(thresholdColor(scale,5),'rgb(128, 128, 128)');
+  assert.equal(scale.values[0].value,10);
+  scale.transition = 'hard';
+  assert.equal(thresholdColor(scale,5),'rgb(0, 0, 0)');
+  scale.values[0].value = 4;
+  scale.values[0].color = '#123';
+  assert.equal(thresholdColor(scale,5),'rgb(17, 34, 51)');
+  scale.values.pop();
+  assert.equal(thresholdColor(scale,0),'rgb(17, 34, 51)');
+  scale.values = [{value:0,color:'#abc'}];
+  assert.equal(thresholdColor(scale,0),'rgb(170, 187, 204)');
+});

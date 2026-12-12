@@ -41,7 +41,32 @@ function stateIcon(hass, entityId, config) {
   return icon;
 }
 
-export function createArtwork(hass, entityId, config = {}) {
+const artwork = new WeakMap();
+
+// Keep the same image across state updates and equivalent template results.
+// Only replace our own node because a badge can share its container.
+export function updateArtwork(container, hass, entityId, config) {
+  const state = hass.states?.[entityId];
+  const spec = config.illustration || config.image;
+  const previous = artwork.get(container);
+  const key = [entityId, config.icon, !!state, state?.attributes?.icon, state?.attributes?.entity_picture,
+    hass.themes?.darkMode, typeof spec === 'object' ? JSON.stringify(spec) : spec];
+  if (!previous || key.some((part, i) => part !== previous.key[i])) {
+    const element = createArtwork(hass, entityId, config);
+    if (previous) previous.element.replaceWith(element);
+    else container.append(element);
+    artwork.set(container, {key, element});
+    return element;
+  }
+  const {element} = previous;
+  if (element.localName === 'ha-state-icon') {
+    element.hass = hass;
+    element.stateObj = state;
+  }
+  return element;
+}
+
+function createArtwork(hass, entityId, config) {
   const spec = config.illustration || config.image;
   const options = typeof spec === "object" && spec ? spec : { image: spec };
   const dark = hass?.themes?.darkMode;

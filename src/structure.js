@@ -1,7 +1,7 @@
 import {cardKind} from './cards.js';
 import {entitySelect} from './entity-select.js';
 import { node, text } from './card-dom.js';
-import { bindActions, createIcon, createArtwork } from "./common.js";
+import { bindActions, updateArtwork } from "./common.js";
 import { applyIndicatorStyle, resolveAccent } from "./appearance.js";
 import { activityAlertPolicy, makeAlertBadge } from "./alerts.js";
 import { matchesVisibility } from "./visibility.js";
@@ -185,15 +185,7 @@ function updateGlyph(slot,hass,id,item) {
   const visible = item.show_icon !== false && !!(icon || id);
   slot.hidden = !visible;
   if (!visible) return;
-  if (slot._icon !== icon || slot._entity !== id || !slot.firstChild) {
-    slot._icon = icon;
-    slot._entity = id;
-    slot.replaceChildren(icon ? createIcon(icon) : createArtwork(hass,id,{}));
-  }
-  if (slot.firstChild?.localName === "ha-state-icon") {
-    slot.firstChild.hass = hass;
-    slot.firstChild.stateObj = state;
-  }
+  updateArtwork(slot,hass,id,{icon});
 }
 
 function updateBadge(target,hass,policy,id) {

@@ -1,7 +1,7 @@
 import {roomMeasurementEntity, roomMeasurementKey} from './tiles.js';
 import {setFormValues, renderedFormValues} from './form-values.js';
 import {normalizeCardConfig, roomMeasurementClasses, cardEntityDomains, cardKind, validateConfig} from './cards.js';
-import {options} from './editor-options.js';
+import {options, actionFields} from './editor-options.js';
 import {editorStyles} from './editor-styles.js';
 import {FamilyEditor} from './family-editor.js';
 import {equipmentLabels, equipmentChoices} from './equipment-fields.js';
@@ -281,7 +281,14 @@ function field(name, lng, valuesOverride) {
   return {name, label:labels[name]?.[lng] ?? (lng ? editorOption?.en : editorOption?.fr) ?? name, selector};
 }
 
-const actions = ['tap_action','hold_action','double_tap_action'];
+const tileTypes = [['badge','Badge','Badge'],['command','Commande','Command'],['switch','Interrupteur','Switch'],['select','Liste','Select']];
+const itemTypes = {
+  compact:[['switch','Interrupteur','Switch'],['mode_badge','Badge de mode','Mode badge'],['select','Liste','Select']],
+  square:[['switch','Interrupteur','Switch'],['badge','Badge','Badge']],
+  header:[['metric','Mesure','Reading'],['select','Liste','Select']],
+  room:tileTypes,
+  panel:tileTypes,
+};
 const defaultOn = new Set(['show_background','hover','enabled']);
 function formValue(source,name) {
   const value = display(source,name);
@@ -554,15 +561,8 @@ class SignatureCardEditor extends HTMLElement {
     const activities = kind === 'activities';
     const t = key => labels[key][this._language];
     const key = 'item-';
-    const extras = {
-      compact:[['switch','Interrupteur','Switch'],['mode_badge','Badge de mode','Mode badge'],['select','Liste','Select']],
-      square:[['switch','Interrupteur','Switch'],['badge','Badge','Badge']],
-      header:[['metric','Mesure','Reading'],['select','Liste','Select']],
-      room:[['badge','Badge','Badge'],['command','Commande','Command'],['switch','Interrupteur','Switch'],['select','Liste','Select']],
-      panel:[['badge','Badge','Badge'],['command','Commande','Command'],['switch','Interrupteur','Switch'],['select','Liste','Select']],
-    };
     const fields = nav ? ['name','destination_mode',...(display(row,'destination_mode') === 'navigate' ? ['path'] : []),'entity']
-      : activities ? ['entity','name','control'] : ['entity','name',['type',[choices.type[0],...(extras[kind] || [])]],'show_state'];
+      : activities ? ['entity','name','control'] : ['entity','name',['type',[choices.type[0],...(itemTypes[kind] || [])]],'show_state'];
     this._form(group, fields, read, save);
     const appearance = this._details(group,t('appearance'),key+'appearance');
     if (row.state_styles) this._form(appearance,['state_styles'],read,save);
@@ -580,7 +580,7 @@ class SignatureCardEditor extends HTMLElement {
       this._thresholds(thresholds,read,save);
       this._visibility(group,key,read,save);
     }
-    this._form(this._details(group,t('actions'),key + 'actions'), nav && display(row,'destination_mode') === 'navigate' ? actions.slice(1) : actions, read, save);
+    this._form(this._details(group,t('actions'),key + 'actions'), nav && display(row,'destination_mode') === 'navigate' ? actionFields.slice(1) : actionFields, read, save);
   }
 
   _gaugeBounds(parent, read, save) {
