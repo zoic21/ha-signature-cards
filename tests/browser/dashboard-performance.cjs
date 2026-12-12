@@ -205,3 +205,47 @@ test('shared artwork and emphasis follow templates and theme without losing deta
   });
   assert.deepEqual(results,{safe:true,stable:true,plain:true,targets:Array(4).fill('sensor.other'),dark:true});
 });
+
+test('Compact updates its fill and percentage locally without taking over secondary actions', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  await loadBundle(page);
+  const result = await page.evaluate(async () => {
+    const id = 'sensor.used', total = 'sensor.capacity';
+    const fill = {reference_entity:total,show_percentage:true,min_percentage:2,empty_color:'#999999'};
+    const actions = [];
+    let subscriptions = 0;
+    const connection = {subscribeMessage() { subscriptions++; return Promise.resolve(() => {}); }};
+    document.addEventListener('hass-action', e => actions.push(e.detail.config.entity));
+    const cards = [{show_state:false},{compact_mode:'value'},{secondary:{entity:total,text:'Capacity'}}].map(config => {
+      const el = document.createElement('signature-compact');
+      el.setConfig({type:'custom:signature-compact',entity:id,color:'#227733',icon_color:'#227733',fill,...config});
+      document.body.append(el);
+      return el;
+    });
+    const make = (entity_id,state,unit='L') => ({entity_id,state,attributes:{unit_of_measurement:unit}});
+    const source = make(id,'10');
+    async function read(reference, current=source) {
+      for (const card of cards) card.hass = {connection,language:'fr',states:{[id]:current,[total]:reference}};
+      await new Promise(requestAnimationFrame);
+      const root = cards[0].shadowRoot;
+      const gauge = root.querySelector('.gauge');
+      const labels = cards.map(c => c.shadowRoot.querySelector('.secondary:not([hidden])')?.textContent ?? '');
+      return [gauge.hidden ? null : root.querySelector('ha-card').style.getPropertyValue('--fill'),
+        root.querySelector('.icon').style.color,...labels];
+    }
+    const first = await read(make(total,'80'));
+    cards[0].shadowRoot.querySelector('.main').click();
+    cards[1].shadowRoot.querySelector('.value').click();
+    cards[2].shadowRoot.querySelector('.secondary').click();
+    const rows = [first,await read(make(total,'5')),await read(make(total,'505')),
+      await read(make(total,'0')),await read(make(total,'80','m³')),
+      await read(make(total,'80'),make(id,'0')),await read(make(total,'80'),make(id,'unavailable'))];
+    return {subscriptions,actions,rows};
+  });
+  const active = 'rgb(34, 119, 51)', empty = 'rgb(153, 153, 153)';
+  assert.deepEqual(result,{subscriptions:0,actions:['sensor.used','sensor.used','sensor.capacity'],rows:[
+    ['12.5%',active,'12 %','12 %','Capacity'],['100%',active,'200 %','200 %','Capacity'],
+    [10*100/505+'%',active,'','','Capacity'],[null,active,'','','Capacity'],[null,active,'','','Capacity'],
+    ['0%',empty,'','','Capacity'],[null,empty,'','','Capacity'],
+  ]});
+});

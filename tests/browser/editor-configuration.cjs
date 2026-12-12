@@ -535,3 +535,33 @@ test('Compact edits legacy appearance settings through the simplified controls',
   for (const key of ['icon_rgb_outline','value_background','secondary_swatch_attribute','secondary_swatch_empty_attribute','icon_opacity_unavailable'])
     assert.ok(!result.fields.includes(key),key);
 });
+
+test('Compact fill editor keeps the source and reveals a minimum only for percentages', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  await loadBundle(page);
+  const result = await page.evaluate(async () => {
+    customElements.define('ha-form',class extends HTMLElement {});
+    const editor = await customElements.get('signature-compact').getConfigElement();
+    editor.hass = {language:'fr',states:{},connection:{},user:{id:'qa'}};
+    document.body.append(editor);
+    const root = editor.shadowRoot;
+    let saved;
+    editor.addEventListener('config-changed',e => {saved=e.detail.config;});
+    editor.setConfig({type:'custom:signature-compact',entity:'sensor.used',fill:{reference_entity:'sensor.capacity'}});
+    root.querySelector('[data-focus="fill"]').click();
+    const field = name => [...root.querySelectorAll('ha-form')].find(f => f.schema.some(s => s.name === name));
+    function set(key,value) {
+      const form = field(key);
+      form.dispatchEvent(new CustomEvent('value-changed',{detail:{value:{...form.data,[key]:value}}}));
+    }
+    const before = !!field('min_percentage');
+    set('show_percentage',true);
+    set('min_percentage',2.5);
+    set('empty_color','grey');
+    const fill = saved.fill;
+    set('show_percentage',false);
+    return {before,fill,after:!!field('min_percentage')};
+  });
+  assert.deepEqual(result,{before:false,fill:{reference_entity:'sensor.capacity',show_percentage:true,
+    min_percentage:2.5,empty_color:'grey'},after:false});
+});

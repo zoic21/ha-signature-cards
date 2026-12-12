@@ -88,6 +88,6 @@ Les 17 cartes proposent les onglets **Contenu** et **Apparence**. Ouvrez un él�
 
 Les sous-boutons gardent un titre court dans l’éditeur, même si leur libellé est un modèle Jinja. Pour une mesure, sélectionnez l’entité puis **Afficher l’état**. La précision d’affichage des mesures se règle sur l’entité dans Home Assistant. Pour afficher un tiret quand une mesure est indisponible, activez l’option correspondante dans **Format de la valeur**.
 
-Les formulaires de Signature Compact donnent accès aux bornes du curseur, au remplissage proportionnel et aux actions de l’icône. Compact, Carré, Panneau et En-tête disposent aussi de réglages de disposition et d’apparence qui peuvent remplacer des styles locaux. Les scènes Signature Hue peuvent lire la sélection courante depuis une entité et vérifier l’état de la lumière associée.
+Les formulaires de Signature Compact donnent accès aux bornes du curseur, au [remplissage proportionnel avec pourcentage facultatif](docs/cartes.md#compact) et aux actions de l’icône. Compact, Carré, Panneau et En-tête disposent aussi de réglages de disposition et d’apparence qui peuvent remplacer des styles locaux. Les scènes Signature Hue peuvent lire la sélection courante depuis une entité et vérifier l’état de la lumière associée.
 
 Les popups Bubble existantes restent prises en charge. Des cartes Signature autonomes installées à l’intérieur de ces popups n’ont besoin d’aucun module Bubble de présentation.

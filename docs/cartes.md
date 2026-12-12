@@ -12,7 +12,7 @@ Dans **Ajouter une carte**, choisissez **Signature Compact**, **Signature Carré
 
 ## Compact
 
-Cette carte affiche la puissance d’une pompe. La jauge représente sa part de la puissance totale. Un appui sur la petite valeur ouvre les détails du capteur et le commutateur commande la pompe.
+Cette carte affiche la puissance d’une pompe. La jauge représente sa part de la puissance totale. Le pourcentage apparaît sous le nom dès que la part atteint 5 %. Un appui sur la petite valeur ouvre les détails du capteur et le commutateur commande la pompe.
 
 ```yaml
 type: custom:signature-compact
@@ -24,6 +24,9 @@ compact_mode: value
 value_style: button
 fill:
   reference_entity: sensor.example_total_power
+  show_percentage: true
+  min_percentage: 5
+  empty_color: grey
 sub_buttons:
   - entity: switch.example_pump
     type: switch
@@ -38,6 +41,9 @@ sub_buttons:
 | `show_spool_color: true` | Affiche la couleur de la bobine à côté du texte secondaire, d’après les attributs `color` et `empty` du capteur AMS. |
 | `value_secondary` | En mode `value`, ajoute une ligne sous la mesure à droite. Accepte un texte, un modèle ou un bloc avec `entity` et éventuellement `text`. Avec une entité, un appui ouvre sa fiche. |
 | `fill.max` ou `fill.reference_entity` | Borne fixe positive ou capteur de référence dans la même unité. La référence a priorité. Une valeur indisponible ou des unités différentes masquent la jauge. Les extrémités visuelles sont limitées à 0 et 100 %. |
+| `fill.show_percentage` | Affiche le pourcentage arrondi sous le nom, y compris avec `show_state: false`. La valeur réelle peut dépasser 100 %. Un champ `secondary` explicite reste prioritaire. Désactivé par défaut. |
+| `fill.min_percentage` | Seuil inclusif en pourcentage, appliqué avant l’arrondi. Par défaut, 0 affiche aussi les valeurs nulles. En dessous du seuil, seule la barre reste visible. |
+| `fill.empty_color` | Couleur facultative de l’accent et de l’icône quand la mesure est négative, nulle ou indisponible. Une référence invalide masque le pourcentage et la jauge sans modifier la couleur d’une mesure positive. |
 | Commandes par défaut | Sélectionne les commandes du domaine. Un interrupteur obtient une bascule, un `number` ou `input_number` un réglage −/+, un volet ses commandes de mouvement, un thermostat sa consigne simple, un lecteur ses commandes média et un sélecteur sa liste. Les commandes média et volets dépendent des capacités déclarées. |
 | `controls: false` | Affiche l’équipement en lecture seule pour les commandes intégrées. Les actions de surface et les sous-boutons configurés restent disponibles. |
 | `controls: humidity` | Affiche les boutons −/+ et le pourcentage cible d’un `humidifier`. Pour ajouter un interrupteur sur la même carte, configurez un sous-bouton `type: switch` et `sub_buttons_position: end`. |

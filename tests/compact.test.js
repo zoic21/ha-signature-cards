@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { thresholdColor } from '../src/appearance.js';
 import { adjustment, controlKind, supportsSingleTarget } from '../src/compact-controls.js';
-import { compactIconOptions, fillPercentage } from '../src/compact.js';
+import { compactIconOptions, fillReading } from '../src/compact.js';
 import { readSecondary, stateParts } from '../src/value.js';
 
 const entity = (state, attributes) => ({ state, attributes });
@@ -15,7 +15,7 @@ const states = {
 };
 
 test('gauge uses only compatible finite values and never treats missing data as zero',() => {
-  const ratio = (id, fill) => fillPercentage({states},{entity:id,fill});
+  const ratio = (id, fill) => fillReading({states},{entity:id,fill})?.width ?? null;
   assert.equal(ratio('sensor.measure',{reference_entity:'sensor.total'}),25);
   assert.equal(ratio('sensor.measure',{reference_entity:'sensor.watts',max:2}),null);
   assert.equal(ratio('sensor.measure',{reference_entity:'sensor.missing',max:2}),null);
@@ -104,4 +104,34 @@ test('prepared thresholds follow edited colors and bounds without reordering the
   assert.equal(thresholdColor(scale,0),'rgb(17, 34, 51)');
   scale.values = [{value:0,color:'#abc'}];
   assert.equal(thresholdColor(scale,0),'rgb(170, 187, 204)');
+});
+
+test('fill uses the raw percentage for the threshold and label, limiting only the bar', () => {
+  const config = {entity:'sensor.used',fill:{show_percentage:true,min_percentage:5,max:200,empty_color:'grey'}};
+  const read = state => fillReading({states:{'sensor.used':entity(state,{})}},config);
+  for (const [state,width,text] of [
+    ['10',5,'5 %'], ['9.9',4.95,''], ['25',12.5,'12 %'], ['27',13.5,'14 %'], ['250',100,'125 %'],
+    ['0',0,''], ['-2',0,''], ['unknown',null,''], ['unavailable',null,''],
+  ]) {
+    assert.deepEqual(read(state),{width,text,emptyColor:Number(state)>0 ? undefined : 'grey'},state);
+  }
+  delete config.fill.min_percentage;
+  assert.equal(read('0').text,'0 %');
+  config.secondary = 'Custom label';
+  assert.equal(read('25').text,undefined);
+  config.fill.enabled = false;
+  assert.equal(read('25'),null);
+});
+
+test('a reference takes precedence over max, independently of the source color', () => {
+  const fill = {show_percentage:true,reference_entity:'sensor.total',max:100,empty_color:'grey'};
+  const config = {entity:'sensor.measure',fill};
+  for (const ref of [undefined,states['sensor.watts'],entity('0',{unit_of_measurement:'kW'}),
+      entity('-5',{unit_of_measurement:'kW'}),entity('unavailable',{unit_of_measurement:'kW'})]) {
+    const hass = {states:{...states,'sensor.total':ref}};
+    assert.deepEqual(fillReading(hass,config),{width:null,text:'',emptyColor:undefined});
+  }
+  assert.equal(fillReading({states},config).text,'25 %');
+  assert.equal(fillReading({states},{...config,entity:'climate.test'}),null);
+  assert.equal(fillReading({states},{...config,fill:{max:1}}).text,undefined);
 });

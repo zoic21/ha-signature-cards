@@ -107,6 +107,9 @@ export const options = {
   step:number('Pas','Step',0.000001,null,'any'), unit:field('Unité','Unit'),
   label:field('Libellé accessible','Accessible label'), end_value:field('Libellé du dernier cran','Final step label'),
   reference_entity:source('Entité de référence','Reference entity'), value:number('Valeur','Value',null,null,'any'),
+  show_percentage:toggle('Pourcentage sous le nom si la ligne est libre','Show percentage if the secondary line is free'),
+  min_percentage:number('Pourcentage minimum (%)','Minimum percentage (%)',0,null,'any'),
+  empty_color:field('Couleur si valeur ≤ 0 ou indisponible','Color when value is ≤ 0 or unavailable'),
   threshold_mode:select('Rendu des seuils','Threshold mode',[['smooth','Progressif','Smooth'],['hard','Par paliers','Stepped'],['off','Désactivé','Disabled']]),
   threshold_background:toggle('Teinter le fond','Tint the background'),
 };

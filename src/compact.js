@@ -34,16 +34,33 @@ export function compactIconOptions(config, entity, kind) {
     : { ...config, icon_color:'var(--primary-text-color, #202124)' };
 }
 
-export function fillPercentage(hass, config) {
-  const { fill, entity } = config;
-  if (!fill || fill.enabled === false || !['none','toggle'].includes(controlKind(config))) return null;
+// Match the template round filter at exact half units (e.g. 12.5 -> 12).
+function percentageText(percent) {
+  const rounded = Math.round(percent);
+  const tie = rounded - percent === 0.5 && rounded % 2 === 1;
+  return (tie ? rounded - 1 : rounded) + ' %';
+}
+
+export function fillReading(hass, config, kind = controlKind(config)) {
+  const {fill, entity} = config;
+  if (!fill || fill.enabled === false || (kind !== 'none' && kind !== 'toggle')) return null;
   const source = hass.states?.[entity];
   const current = numericValue(source?.state);
   const reference = fill.reference_entity && hass.states?.[fill.reference_entity];
   const max = numericValue(fill.reference_entity ? reference?.state : fill.max);
-  if (fill.reference_entity && (source?.attributes?.unit_of_measurement ?? '') !== (reference?.attributes?.unit_of_measurement ?? '')) return null;
-  if (current === null || max === null || max <= 0) return null;
-  return Math.min(100, Math.max(0, current / max * 100));
+  const compatible = !fill.reference_entity ||
+    (source?.attributes?.unit_of_measurement ?? '') === (reference?.attributes?.unit_of_measurement ?? '');
+  const percent = compatible && current !== null && max > 0 ? 100 * current / max : null;
+  const valid = Number.isFinite(percent);
+  const width = valid ? Math.min(100, Math.max(0, percent)) : null;
+  // A missing reference hides the ratio but does not change the source's color.
+  const emptyColor = current === null || current <= 0 ? fill.empty_color : undefined;
+  let text;
+  if (fill.show_percentage === true && config.secondary == null) {
+    const minimum = Math.max(0, numericValue(fill.min_percentage) ?? 0);
+    text = valid && percent >= minimum ? percentageText(percent) : '';
+  }
+  return {width, text, emptyColor};
 }
 
 function compactReading(hass, config) {
@@ -226,16 +243,16 @@ function mount(root, config, rawConfig) {
     const action = config.tap_action ?? (id ? moreInfo : noAction);
     main.hidden = !hasAction || config.presence_indicators === true; main.setAttribute('aria-label',String(primary));
     bindActions(main,hass,root.host,id,{ ...config,tap_action:action });
-    card.style.setProperty('--accent',resolveAccent(config.color));
+    const fill = fillReading(hass,config,kind);
+    card.style.setProperty('--accent',resolveAccent(fill?.emptyColor || config.color));
     card.dataset.controlKind = kind;
     card.classList.toggle('no-hover', config.hover === false);
     card.classList.toggle('tinted',String(config.color_background).toLowerCase() === 'true');
     card.style.borderColor = resolveAccent(config.border_color,'');
     const padding = numericValue(config.flat_button_padding);
     if (padding !== null) card.style.setProperty('--flat-padding',`${Math.max(0,Math.min(8,padding))}px`);
-    const percent = fillPercentage(hass,config);
-    gauge.hidden = percent === null;
-    if (percent !== null) card.style.setProperty('--fill',`${percent}%`);
+    gauge.hidden = fill?.width == null;
+    if (!gauge.hidden) card.style.setProperty('--fill',`${fill.width}%`);
     name.hidden = config.show_name === false;
     name.classList.toggle('two-lines',config.name_lines === 2 || !valueMode);
     setText(name,String(primary));
@@ -250,12 +267,13 @@ function mount(root, config, rawConfig) {
       if (valueStack) updateDetail(valueDetail,hass,root.host,readSecondary(hass,config.value_secondary,id));
     }
     const detail = readSecondary(hass,config.secondary,id);
-    if (config.secondary == null && !valueMode && config.show_state !== false && (id || config.state != null)) {
+    if (fill?.text != null) detail.text = fill.text;
+    else if (config.secondary == null && !valueMode && config.show_state !== false && (id || config.state != null)) {
       detail.text = kind === 'media' && entity?.attributes?.media_title
         ? [entity.attributes.media_title,entity.attributes.media_artist].filter(Boolean).join(' · ')
         : String(config.state ?? stateParts(hass,id,config.attribute).text);
     }
-    secondary.classList.toggle('multiline',config.multiline === true || (valueMode && config.secondary != null && config.multiline !== false));
+    secondary.classList.toggle('multiline',config.multiline === true || (valueMode && (config.secondary != null || fill?.text != null) && config.multiline !== false));
     updateDetail(secondary,hass,root.host,detail,config.secondary_bold);
     const colorAttribute = config.show_spool_color ? 'color' : config.secondary_swatch_attribute;
     const emptyAttribute = config.show_spool_color ? 'empty' : config.secondary_swatch_empty_attribute;
@@ -275,7 +293,7 @@ function mount(root, config, rawConfig) {
     }
     updateArtwork(artwork,hass,id,config);
     const rgb = config.icon_rgb && lightRgb(entity);
-    const color = rgb ? 'rgb(' + rgb.join(', ') + ')' : undefined;
+    const color = rgb ? 'rgb(' + rgb.join(', ') + ')' : fill?.emptyColor;
     applyIndicatorStyle(artwork,color ? {...config,color,icon_color:color} : compactIconOptions(config,entity,kind),hass,id);
     artwork.style.stroke = rgb && needsRgbOutline(rgb) ? 'var(--primary-text-color)' : '';
     artwork.style.strokeWidth = artwork.style.stroke ? '1.5px' : '';

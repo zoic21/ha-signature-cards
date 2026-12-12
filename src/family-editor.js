@@ -21,7 +21,7 @@ const entityLabels = {
 };
 const compactOptions = {
   range:['entity','min','max','step','unit','label','end_value','color'],
-  fill:['enabled','reference_entity','max'],
+  fill:['enabled','reference_entity','max','empty_color','show_percentage'],
   icon_actions:['label',...actionFields],
 };
 const iconFields = new Set(['show_icon','icon_color','icon_opacity','dim_unavailable_icon','color','icon_rgb',
@@ -53,6 +53,7 @@ export class FamilyEditor extends ContentEditor {
     const measured = kind === 'room' && (overview || page === 'measurements') ? (c.sub_buttons ?? []).map(roomMeasurementKey) : null;
     const item = page === 'item' ? this.draft ?? asItem((c.items ?? c.sub_buttons)?.[index]) : {};
     return JSON.stringify([...base,overview && (c.items ?? c.sub_buttons)?.length,overview && kind === 'gauge' && c.information?.length,
+      page === 'fill' && c.fill?.show_percentage === true,
       measured,c.mode,c.media_layout,c.entity?.startsWith('media_player.'),kind === 'header' && !!c.entity,
       c.variant === 'strip',!!(c.image || c.illustration),/\{[{%#]/.test(c.icon),/\{[{%#]/.test(item.icon),
       page === 'item' && kind === 'navigation' && !!item.tap_action && item.tap_action.action !== 'navigate']);
@@ -168,7 +169,10 @@ export class FamilyEditor extends ContentEditor {
   pageForm(main,page) {
     const read = () => this.config, save = next => this.host._emit(next);
     if (Object.hasOwn(compactOptions,page)) {
-      this.host._nested(main,page,read,save,compactOptions[page]); return;
+      const fields = compactOptions[page];
+      const showMinimum = page === 'fill' && this.config.fill?.show_percentage === true;
+      this.host._nested(main,page,read,save,showMinimum ? [...fields,'min_percentage'] : fields);
+      return;
     }
     if (page === 'actions' && this.kind === 'printer') {
       this.rootForm(main,['pause_action','resume_action','stop_action','light_entity']);
