@@ -122,3 +122,40 @@ test('playing panels share a clock that stops offscreen or in a hidden tab and c
   await page.evaluate(()=>panels.remove());
   assert.equal(await page.evaluate(()=>intervals.size),0);
 });
+
+test('Compact formats only visible native readings, including after state changes', {skip:!source}, async t => {
+  const page = await fixture(t,{prepare:null});
+  await loadBundle(page);
+  const result = await page.evaluate(async () => {
+    const id = 'sensor.power';
+    let calls = 0;
+    const hass = {connection:{},language:'fr',formatEntityStateToParts(state) {
+      calls++;
+      return [{type:'value',value:state.state},{type:'literal',value:' '},{type:'unit',value:'W'}];
+    }};
+    const cards = [
+      {show_state:false}, {compact_mode:'value',show_state:false}, {secondary:'Session'},
+      {state:'Libre'}, {compact_mode:'value',state:'15 kW'}, {}, {compact_mode:'value'},
+    ].map(config => {
+      const el = document.createElement('signature-compact');
+      el.setConfig({type:'custom:signature-compact',entity:id,...config});
+      document.body.append(el);
+      return el;
+    });
+    async function read(state) {
+      calls = 0;
+      const states = {[id]:{entity_id:id,state,attributes:{unit_of_measurement:'W'}}};
+      cards.forEach(el => {el.hass={...hass,states};});
+      await Promise.resolve();
+      const readings = cards.map(({shadowRoot:root}) => {
+        if (!root.querySelector('.value').hidden) return [root.querySelector('.reading').textContent,root.querySelector('.unit').textContent];
+        return root.querySelector('.secondary:not([hidden])')?.textContent ?? '';
+      });
+      return {calls,readings};
+    }
+    return [await read('12'),await read('13')];
+  });
+  assert.deepEqual(result,['12','13'].map(value => ({
+    calls:2,readings:['','','Session','Libre',['15','kW'],value+' W',[value,'W']],
+  })));
+});

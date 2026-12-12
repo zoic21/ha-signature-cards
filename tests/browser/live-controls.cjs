@@ -539,7 +539,17 @@ test('circular thermostat stays half-width and shares the normal temperature and
   ]);
   await page.evaluate(() => { window.commands.length = 0; });
 
+  const tapDialGap = async box => {
+    const before = await commands();
+    const target = await slider.inputValue();
+    for (const offset of [-5,5]) {
+      await page.touchscreen.tap(box.x + box.width / 2 + offset, box.y + box.height * .92);
+      assert.deepEqual(await commands(),before);
+      assert.equal(await slider.inputValue(),target);
+    }
+  };
   const face = await card.locator('.dial-face').boundingBox();
+  await tapDialGap(face);
   const centerX = face.x + face.width / 2;
   const centerY = face.y + face.height / 2;
   await page.mouse.click(centerX, centerY);
@@ -584,6 +594,7 @@ test('circular thermostat stays half-width and shares the normal temperature and
   await page.setViewportSize({width:320,height:480});
   await page.locator('main').evaluate(main => { main.style.width = '300px'; });
   const mobile = await card.locator('.dial-face').boundingBox();
+  await tapDialGap(mobile);
   const tapArcEnd = async mark => {
     const position = await mark.evaluate(el => {
       const {a, b} = new DOMMatrix(getComputedStyle(el).transform);

@@ -44,12 +44,14 @@ export function mountThermostatDial(parent, stopEditing) {
   }
   hit.addEventListener('pointerdown', event => {
     if (input.disabled || !event.isPrimary || event.button !== 0) return;
-    event.preventDefault();
     const {angle, distance} = position(event);
     if (distance < .55 || distance > 1.16) return;
+    const sweep = Number.parseFloat(getComputedStyle(face).getPropertyValue('--dial-sweep')) || dialSweep;
+    // Allow a small touch margin at the end ticks, but never start a drag in the bottom gap.
+    if (Math.abs(angle) > sweep + 6) return;
+    event.preventDefault();
     input.focus({preventScroll:true});
     hit.setPointerCapture(event.pointerId);
-    const sweep = Number.parseFloat(getComputedStyle(face).getPropertyValue('--dial-sweep')) || dialSweep;
     drag = {id:event.pointerId, angle, sweep, rotation:clampAngle(angle, sweep)};
     preview();
   });

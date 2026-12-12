@@ -46,6 +46,13 @@ export function fillPercentage(hass, config) {
   return Math.min(100, Math.max(0, current / max * 100));
 }
 
+function compactReading(hass, config) {
+  if (config.state == null) return stateParts(hass,config.entity,config.attribute);
+  const text = String(config.state);
+  const match = text.match(/^([−+-]?[\d\s.,]+)\s+([^\d].*)$/);
+  return {text,value:match ? match[1].trim() : text,unit:match?.[2] || '',numeric:numericValue(text) !== null || !!match};
+}
+
 function secondaryText(element, text, bold) {
   if (!bold || !text.includes('**')) { setText(element, text); return; }
   if (element.dataset.boldText === text && element.querySelector('strong')) return;
@@ -241,29 +248,28 @@ function mount(root, config, rawConfig) {
     name.hidden = config.show_name === false;
     name.classList.toggle('two-lines',config.name_lines === 2 || !valueMode);
     setText(name,String(primary));
-    let parts = stateParts(hass,id,config.attribute);
-    if (config.state != null) {
-      const custom = String(config.state);
-      const match = custom.match(/^([−+-]?[\d\s.,]+)\s+([^\d].*)$/);
-      parts = { text:custom,value:match ? match[1].trim() : custom,unit:match?.[2] || '',numeric:numericValue(custom) !== null || !!match };
-    }
     value.hidden = !valueMode || config.show_state === false || ['number','climate','humidity'].includes(kind) || (!id && config.state == null);
-    value.classList.toggle('button',isPill); value.classList.toggle('flat',flatPill || config.value_background === false);
-    value.classList.toggle('textual',!parts.numeric && !/^\d+:\d\d(:\d\d)?$/.test(parts.value));
-    if (id) { bindActions(value,hass,root.host,id,{tap_action:moreInfo}); value.setAttribute('aria-label',`${primary} · ${parts.text}`); }
-    setText(reading,parts.value); setText(unit,parts.unit); unit.hidden = !parts.unit;
-    if (valueStack) {
-      const {text,entity} = readSecondary(hass,config.value_secondary,id);
-      valueStack.hidden = value.hidden;
-      valueDetail.hidden = !text;
-      valueDetail.classList.toggle('action',!!entity);
-      valueDetail.tabIndex = entity ? 0 : -1;
-      if (entity) bindActions(valueDetail,hass,root.host,entity,{tap_action:moreInfo});
-      setText(valueDetail,text);
+    if (valueStack) valueStack.hidden = value.hidden;
+    if (!value.hidden) {
+      const parts = compactReading(hass,config);
+      value.classList.toggle('button',isPill); value.classList.toggle('flat',flatPill || config.value_background === false);
+      value.classList.toggle('textual',!parts.numeric && !/^\d+:\d\d(:\d\d)?$/.test(parts.value));
+      if (id) { bindActions(value,hass,root.host,id,{tap_action:moreInfo}); value.setAttribute('aria-label',`${primary} · ${parts.text}`); }
+      setText(reading,parts.value); setText(unit,parts.unit); unit.hidden = !parts.unit;
+      if (valueStack) {
+        const {text,entity} = readSecondary(hass,config.value_secondary,id);
+        valueDetail.hidden = !text;
+        valueDetail.classList.toggle('action',!!entity);
+        valueDetail.tabIndex = entity ? 0 : -1;
+        if (entity) bindActions(valueDetail,hass,root.host,entity,{tap_action:moreInfo});
+        setText(valueDetail,text);
+      }
     }
     const detail = readSecondary(hass,config.secondary,id);
     if (config.secondary == null && !valueMode && config.show_state !== false && (id || config.state != null)) {
-      detail.text = kind === 'media' && entity?.attributes?.media_title ? [entity.attributes.media_title,entity.attributes.media_artist].filter(Boolean).join(' · ') : parts.text;
+      detail.text = kind === 'media' && entity?.attributes?.media_title
+        ? [entity.attributes.media_title,entity.attributes.media_artist].filter(Boolean).join(' · ')
+        : String(config.state ?? stateParts(hass,id,config.attribute).text);
     }
     secondary.hidden = !detail.text;
     secondary.classList.toggle('multiline',config.multiline === true || (valueMode && config.secondary != null && config.multiline !== false));
