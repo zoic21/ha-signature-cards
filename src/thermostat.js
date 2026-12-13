@@ -40,7 +40,7 @@ function mountScheduleButton(root,row) {
     schedule = node('signature-schedule',null,dialog);
     schedule.closeSchedule = close;
     schedule.setConfig({type:'custom:signature-schedule',entity:config.schedule_entity,
-      climate_entity:config.entity,name,pin:config.pin,
+      climate_entity:config.entity,name,pin:config.pin,schedule_view:config.schedule_view,
       ...Object.fromEntries(profileFields.map(key => [key,config[key]]))});
     sync();
     const current = dialog;

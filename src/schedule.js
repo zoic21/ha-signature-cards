@@ -4,7 +4,8 @@ import {numberFormatter} from './number-format.js';
 import {guardPin} from './pin.js';
 import {scheduleStyles} from './schedule-styles.js';
 import {editSchedule} from './schedule-edit.js';
-import {canEdit,clock,currentAndNext,dayLength,days,fetchSchedule,intervals,localTime,profiles,saveSchedule} from './schedule-data.js';
+import {mountCalendar} from './schedule-week.js';
+import {canEdit,clock,currentAndNext,dayLength,days,fetchSchedule,intervals,localTime,profiles,saveSchedule,seconds} from './schedule-data.js';
 
 const views = new WeakMap();
 const names = [
@@ -39,16 +40,22 @@ function mount(root,config,rawConfig,hass) {
   const unit = hass.config?.unit_system?.temperature || '°C';
   const format = numberFormatter(hass,2).format;
   const temp = n => format(n)+' '+unit;
+  const temperature = block => {
+    const target = block.data?.target;
+    if (typeof target === 'number') return target;
+    if (Object.hasOwn(profiles,target)) return config[target === 'humidite' ? 'temperature_humide' : 'temperature_'+target];
+  };
   const describe = block => {
     if (!block) return t('Hors plage','Outside schedule');
     const target = block.data?.target;
     if (typeof target === 'number') return temp(target);
     if (!Object.hasOwn(profiles,target)) return String(target ?? t('Actif','Active'));
-    const reading = config[target === 'humidite' ? 'temperature_humide' : 'temperature_'+target];
+    const reading = temperature(block);
     return profiles[target][lang] + (Number.isFinite(reading) ? ' · '+temp(reading) : '');
   };
 
-  let data, selected, editing, pending, disposed, loading, timer, error, now, painted;
+  let data, week, selected, selectedTime, editing, pending, disposed, loading, timer, error, now, painted;
+  let weekly = config.schedule_view === 'week', drawCalendar;
   const style = node('style');
   text(style,scheduleStyles);
   const card = node('ha-card','schedule');
@@ -67,21 +74,46 @@ function mount(root,config,rawConfig,hass) {
   const upcoming = node('div','next',summary);
   const notice = node('div','notice',card);
   notice.setAttribute('role','status');
+  const switcher = node('div','view-switch',card);
+  switcher.setAttribute('role','group');
+  switcher.setAttribute('aria-label',t('Vue du planning','Schedule view'));
+  const dayView = node('button','view-day',switcher);
+  const weekView = node('button','view-week',switcher);
+  text(dayView,t('Jour','Day'));
+  text(weekView,t('Semaine','Week'));
+  dayView.onclick = () => { weekly = false; paint(); };
+  weekView.onclick = () => { weekly = true; paint(); };
+  const calendar = node('div','calendar',card);
   const chart = node('div','week',card);
   const axis = node('div','axis',chart);
   for (const hour of [0,6,12,18,24]) text(node('span',null,axis),hour+' h');
   const tracks = days.map((key,i) => {
     const button = node('button','day',chart);
     button.setAttribute('aria-label',dayNames[i]);
-    button.onclick = () => {
-      selected = i;
-      paint();
-    };
+    button.onclick = () => openDay(i);
     text(node('span','weekday',button),dayNames[i].slice(0,3));
     const track = node('span','track',button);
     return {button,track};
   });
   const detail = node('div','detail',card);
+
+  function openDay(day) {
+    weekly = false;
+    selected = day;
+    selectedTime = undefined;
+    paint();
+  }
+
+  function select(day,time) {
+    selected = day;
+    selectedTime = time;
+    paint();
+  }
+
+  function setData(next) {
+    data = next;
+    week = next && days.map(key => intervals(next.week[key]));
+  }
 
   function drawWeek(week) {
     week.forEach((rows,i) => {
@@ -128,23 +160,45 @@ function mount(root,config,rawConfig,hass) {
     if (editable()) {
       if (rows.some(row => row.block)) iconButton(bar,'copy','content-copy',t('Copier la journée','Copy day'),() => edit());
     } else text(node('span','caption',bar),t('Lecture seule','Read only'));
-    for (const row of rows) {
-      const {start,end,block} = row;
-      const item = node(editable() ? 'button' : 'div','slot',detail);
-      item.dataset.tone = tone(block);
-      if (now.day === selected && start<=now.time && end>now.time) item.setAttribute('aria-current','time');
-      node('span','dot',item);
-      text(node('span','hours',item),clock(start)+' – '+clock(end));
-      text(node('span','profile',item),describe(block));
-      if (editable()) {
-        item.append(createIcon(block ? 'mdi:pencil-outline' : 'mdi:plus'));
-        item.onclick = () => edit(row);
-      }
+    rows.forEach(showSlot);
+  }
+
+  function showSlot(row) {
+    const {start,end,block} = row;
+    const item = node(editable() ? 'button' : 'div','slot',detail);
+    item.dataset.tone = tone(block);
+    if (now.day === selected && start<=now.time && end>now.time) item.setAttribute('aria-current','time');
+    node('span','dot',item);
+    const hours = node('span','hours',item);
+    if (weekly) text(node('strong',null,hours),dayNames[selected]);
+    hours.append(clock(start)+' – '+clock(end));
+    text(node('span','profile',item),describe(block));
+    if (editable()) {
+      item.append(createIcon(block ? 'mdi:pencil-outline' : 'mdi:plus'));
+      item.onclick = () => edit(row);
     }
   }
 
+  function showCalendar() {
+    drawCalendar ??= mountCalendar(calendar,{dayNames,lang,t,describe,temperature,format,tone,openDay,select});
+    const row = drawCalendar(week,now,selected,selectedTime ?? now.time);
+    detail.replaceChildren();
+    showSlot(row);
+  }
+
+  function layout(show) {
+    switcher.hidden = !show || !!editing;
+    dayView.setAttribute('aria-pressed',String(!weekly));
+    weekView.setAttribute('aria-pressed',String(weekly));
+    calendar.hidden = !show || !weekly || !!editing;
+    chart.hidden = !show || (weekly && !editing);
+    chart.toggleAttribute('data-editing',editing === 'slot');
+    detail.hidden = summary.hidden = !show;
+    refresh.disabled = loading || !!editing;
+  }
+
   function paint() {
-    const followToday = !editing && selected === now?.day;
+    const followToday = !editing && selectedTime == null && selected === now?.day;
     now = localTime(zone);
     const entity = hass.states?.[id];
     const climate = hass.states?.[config.climate_entity];
@@ -161,9 +215,7 @@ function mount(root,config,rawConfig,hass) {
       text(node('strong',null,setpoint),value);
     }
     const show = available(entity) && !!data;
-    chart.toggleAttribute('data-editing',editing === 'slot');
-    chart.hidden = detail.hidden = summary.hidden = !show;
-    refresh.disabled = loading || !!editing;
+    layout(show);
     text(notice,!id ? t('Choisis une entité de planning.','Select a schedule entity.')
       : !available(entity) ? t('Planning indisponible','Schedule unavailable')
       : error ? t('Lecture impossible. Réessaie avec Actualiser.','Cannot read the schedule. Try refreshing.')
@@ -171,12 +223,12 @@ function mount(root,config,rawConfig,hass) {
     if (!show) return;
     if (selected == null || followToday) selected = now.day;
     // Keep the focused slot and the draft intact on thermostat-only updates.
-    const key = [data,config,selected,now.day,Math.floor(now.time/60),!!editable(),entity];
+    const key = [data,config,weekly,selected,selectedTime,now.day,Math.floor(now.time/60),!!editable(),entity];
     if (painted && key.every((field,i) => field === painted[i])) return;
     painted = key;
-    const week = days.map(key => intervals(data.week[key]));
     paintSummary(week);
     if (editing) return;
+    if (weekly) return showCalendar();
     drawWeek(week);
     showDay(week[selected]);
   }
@@ -186,8 +238,8 @@ function mount(root,config,rawConfig,hass) {
     loading = true;
     error = false;
     paint();
-    try { data = await fetchSchedule(hass,id); }
-    catch { data = undefined; error = true; }
+    try { setData(await fetchSchedule(hass,id)); }
+    catch { setData(undefined); error = true; }
     finally {
       loading = false;
       if (!disposed) paint();
@@ -198,8 +250,7 @@ function mount(root,config,rawConfig,hass) {
     if (!editable() || pending || loading) return;
     editing = row ? 'slot' : 'copy';
     painted = undefined;
-    chart.toggleAttribute('data-editing',!!row);
-    refresh.disabled = true;
+    layout(true);
     detail.replaceChildren();
     const attr = hass.states?.[config.climate_entity]?.attributes;
     const bounds = {unit,min:attr?.min_temp ?? (unit === '°F' ? 45 : 10), max:attr?.max_temp ?? (unit === '°F' ? 95 : 35)};
@@ -218,7 +269,12 @@ function mount(root,config,rawConfig,hass) {
               'Schedule changed elsewhere. Cancel and refresh before retrying.'));
             return;
           }
-          data = saved;
+          if (weekly && row) {
+            const before = data.week[days[selected]], after = draft[days[selected]];
+            const changed = row.block ? after[row.index] : after.find(block => !before.includes(block));
+            selectedTime = changed && after.length >= before.length ? seconds(changed.from) : row.start;
+          }
+          setData(saved);
           editing = false;
           paint();
         } catch {
@@ -247,6 +303,10 @@ function mount(root,config,rawConfig,hass) {
     update(next,resolved) {
       const previous = hass.states?.[id];
       hass = next;
+      if (config !== resolved) {
+        calendar.replaceChildren();
+        drawCalendar = undefined;
+      }
       config = resolved;
       if (editing && !editable()) { editing = false; painted = undefined; }
       paint();

@@ -81,6 +81,7 @@ export const options = {
   stop_action:field('Arrêter','Stop',{ui_action:{}}),
   mode_entity:source('Entité indiquant le mode actif','Entity indicating the active mode'),
   schedule_entity:field('Planning (facultatif)','Schedule (optional)',{entity:{filter:[{domain:'schedule'}]}}),
+  schedule_view:select('Vue à l’ouverture','Initial view',[['day','Jour','Day'],['week','Semaine','Week']]),
   climate_entity:field('Thermostat (facultatif)','Thermostat (optional)',{entity:{filter:[{domain:'climate'}]}}),
   temperature_home:number('Confort','Comfort',null,null,'any'),
   temperature_idle:number('Éco','Eco',null,null,'any'),
