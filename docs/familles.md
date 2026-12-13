@@ -51,7 +51,7 @@ automation_entity: input_boolean.lab_lounge_auto
 schedule_entity: schedule.lab_lounge
 ```
 
-Dans **Contenu → Planning**, choisissez un assistant Planning de Home Assistant. Un bouton calendrier apparaît à droite du nom sur la réglette et sur le cadran. Il ouvre **Signature Planning** sans quitter la vue ni changer la consigne. Les créneaux sont chargés à l’ouverture. Choisissez **Semaine** dans **Vue à l’ouverture** pour accéder directement à la grille hebdomadaire. Retirez `schedule_entity` pour masquer le bouton.
+Dans **Contenu → Planning**, choisissez un assistant Planning de Home Assistant. Un bouton calendrier apparaît à droite du nom sur la réglette et sur le cadran. Il ouvre **Signature Planning** sans quitter la vue ni changer la consigne. Les créneaux sont chargés à l’ouverture. Retirez `schedule_entity` pour masquer le bouton.
 
 Dans **Contenu**, ouvrez **Consigne** et choisissez **Cadran circulaire** (`variant: dial`) pour régler la consigne en tournant le curseur ou avec les boutons − et +. Le cadran affiche la consigne au-dessus de la température actuelle. Sur les cartes étroites, les boutons se placent aux coins inférieurs du cadran. La réglette reste la variante par défaut.
 
@@ -89,26 +89,20 @@ La carte occupe par défaut une demi-largeur dans une vue Sections.
 
 ### Planning
 
-Pour afficher la semaine en permanence, ajoutez **Signature Planning** à votre vue. Seul l’assistant `schedule` est nécessaire. Le thermostat facultatif indique sa consigne actuelle dans l’en-tête. Le programme peut prévoir une autre température si une automatisation applique une dérogation.
+Le bouton calendrier du thermostat ouvre directement le détail du jour sous les sept frises. Vous pouvez aussi ajouter **Signature Planning** à votre tableau de bord. Seul l’assistant `schedule` est nécessaire. Le thermostat facultatif indique sa consigne actuelle dans l’en-tête. Le programme peut prévoir une autre température si une automatisation applique une dérogation.
 
 ```yaml
 type: custom:signature-schedule
 entity: schedule.lab_lounge
 name: Séjour
 climate_entity: climate.lab_lounge
-schedule_view: week
 temperature_home: 21
 temperature_idle: 19
 temperature_night: 17
 temperature_away: 16
 ```
 
-Le sélecteur **Jour / Semaine** change uniquement l’affichage. La carte autonome et le thermostat acceptent tous deux `schedule_view: week` pour démarrer en vue Semaine. Sans ce réglage, la carte s’ouvre sur **Jour** (`schedule_view: day`).
-
-- **Jour** affiche sept frises horizontales. Touchez une frise pour lire la liste des créneaux de la journée ou la copier.
-- **Semaine** aligne les sept jours en colonnes de 0 à 24 h. Touchez une plage pour afficher son jour, ses horaires exacts et son profil sous la grille. Touchez cette ligne pour la modifier si vous avez les droits. Le nom du jour ouvre sa liste détaillée, utile pour les créneaux trop courts pour afficher un libellé.
-
-Le repère horaire suit le fuseau de Home Assistant. Le résumé indique le profil prévu maintenant et le prochain changement de profil ou de plage, même après minuit. Une zone grise « Hors plage » correspond à un assistant inactif. L’automatisation décide alors de la consigne à appliquer.
+Le trait vertical marque l’heure dans le fuseau de Home Assistant. Touchez un jour pour en lire les créneaux. Le résumé indique le profil prévu maintenant et le prochain changement de profil ou de plage, même après minuit. Une zone grise « Hors plage » correspond à un assistant inactif. L’automatisation décide alors de la consigne à appliquer.
 
 La carte lit `data.target` dans chaque créneau. Elle affiche les nombres en degrés et les profils `home` (Confort), `idle` (Éco), `night` (Nuit), `away` (Absent) et `humidite` (Humidité). Les autres valeurs restent visibles telles quelles. Dans les deux cartes, les champs facultatifs `temperature_home`, `temperature_idle`, `temperature_night`, `temperature_away` et `temperature_humide` ajoutent les degrés à côté des profils. Ces valeurs servent à l’affichage. Pensez à les adapter si vous modifiez les températures du blueprint.
 

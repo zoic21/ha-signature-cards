@@ -136,8 +136,7 @@ export class ContentEditor {
   }
 
   scheduleForm(main) {
-    const entities = this.kind === 'schedule' ? ['entity','climate_entity'] : ['schedule_entity'];
-    this.rootForm(main,[...entities,'schedule_view'],{entity:this.t('schedule')});
+    this.rootForm(main,this.kind === 'schedule' ? ['entity','climate_entity'] : ['schedule_entity'],{entity:this.t('schedule')});
     this.rootForm(this.host._details(main,this.t('profileTemps'),'profileTemps'),profileFields);
   }
 
