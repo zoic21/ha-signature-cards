@@ -8,6 +8,7 @@ Pour convertir une carte Signature 1.x, repérez son ancien `layout`. Si elle co
 | --- | --- | --- |
 | Signature Compact | `custom:signature-compact` | `compact` ou absence de `layout` |
 | Signature Thermostat | `custom:signature-thermostat` | Ajout ultérieur |
+| Signature Planning | `custom:signature-schedule` | Ajout ultérieur |
 | Signature Volet | `custom:signature-cover` | Ajout ultérieur |
 | Signature Humidificateur | `custom:signature-humidifier` | Ajout ultérieur |
 | Signature Imprimante 3D | `custom:signature-printer` | Ajout ultérieur |
@@ -22,7 +23,7 @@ Pour convertir une carte Signature 1.x, repérez son ancien `layout`. Si elle co
 | Signature Flux | `custom:signature-flow` | `flow` |
 | Signature Hue | `custom:signature-hue` | `preset: hue` |
 
-Les 17 éditeurs s’ouvrent sur **Contenu**. Touchez une activité, une destination, un sous-bouton, une mesure ou un emplacement de flux pour modifier ses réglages. **Apparence** regroupe les réglages visuels de la carte. Pour ouvrir une vue ou une popup depuis un sous-bouton, donnez-lui un nom ou une icône et configurez son appui. L’entité est facultative. Pour modifier un ensemble avancé, comme une planche d’illustrations, ouvrez **Afficher l’éditeur de code** sur la même carte.
+Les 18 éditeurs s’ouvrent sur **Contenu**. Touchez une activité, une destination, un sous-bouton, une mesure ou un emplacement de flux pour modifier ses réglages. **Apparence** regroupe les réglages visuels de la carte. Pour ouvrir une vue ou une popup depuis un sous-bouton, donnez-lui un nom ou une icône et configurez son appui. L’entité est facultative. Pour modifier un ensemble avancé, comme une planche d’illustrations, ouvrez **Afficher l’éditeur de code** sur la même carte.
 
 ## Tuiles et équipements
 
@@ -47,7 +48,10 @@ type: custom:signature-thermostat
 entity: climate.lab_lounge
 name: Séjour
 automation_entity: input_boolean.lab_lounge_auto
+schedule_entity: schedule.lab_lounge
 ```
+
+Dans **Contenu → Planning**, choisissez un assistant Planning de Home Assistant. Un bouton calendrier apparaît à droite du nom sur la réglette et sur le cadran. Il ouvre **Signature Planning** sans quitter la vue ni changer la consigne. Les créneaux sont chargés à l’ouverture. Choisissez **Semaine** dans **Vue à l’ouverture** pour accéder directement à la grille hebdomadaire. Retirez `schedule_entity` pour masquer le bouton.
 
 Dans **Contenu**, ouvrez **Consigne** et choisissez **Cadran circulaire** (`variant: dial`) pour régler la consigne en tournant le curseur ou avec les boutons − et +. Le cadran affiche la consigne au-dessus de la température actuelle. Sur les cartes étroites, les boutons se placent aux coins inférieurs du cadran. La réglette reste la variante par défaut.
 
@@ -82,6 +86,40 @@ mode_buttons:
 ```
 
 La carte occupe par défaut une demi-largeur dans une vue Sections.
+
+### Planning
+
+Pour afficher la semaine en permanence, ajoutez **Signature Planning** à votre vue. Seul l’assistant `schedule` est nécessaire. Le thermostat facultatif indique sa consigne actuelle dans l’en-tête. Le programme peut prévoir une autre température si une automatisation applique une dérogation.
+
+```yaml
+type: custom:signature-schedule
+entity: schedule.lab_lounge
+name: Séjour
+climate_entity: climate.lab_lounge
+schedule_view: week
+temperature_home: 21
+temperature_idle: 19
+temperature_night: 17
+temperature_away: 16
+```
+
+Le sélecteur **Jour / Semaine** change uniquement l’affichage. La carte autonome et le thermostat acceptent tous deux `schedule_view: week` pour démarrer en vue Semaine. Sans ce réglage, la carte s’ouvre sur **Jour** (`schedule_view: day`).
+
+- **Jour** affiche sept frises horizontales. Touchez une frise pour lire la liste des créneaux de la journée ou la copier.
+- **Semaine** aligne les sept jours en colonnes de 0 à 24 h. Touchez une plage pour afficher son jour, ses horaires exacts et son profil sous la grille. Touchez cette ligne pour la modifier si vous avez les droits. Le nom du jour ouvre sa liste détaillée, utile pour les créneaux trop courts pour afficher un libellé.
+
+Le repère horaire suit le fuseau de Home Assistant. Le résumé indique le profil prévu maintenant et le prochain changement de profil ou de plage, même après minuit. Une zone grise « Hors plage » correspond à un assistant inactif. L’automatisation décide alors de la consigne à appliquer.
+
+La carte lit `data.target` dans chaque créneau. Elle affiche les nombres en degrés et les profils `home` (Confort), `idle` (Éco), `night` (Nuit), `away` (Absent) et `humidite` (Humidité). Les autres valeurs restent visibles telles quelles. Dans les deux cartes, les champs facultatifs `temperature_home`, `temperature_idle`, `temperature_night`, `temperature_away` et `temperature_humide` ajoutent les degrés à côté des profils. Ces valeurs servent à l’affichage. Pensez à les adapter si vous modifiez les températures du blueprint.
+
+Un administrateur peut modifier les assistants créés dans l’interface de Home Assistant depuis une vue en consultation. Les plannings YAML, les aperçus et les comptes non administrateurs restent en lecture seule.
+
+- Touchez une plage pour changer ses horaires et son profil, la diviser ou la supprimer. **Ajuster les créneaux voisins** déplace aussi les bornes communes. Pour terminer à minuit, saisissez **00:00** dans **Fin**.
+- Touchez **+** sur une période libre pour ajouter un créneau. Pour couvrir la nuit, créez un créneau jusqu’à minuit et un autre le lendemain.
+- Le bouton de copie remplace les créneaux des jours sélectionnés par ceux du jour affiché. La frise montre le résultat avant enregistrement.
+- **Annuler** abandonne le brouillon. **Enregistrer** relit le planning pour détecter les modifications concurrentes, puis met à jour l’assistant natif. Un changement du créneau actif peut provoquer une reprise automatique selon vos règles.
+
+La carte utilise les commandes WebSocket de l’interface Home Assistant pour les assistants modifiables. Si le planning ne peut pas être associé à son identifiant interne, la carte tente une lecture avec `schedule.get_schedule`. Elle ne commande jamais le thermostat et ne remplace aucune automatisation.
 
 ### Volet
 

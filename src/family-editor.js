@@ -47,7 +47,7 @@ export class FamilyEditor extends ContentEditor {
   }
   structure(kind) {
     const base = this.structureParts(kind);
-    if (['thermostat','details'].includes(kind)) return JSON.stringify(base);
+    if (['thermostat','schedule','details'].includes(kind)) return JSON.stringify(base);
     const c = this.config, {page,index} = this.route;
     const overview = page === 'content';
     const measured = kind === 'room' && (overview || page === 'measurements') ? (c.sub_buttons ?? []).map(roomMeasurementKey) : null;
@@ -61,7 +61,7 @@ export class FamilyEditor extends ContentEditor {
 
   overview(main) {
     const kind = this.kind, c = this.config;
-    if (['details','thermostat'].includes(kind)) { super.overview(main); return; }
+    if (['details','thermostat','schedule'].includes(kind)) { super.overview(main); return; }
     if (kind === 'printer') {
       this.rootForm(main,['entity','job_entity','camera_entity'],{entity:entityLabels.printer[this.host._language]});
       const groups = [
@@ -123,7 +123,7 @@ export class FamilyEditor extends ContentEditor {
   appearance(main) {
     const kind = this.kind, c = this.config;
     if (['details','thermostat'].includes(kind)) { super.appearance(main); return; }
-    if (kind === 'printer') { this.rootForm(main,['name','icon']); return; }
+    if (kind === 'printer' || kind === 'schedule') { this.rootForm(main,['name','icon']); return; }
     const fields = appearanceFields(kind,c);
     const identity = [];
     // The header title is edited on Content alongside the header variant.

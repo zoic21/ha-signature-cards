@@ -3,6 +3,7 @@ import {upgradeAppearance} from './appearance.js';
 export const cards = {
   compact: ['Compact', 'Compact', 'État et commandes sur une ligne.', 'State and controls on one line.'],
   thermostat: ['Thermostat', 'Thermostat', 'Consigne graduée et température de la pièce.', 'Graduated setpoint and room temperature.'],
+  schedule: ['Planning', 'Schedule', 'Semaine de chauffage et détail des créneaux par jour.', 'Weekly heating schedule with daily time slots.'],
   cover: ['Volet', 'Cover', 'Position graduée et commandes d’ouverture du volet.', 'Graduated position and cover controls.'],
   gauge: ['Jauge', 'Gauge', 'Mesure en lecture seule sur un cadran gradué.', 'Read-only measurement on a graduated dial.'],
   details: ['Détails', 'Details', 'Mesures et états en sections, avec des détails repliables.', 'Readings and states in sections, with collapsible details.'],
@@ -23,7 +24,7 @@ export const cards = {
 export const cardTag = kind => 'signature-' + kind.replaceAll('_', '-');
 const kindsByType = new Map(Object.keys(cards).map(kind => ['custom:' + cardTag(kind), kind]));
 export const cardKind = config => kindsByType.get(config?.type);
-export const cardEntityDomains = {thermostat:'climate', cover:'cover', humidifier:'humidifier', printer:'sensor'};
+export const cardEntityDomains = {thermostat:'climate', schedule:'schedule', cover:'cover', humidifier:'humidifier', printer:'sensor'};
 
 const entityId = id => typeof id === 'string' && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(id);
 
@@ -119,7 +120,13 @@ export function validateConfig(config, expectedKind = cardKind(config)) {
   if (['thermostat','cover'].includes(kind) && config.automation_entity && !entityId(config.automation_entity)) {
     throw Error('Signature Cards: invalid automation entity.');
   }
+  if (kind === 'schedule' && config.climate_entity && (!entityId(config.climate_entity) || !config.climate_entity.startsWith('climate.'))) {
+    throw Error('Signature Cards: optional climate entity expected.');
+  }
   if (kind === 'thermostat') {
+    if (config.schedule_entity && (!entityId(config.schedule_entity) || !config.schedule_entity.startsWith('schedule.'))) {
+      throw Error('Signature Cards: optional schedule entity expected.');
+    }
     if (config.mode_entity && !entityId(config.mode_entity)) throw Error('Signature Cards: invalid mode entity.');
     if (config.climate_controls != null && typeof config.climate_controls !== 'boolean') {
       throw Error('Signature Cards: climate controls must be a boolean.');
