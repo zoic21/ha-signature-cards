@@ -49,7 +49,7 @@ test('gaps, empty days and contiguous time slots keep their semantics and extra 
   assert.deepEqual(changed[1].data,{target:19.5,extra:false});
   assert.deepEqual(slots,snapshot);
   assert.deepEqual(changeSlot(slots,1,seconds('06:00'),seconds('12:00'),'home'),slots);
-  assert.throws(()=>changeSlot(slots,1,seconds('05:30'),seconds('10:30'),'idle',false));
+  assert.throws(()=>changeSlot(slots,1,seconds('05:30'),seconds('10:30'),'idle',{link:false}));
   assert.throws(()=>changeSlot(slots,1,seconds('11:00'),seconds('10:30'),'idle'));
   assert.throws(()=>changeSlot(slots,1,0,seconds('10:30'),'home'));
   assert.throws(()=>changeSlot(slots,1,NaN,seconds('10:30'),'home'));
@@ -57,6 +57,26 @@ test('gaps, empty days and contiguous time slots keep their semantics and extra 
   const sparse = changeSlot([],undefined,seconds('06:22'),seconds('10:05'),'home');
   assert.equal(intervals(sparse).length,3);
   assert.equal(sparse.length,1);
+});
+
+test('inserting a profile preserves the original edges, metadata and real gaps',()=>{
+  const allDay = [block('00:00:00','24:00:00','home')];
+  const snapshot = structuredClone(allDay);
+  const insert = (from,to,target) => changeSlot(allDay,0,seconds(from),seconds(to),target,{keep:true});
+  assert.deepEqual(insert('08:00','17:00','idle'),[
+    block('00:00:00','08:00','home'),block('08:00','17:00','idle'),block('17:00','24:00:00','home'),
+  ]);
+  assert.deepEqual(insert('00:00','06:30',18.5),[block('00:00:00','06:30',18.5),block('06:30','24:00:00','home')]);
+  assert.deepEqual(insert('21:15','24:00',undefined),[
+    block('00:00:00','21:15','home'),{from:'21:15',to:'24:00:00',data:{extra:false}},
+  ]);
+  assert.deepEqual(allDay,snapshot);
+  const sparse = [block('01:00','06:00','custom'),block('06:00','12:00','night'),block('12:00','20:00',17)];
+  const result = changeSlot(sparse,1,seconds('07:00'),seconds('11:00'),'home',{keep:true});
+  assert.deepEqual(result,[sparse[0],block('06:00','07:00','night'),block('07:00','11:00','home'),
+    block('11:00','12:00','night'),sparse[2]]);
+  assert.throws(()=>changeSlot(sparse,1,seconds('05:00'),seconds('10:00'),'idle',{keep:true}));
+  assert.throws(()=>changeSlot([],undefined,0,3600,'home',{keep:true}));
 });
 
 function mock(admin=true) {

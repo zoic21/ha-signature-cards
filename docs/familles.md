@@ -108,7 +108,9 @@ La carte lit `data.target` dans chaque créneau. Elle affiche les nombres en deg
 
 Un administrateur peut modifier les assistants créés dans l’interface de Home Assistant depuis une vue en consultation. Les plannings YAML, les aperçus et les comptes non administrateurs restent en lecture seule.
 
-- Touchez une plage pour changer ses horaires et son profil, la diviser ou la supprimer. **Ajuster les créneaux voisins** déplace aussi les bornes communes. Pour terminer à minuit, saisissez **00:00** dans **Fin**.
+- Touchez une plage, puis choisissez directement le profil sur sa tuile. **Fixe** permet de saisir une température ou de la régler avec les boutons − et +. **Sans profil** retire uniquement la valeur `target`. Pour terminer à minuit, choisissez **24** dans **Fin**. Les minutes passent à **00**.
+- Pour insérer Éco de 8 h à 17 h dans une journée Confort, réglez **Début** sur **08:00** et **Fin** sur **17:00**, puis touchez **Éco**. Avec **Garder Confort avant et après**, la frise affiche les trois créneaux avant l’enregistrement.
+- Si vous déplacez une seule limite commune, **Ajuster les créneaux voisins** déplace aussi la limite du créneau adjacent. Vous pouvez également diviser ou supprimer la plage sélectionnée après confirmation.
 - Touchez **+** sur une période libre pour ajouter un créneau. Pour couvrir la nuit, créez un créneau jusqu’à minuit et un autre le lendemain.
 - Le bouton de copie remplace les créneaux des jours sélectionnés par ceux du jour affiché. La frise montre le résultat avant enregistrement.
 - **Annuler** abandonne le brouillon. **Enregistrer** relit le planning pour détecter les modifications concurrentes, puis met à jour l’assistant natif. Un changement du créneau actif peut provoquer une reprise automatique selon vos règles.

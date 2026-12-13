@@ -1,26 +1,47 @@
 import {node,text} from './card-dom.js';
+import {createIcon} from './common.js';
 import {changeSlot,clock,dayLength,days,intervals,localTime,profiles,seconds} from './schedule-data.js';
 
-function control(parent,tag,caption) {
-  const label = node('label','field',parent);
-  text(node('span',null,label),caption);
-  return node(tag,null,label);
-}
-
-function button(parent,cls,caption,click) {
+function button(parent,cls,caption,click,icon) {
   const element = node('button',cls,parent);
-  text(element,caption);
+  if (icon) {
+    element.setAttribute('aria-label',caption);
+    element.title = caption;
+    element.append(createIcon('mdi:'+icon));
+  } else text(element,caption);
   element.onclick = click;
   return element;
 }
 
-function timeInput(parent,label,time) {
-  const input = control(parent,'input',label);
-  input.type = 'time';
-  input.step = time%60 ? 1 : 60;
-  input.value = clock(time % dayLength);
-  input.required = true;
-  return input;
+// Native time inputs cannot display 24:00. Keep the end of day distinct from 00:00.
+function timeInput(parent,label,time,t,end = false) {
+  const field = node('div','time-field',parent);
+  text(node('span','caption',field),label);
+  const digits = node('div','digits',field);
+  function part(caption,limit,selected) {
+    if (digits.childElementCount) text(node('span',null,digits),':');
+    const select = node('select',null,digits);
+    select.setAttribute('aria-label',label+' · '+caption);
+    for (let i=0;i<limit;i++) select.add(new Option(String(i).padStart(2,'0'),i));
+    select.value = selected;
+    return select;
+  }
+  const h = part(t('heures','hours'),end ? 25 : 24,Math.floor(time/3600));
+  const m = part(t('minutes','minutes'),60,Math.floor(time%3600/60));
+  const s = time%60 ? part(t('secondes','seconds'),60,time%60) : null;
+  field.append(createIcon('mdi:clock-outline'));
+  field.onclick = event => {
+    if (event.target.closest('select')) return;
+    h.focus();
+    try { h.showPicker?.(); } catch { /* The browser may restrict pickers in embedded dashboards. */ }
+  };
+  return () => {
+    for (const part of s ? [m,s] : [m]) {
+      part.disabled = h.value === '24';
+      if (part.disabled) part.value = 0;
+    }
+    return Number(h.value)*3600 + Number(m.value)*60 + Number(s?.value || 0);
+  };
 }
 
 function check(parent,caption,checked = false) {
@@ -32,98 +53,176 @@ function check(parent,caption,checked = false) {
   return input;
 }
 
-function slotForm(parent,{row,blocks,t,describe,bounds}) {
-  const fields = node('div','times',parent);
-  const start = timeInput(fields,t('Début','Start'),row.start);
-  const end = timeInput(fields,t('Fin','End'),row.end);
+function duration(time,t) {
+  if (time === dayLength) return t('Journée entière','All day');
+  if (time%60) return clock(time);
+  const minutes = time%3600/60;
+  if (time < 3600) return minutes+' min';
+  return Math.floor(time/3600)+' h'+(minutes ? ' '+String(minutes).padStart(2,'0') : '');
+}
+
+const icons = {home:'home-outline',idle:'leaf',night:'weather-night',away:'door-open',humidite:'water-outline',fixed:'thermometer'};
+
+function profilePicker(parent,{row,t,reading,temp,bounds},update) {
   const old = row.block?.data?.target;
-  const profile = control(parent,'select',t('Profil','Profile'));
   const known = typeof old === 'string' && Object.hasOwn(profiles,old);
-  if (row.block && old !== undefined && !known && typeof old !== 'number') {
-    profile.add(new Option(String(old),'original'));
+  const initial = !row.block ? 'home' : known ? old : typeof old === 'number' ? 'fixed' : old === undefined ? 'none' : 'custom';
+  let selected = initial;
+  const header = node('div','profile-heading',parent);
+  const title = t('Profil','Profile');
+  text(node('strong',null,header),title);
+  const grid = node('div','profile-grid',parent);
+  grid.setAttribute('role','group');
+  grid.setAttribute('aria-label',title);
+  const choices = [];
+  function choice(container,key,caption) {
+    const btn = button(container,'choice','',() => {
+      selected = key;
+      update();
+    });
+    btn.dataset.tone = key;
+    if (icons[key]) btn.append(createIcon('mdi:'+icons[key]));
+    text(node('span','choice-name',btn),caption);
+    const tick = createIcon('mdi:check');
+    tick.className = 'tick';
+    btn.append(tick);
+    choices.push(btn);
+    return btn;
   }
-  for (const key of Object.keys(profiles)) {
-    profile.add(new Option(describe({data:{target:key}}),key));
+  const none = t('Sans profil','No profile');
+  choice(header,'none',none);
+  for (const [key,label] of Object.entries(profiles)) {
+    const btn = choice(grid,key,t(...label));
+    const value = reading(key);
+    if (Number.isFinite(value)) text(node('strong',null,btn),temp(value));
   }
-  profile.add(new Option(t('Température fixe','Fixed temperature'),'number'));
-  profile.add(new Option(t('Sans profil','No profile'),'none'));
-  profile.value = !row.block ? 'home' : known ? old : typeof old === 'number' ? 'number' : old === undefined ? 'none' : 'original';
-  const value = control(parent,'input',t('Température','Temperature')+' ('+bounds.unit+')');
-  value.type = 'number';
-  value.step = 'any';
-  value.min = bounds.min;
-  value.max = bounds.max;
-  if (typeof old === 'number') value.value = old;
+  const fixed = choice(grid,'fixed',t('Fixe','Fixed'));
+  const amount = node('strong',null,fixed);
+  if (initial === 'custom') choice(grid,'custom',String(old));
+
+  const stepper = node('div','fixed-value',parent);
+  const label = t('Température fixe','Fixed temperature');
+  text(node('span','caption',stepper),label);
+  const controls = node('div','adjust',stepper);
+  const minus = button(controls,'decrease',t('Diminuer','Decrease'),() => adjust(-1),'minus');
+  const input = node('input',null,controls);
+  input.type = 'number';
+  input.inputMode = 'decimal';
+  input.step = 'any';
+  input.min = bounds.min;
+  input.max = bounds.max;
+  input.setAttribute('aria-label',label+' ('+bounds.unit+')');
+  const defaultValue = [reading(initial),bounds.current,reading('home')].find(v=>Number.isFinite(v) && v>=bounds.min && v<=bounds.max);
+  input.value = typeof old === 'number' ? old : defaultValue ?? '';
+  text(node('span',null,controls),bounds.unit);
+  const plus = button(controls,'increase',t('Augmenter','Increase'),() => adjust(1),'plus');
+  function adjust(direction) {
+    const next = Number.isFinite(input.valueAsNumber) ? input.valueAsNumber + direction*bounds.step : bounds.min;
+    input.value = Math.max(bounds.min,Math.min(bounds.max,Number(next.toFixed(3))));
+    update();
+  }
+  const originalName = known ? t(...profiles[old]) : initial === 'fixed' ? temp(old) : initial === 'custom' ? String(old) : none;
+  return {originalName,read() {
+    for (const btn of choices) btn.setAttribute('aria-pressed',String(btn.dataset.tone === selected));
+    stepper.hidden = selected !== 'fixed';
+    const value = input.valueAsNumber;
+    text(amount,Number.isFinite(value) ? temp(value) : '—');
+    minus.disabled = value <= bounds.min;
+    plus.disabled = value >= bounds.max;
+    if (selected === 'fixed') {
+      if (!Number.isFinite(value) || !input.validity.valid) throw Error();
+      return value;
+    }
+    return selected === 'custom' ? old : selected === 'none' ? undefined : selected;
+  }};
+}
+
+function slotForm(parent,options,update) {
+  const {row,blocks,dayNames,day,t} = options;
+  const heading = node('div','slot-heading',parent);
+  text(node('strong',null,heading),dayNames[day]);
+  const length = node('span','caption',heading);
+  const actions = node('div','slot-actions',heading);
+  const editor = node('div','slot-editor',parent);
+  const fields = node('div','times',editor);
+  const start = timeInput(fields,t('Début','Start'),row.start,t);
+  const end = timeInput(fields,t('Fin','End'),row.end,t,true);
+  const picker = profilePicker(editor,options,update);
   const prev = blocks[row.index-1], next = blocks[row.index+1];
-  const linked = (prev && seconds(prev.to) === row.start || next && seconds(next.from) === row.end)
-    ? check(parent,t('Ajuster les créneaux voisins','Adjust adjacent slots'),true) : null;
-  let mode = 'edit';
-  const actions = node('div','slot-actions',parent);
+  const left = prev && seconds(prev.to) === row.start, right = next && seconds(next.from) === row.end;
+  const linked = left || right ? check(editor,t('Ajuster les créneaux voisins','Adjust adjacent slots'),true) : null;
+  const keep = check(editor,'');
+  let keepChosen = false;
+  keep.oninput = () => { keepChosen = true; };
+  const confirm = node('div','confirm',parent);
+  let mode = 'edit', splitTime;
+  function changeMode(next) {
+    mode = next;
+    editor.hidden = actions.hidden = mode !== 'edit';
+    confirm.replaceChildren();
+    if (mode === 'split') {
+      const middle = Math.floor((row.start+row.end)/120)*60;
+      splitTime = timeInput(confirm,t('Heure de séparation','Split time'),middle,t);
+      text(node('div','pending-action',confirm),t('Les deux créneaux garderont le même profil.','Both slots will keep the same profile.'));
+    }
+    if (mode === 'delete') text(node('strong',null,confirm),t('Supprimer ce créneau ?','Delete this slot?'));
+    update();
+  }
   if (row.block) {
     if (row.end-row.start >= 120) {
-      button(actions,'split',t('Diviser','Split'),() => {
-        mode = 'split';
-        const middle = Math.floor((row.start + row.end)/120)*60;
-        start.value = clock(middle);
-        parent.oninput();
-      });
+      const split = button(actions,'split',t('Diviser le créneau','Split slot'),() => changeMode('split'),'content-cut');
+      text(node('span',null,split),t('Diviser','Split'));
     }
-    button(actions,'delete',t('Supprimer','Delete'),() => {
-      mode = 'delete';
-      parent.oninput();
-    });
+    button(actions,'delete',t('Supprimer le créneau','Delete slot'),() => changeMode('delete'),'trash-can-outline');
   }
-  const action = node('div','pending-action',parent);
-  return () => {
-    const editing = mode === 'edit';
-    start.parentElement.hidden = mode === 'delete';
-    start.previousElementSibling.textContent = mode === 'split' ? t('Heure de séparation','Split time') : t('Début','Start');
-    end.parentElement.hidden = !editing;
-    actions.hidden = !editing;
-    profile.parentElement.hidden = !editing;
-    value.parentElement.hidden = !editing || profile.value !== 'number';
-    if (linked) linked.parentElement.hidden = !editing;
-    text(action,mode === 'delete' ? t('Supprimer ce créneau ?','Delete this slot?')
-      : mode === 'split' ? t('Les deux créneaux garderont le même profil.','Both slots will keep the same profile.')
-      : end.value === '00:00' || end.value === '00:00:00' ? t('Fin à minuit (24 h).','Ends at midnight (24:00).') : '');
-    if (mode === 'delete') return blocks.filter((_,i) => i !== row.index);
-    const from = seconds(start.value);
-    const to = seconds(end.value === '00:00' || end.value === '00:00:00' ? '24:00' : end.value);
-    if (mode === 'split') {
-      if (!(row.start < from && from < row.end)) throw Error();
-      const split = blocks.slice();
-      split.splice(row.index,1,{...row.block,to:clock(from)},{...row.block,from:clock(from)});
-      return split;
-    }
-    let target = profile.value;
-    if (target === 'original' || target === 'none') target = undefined;
-    if (target === 'number') {
-      if (!Number.isFinite(value.valueAsNumber) || !value.validity.valid) throw Error();
-      target = value.valueAsNumber;
-    }
-    const updated = changeSlot(blocks,row.index,from,to,target,!!linked?.checked);
-    if (profile.value === 'none' && old !== undefined) {
-      const current = updated.find(block => seconds(block.from) === from);
-      current.data = {...current.data};
-      delete current.data.target;
-      if (!Object.keys(current.data).length) delete current.data;
-    }
-    return updated;
+  return {
+    back:() => mode === 'edit' ? options.cancel() : changeMode('edit'),
+    read(save) {
+      text(save,mode === 'delete' ? t('Supprimer','Delete') : mode === 'split' ? t('Diviser','Split') : t('Enregistrer','Save'));
+      save.classList.toggle('danger',mode === 'delete');
+      if (mode !== 'edit') text(length,clock(row.start)+' – '+clock(row.end));
+      if (mode === 'delete') return blocks.filter((_,i) => i !== row.index);
+      if (mode === 'split') {
+        const at = splitTime();
+        if (!(row.start < at && at < row.end)) throw Error();
+        const split = blocks.slice();
+        split.splice(row.index,1,{...row.block,to:clock(at)},{...row.block,from:clock(at)});
+        return split;
+      }
+      const from = start(), to = end();
+      text(length,!row.block ? t('Nouveau créneau','New slot') : to > from ? duration(to-from,t) : '—');
+      const target = picker.read();
+      const before = from > row.start, after = to < row.end;
+      const inside = row.block && from >= row.start && to <= row.end && from < to && (before || after);
+      const canKeep = inside && target !== row.block.data?.target;
+      const shared = (left && from !== row.start) || (right && to !== row.end);
+      keep.parentElement.hidden = !canKeep;
+      if (canKeep) {
+        // Moving just one shared edge keeps the existing adjacent-slot behavior.
+        if (!keepChosen) keep.checked = !shared || (before && after);
+        const side = before && after ? t('avant et après','before and after') : before ? t('avant','before') : t('après','after');
+        text(keep.nextElementSibling,t('Garder ','Keep ')+picker.originalName+' '+side);
+      }
+      const preserve = canKeep && keep.checked;
+      if (linked) linked.parentElement.hidden = preserve || !shared;
+      return changeSlot(blocks,row.index,from,to,target,{link:!!linked?.checked,keep:preserve});
+    },
   };
 }
 
-export function editSchedule(parent,{week,day,row,dayNames,t,describe,bounds,zone,preview,cancel,submit}) {
+export function editSchedule(parent,options) {
+  const {week,day,row,dayNames,t,zone,preview,cancel,submit} = options;
   const panel = node('div','editing',parent);
   const fields = node('fieldset',null,panel);
   const blocks = week[days[day]];
-  const title = row ? (row.block ? clock(row.start)+' – '+clock(row.end) : t('Nouveau créneau','New slot'))
-    : t('Copier la journée','Copy day');
-  text(node('legend',null,fields),dayNames[day]+' · '+title);
-  let changes;
+  let changes,back = cancel;
   if (row) {
-    const getSlots = slotForm(fields,{row,blocks,t,describe,bounds});
-    changes = () => ({[days[day]]:getSlots()});
+    fields.setAttribute('aria-label',dayNames[day]);
+    const form = slotForm(fields,{...options,blocks},update);
+    changes = () => ({[days[day]]:form.read(save)});
+    back = form.back;
   } else {
+    text(node('legend',null,fields),dayNames[day]+' · '+t('Copier la journée','Copy day'));
     text(node('div','pending-action',fields),t('Remplacer les jours sélectionnés','Replace the selected days'));
     const targets = node('div','targets',fields);
     const inputs = days.map((key,i) => i !== day && check(targets,dayNames[i]));
@@ -133,7 +232,7 @@ export function editSchedule(parent,{week,day,row,dayNames,t,describe,bounds,zon
   const message = node('div','validation',fields);
   message.setAttribute('role','status');
   const footer = node('div','edit-footer',fields);
-  button(footer,'cancel',t('Annuler','Cancel'),cancel);
+  button(footer,'cancel',t('Annuler','Cancel'),back);
   const save = button(footer,'save',t('Enregistrer','Save'),() => {
     const draft = update();
     if (!draft || save.disabled) return;

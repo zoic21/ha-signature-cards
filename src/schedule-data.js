@@ -3,7 +3,8 @@ export const profiles = {
   home:['Confort','Comfort'], idle:['Éco','Eco'], night:['Nuit','Night'],
   away:['Absent','Away'], humidite:['Humidité','Humidity'],
 };
-export const profileFields = Object.keys(profiles).map(key => key === 'humidite' ? 'temperature_humide' : 'temperature_' + key);
+export const profileField = key => key === 'humidite' ? 'temperature_humide' : 'temperature_' + key;
+export const profileFields = Object.keys(profiles).map(profileField);
 export const dayLength = 86400;
 
 export function seconds(value) {
@@ -68,10 +69,11 @@ export function readWeek(data) {
 
 // Moving a shared boundary adjusts the adjacent block without dropping its data.
 // Editing the edge of a gap never silently fills the rest of that gap.
-export function changeSlot(blocks, index, start, end, target, link = true) {
+export function changeSlot(blocks, index, start, end, target, {link = true,keep = false} = {}) {
   const next = blocks.slice();
   const original = next[index];
-  if (original && link) {
+  if (keep && (!original || start < seconds(original.from) || end > seconds(original.to))) throw Error('Outside slot');
+  if (original && link && !keep) {
     const before = next[index-1], after = next[index+1];
     if (before && start !== seconds(original.from) && seconds(before.to) === seconds(original.from)) next[index-1] = {...before,to:clock(start)};
     if (after && end !== seconds(original.to) && seconds(after.from) === seconds(original.to)) next[index+1] = {...after,from:clock(end)};
@@ -80,8 +82,16 @@ export function changeSlot(blocks, index, start, end, target, link = true) {
     from:original && seconds(original.from) === start ? original.from : clock(start),
     to:original && seconds(original.to) === end ? original.to : clock(end)};
   if (target !== undefined) block.data = {...original?.data,target};
+  else if (original?.data?.target !== undefined) {
+    block.data = {...original.data};
+    delete block.data.target;
+    if (!Object.keys(block.data).length) delete block.data;
+  }
   if (original) next[index] = block;
   else next.push(block);
+  // Only split the selected block. Keep all custom data and the exact outer times.
+  if (keep && start > seconds(original.from)) next.push({...original,to:block.from});
+  if (keep && end < seconds(original.to)) next.push({...original,from:block.to});
   next.sort((a,b) => seconds(a.from)-seconds(b.from));
   intervals(next);
   return next;
