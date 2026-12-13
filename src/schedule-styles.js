@@ -123,6 +123,18 @@ legend { padding:6px 0 12px }
 .edit-footer .save:not(:disabled,:active,.danger) { background:color-mix(in srgb,var(--signature-wind-rose-color,#4db6ac) 68%,light-dark(#00352e,#d0fff6)); color:light-dark(#fff,#112724) }
 .edit-footer .danger { background:color-mix(in srgb,currentColor 11%,var(--surface)) }
 .edit-footer button:disabled,.icon-button:disabled { opacity:.45 }
+/* The thermostat dialog owns the frame. Only its contents can scroll. */
+ha-card.modal { display:grid; height:100%; grid-template-rows:auto minmax(0,1fr) auto; grid-template-columns:minmax(0,1fr) }
+.modal-body { min-height:0; overflow:auto; overscroll-behavior:contain }
+.modal-body .notice:not(:empty) { margin-top:12px }
+.modal-body .editing { padding-bottom:0 }
+.modal-actions { padding:8px 3px 0 }
+.modal-actions:empty { display:none }
+.modal-actions .edit-footer { margin-top:0 }
+.modal-actions .validation { max-height:20dvh; overflow:auto }
+@container (min-width:320px) {
+  .modal-body .targets { grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px }
+}
 @media (pointer:coarse) {
   .day { min-height:38px }
   .slot,.check,.icon-button,.slot-actions button { min-height:var(--signature-control-touch-height,44px) }

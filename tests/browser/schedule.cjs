@@ -83,6 +83,75 @@ test('calendar is opt-in, lazy, themed and independent from both thermostat vari
   }
 });
 
+test('thermostat dialog keeps the same frame and controls from loading through all editing screens',{skip:!source},async t=>{
+  const page = await dashboard(t);
+  const dialog = page.locator('.schedule-dialog');
+  const card = dialog.locator('signature-schedule');
+  const body = card.locator('.modal-body');
+  const cancel = card.locator('.cancel');
+  for (const [width,height] of [[320,568],[390,844],[740,360],[1024,800]]) {
+    await page.setViewportSize({width,height});
+    await page.evaluate(()=>{
+      window.plan.tuesday = Array.from({length:12},(_,i)=>({
+        from:String(2*i).padStart(2,'0')+':00',to:String(2*i+2).padStart(2,'0')+':00',data:{target:'idle'},
+      }));
+      const send = window.base.callWS;
+      window.base.callWS = msg=>msg.type==='schedule/list'
+        ? new Promise(resolve=>{ window.finishLoading = () => { window.base.callWS=send; resolve(send(msg)); }; })
+        : send(msg);
+      window.show('thermostat',{schedule_entity:'schedule.office'});
+    });
+    await page.locator('.open-schedule').tap();
+    await card.locator('.notice').filter({hasText:'Chargement'}).waitFor();
+    const frame = await dialog.boundingBox();
+    const close = await card.locator('.close').boundingBox();
+    assert.ok(frame.y>=0 && frame.y+frame.height<=height && frame.x>=0 && frame.x+frame.width<=width);
+    let footer;
+    async function checkFrame(editing) {
+      assert.deepEqual(await dialog.boundingBox(),frame);
+      assert.deepEqual(await card.locator('ha-card').boundingBox(),frame);
+      assert.deepEqual(await card.locator('.close').boundingBox(),close);
+      assert.ok(await body.evaluate(el=>el.clientWidth>=el.scrollWidth && el.clientHeight>0));
+      if (editing) {
+        const box = await card.locator('.edit-footer').boundingBox();
+        assert.ok(box.y>=close.y+close.height && box.y+box.height<=frame.y+frame.height);
+        footer ??= box;
+        assert.deepEqual(box,footer);
+      } else assert.equal(await cancel.count(),0);
+    }
+    await page.evaluate(()=>window.finishLoading());
+    await card.locator('.slot').first().waitFor();
+    await checkFrame(false);
+    await card.locator('.day').nth(1).tap();
+    await checkFrame(false);
+    assert.ok(await body.evaluate(el=>el.scrollHeight>el.clientHeight));
+    await card.locator('.slot').last().tap();
+    await checkFrame(true);
+    await card.locator('.choice[data-tone=fixed]').tap();
+    await card.locator('.adjust input').fill('40');
+    assert.ok(await card.locator('.save').isDisabled());
+    await checkFrame(true);
+    for (const action of ['.split','.delete']) {
+      await card.locator(action).tap();
+      await checkFrame(true);
+      await cancel.tap();
+    }
+    await cancel.tap();
+    await card.locator('.copy').tap();
+    await checkFrame(true);
+    await card.locator('.targets input').last().check();
+    await checkFrame(true);
+    await cancel.tap();
+    await card.locator('.day').nth(2).tap();
+    await checkFrame(false);
+    await card.locator('.slot').tap();
+    await checkFrame(true);
+    await cancel.tap();
+    await card.locator('.close').tap();
+  }
+  assert.ok(await page.evaluate(()=>window.historyCalls.every(m=>m.type!=='schedule/update')));
+});
+
 test('old weekly settings open the daily list directly on both cards',{skip:!source},async t=>{
   const page = await dashboard(t);
   await page.setViewportSize({width:320,height:568});
