@@ -143,7 +143,7 @@ test('native editor previews linked blocks, preserves metadata and requires expl
   await page.locator('.save').click();
   assert.match(await slots.first().innerText(),/Confort/);
   await slots.first().click();
-  await page.locator('.choice[data-tone=none]').tap();
+  await page.locator('.choice[data-tone=night]').tap();
   await page.locator('.cancel').click();
   assert.match(await slots.first().innerText(),/Confort/);
   assert.equal(await page.evaluate(()=>window.historyCalls.filter(m=>m.type==='schedule/update').length),5);
@@ -161,7 +161,8 @@ test('direct profiles insert a time range inside a full day from the thermostat 
   const card = page.locator('signature-schedule');
   await card.locator('.slot').tap();
   assert.match(await card.locator('.slot-heading').innerText(),/Journée entière/);
-  assert.equal(await card.locator('.profile-grid .choice').count(),6);
+  assert.equal(await card.locator('.choice').count(),6);
+  assert.equal(await card.getByText('Sans profil').count(),0);
   assert.match(await card.locator('.choice[aria-pressed=true]').innerText(),/20,5/);
   assert.match(await card.locator('.choice[data-tone=humidite]').innerText(),/19/);
   assert.ok(await card.locator('.editing,.choice,.time-field').evaluateAll(nodes=>nodes.every(el=>el.clientWidth>=el.scrollWidth)));
@@ -198,7 +199,7 @@ test('direct profiles insert a time range inside a full day from the thermostat 
   assert.equal(await page.evaluate(()=>window.historyCalls.filter(m=>m.type==='schedule/update').length),1);
 });
 
-test('fixed steps respect climate bounds and custom profiles can be restored or cleared',{skip:!source},async t=>{
+test('fixed steps respect climate bounds and custom profiles can be restored',{skip:!source},async t=>{
   const page = await dashboard(t);
   await page.evaluate(()=>{
     document.querySelector('main').style.width='330px';
@@ -219,9 +220,42 @@ test('fixed steps respect climate bounds and custom profiles can be restored or 
   assert.ok(await page.locator('.increase').isDisabled());
   await page.locator('.choice[data-tone=custom]').click();
   assert.ok(await page.locator('.save').isDisabled());
-  await page.locator('.choice[data-tone=none]').click();
+  assert.equal(await page.getByText('No profile').count(),0);
+  await page.getByLabel('Start · seconds').selectOption('30');
   await page.locator('.save').click();
-  assert.deepEqual(await page.evaluate(()=>window.plan.monday),[{from:'00:00:15',to:'24:00:00',data:{extra:42}}]);
+  assert.deepEqual(await page.evaluate(()=>window.plan.monday),[{from:'00:00:30',to:'24:00:00',data:{target:'Guests',extra:42}}]);
+});
+
+test('legacy slots require an explicit choice without rewriting unrelated slots or filling gaps',{skip:!source},async t=>{
+  const page = await dashboard(t);
+  await page.evaluate(()=>{
+    document.querySelector('main').style.width='320px';
+    window.plan.monday[0].data = {other:'retain'};
+    window.plan.tuesday = [{from:'02:00',to:'06:00'}];
+    window.show('schedule');
+  });
+  const save = page.locator('.save');
+  await page.locator('.copy').click();
+  await page.locator('.targets input').first().check();
+  assert.ok(await save.isDisabled());
+  await page.locator('.cancel').click();
+  await page.locator('.slot').last().click();
+  await page.getByLabel('Début · heures').selectOption('16');
+  assert.ok(await save.isDisabled());
+  assert.match(await page.locator('.validation').innerText(),/voisin/);
+  await page.locator('.cancel').click();
+  await page.locator('.slot').first().click();
+  assert.equal(await page.locator('.choice[aria-pressed=true],.split').count(),0);
+  assert.match(await page.locator('.validation').innerText(),/Choisis un profil/);
+  await page.getByLabel('Début · heures').selectOption('8');
+  assert.ok(await save.isDisabled());
+  assert.equal(await page.evaluate(()=>window.historyCalls.some(c=>c.type==='schedule/update')),false);
+  await page.locator('.choice[data-tone=idle]').tap();
+  assert.equal(await page.locator('.check:visible').count(),0);
+  await save.click();
+  assert.deepEqual(await page.evaluate(()=>window.plan.monday[0]),{from:'08:00',to:'17:00:00',data:{other:'retain',target:'idle'}});
+  assert.deepEqual(await page.evaluate(()=>window.plan.tuesday),[{from:'02:00',to:'06:00'}]);
+  assert.match(await page.locator('.slot').first().innerText(),/Hors plage/);
 });
 
 test('stale or invalid drafts do not overwrite a remote change',{skip:!source},async t=>{

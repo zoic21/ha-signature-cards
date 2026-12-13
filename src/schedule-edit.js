@@ -1,6 +1,6 @@
 import {node,text} from './card-dom.js';
 import {createIcon} from './common.js';
-import {changeSlot,clock,dayLength,days,intervals,localTime,profiles,seconds} from './schedule-data.js';
+import {changeSlot,clock,dayLength,days,intervals,localTime,profiles,seconds,validTarget} from './schedule-data.js';
 
 function button(parent,cls,caption,click,icon) {
   const element = node('button',cls,parent);
@@ -66,17 +66,16 @@ const icons = {home:'home-outline',idle:'leaf',night:'weather-night',away:'door-
 function profilePicker(parent,{row,t,reading,temp,bounds},update) {
   const old = row.block?.data?.target;
   const known = typeof old === 'string' && Object.hasOwn(profiles,old);
-  const initial = !row.block ? 'home' : known ? old : typeof old === 'number' ? 'fixed' : old === undefined ? 'none' : 'custom';
+  const initial = !row.block ? 'home' : !validTarget(old) ? null : known ? old : typeof old === 'number' ? 'fixed' : 'custom';
   let selected = initial;
-  const header = node('div','profile-heading',parent);
   const title = t('Profil','Profile');
-  text(node('strong',null,header),title);
+  text(node('strong','profile-heading',parent),title);
   const grid = node('div','profile-grid',parent);
   grid.setAttribute('role','group');
   grid.setAttribute('aria-label',title);
   const choices = [];
-  function choice(container,key,caption) {
-    const btn = button(container,'choice','',() => {
+  function choice(key,caption) {
+    const btn = button(grid,'choice','',() => {
       selected = key;
       update();
     });
@@ -89,16 +88,14 @@ function profilePicker(parent,{row,t,reading,temp,bounds},update) {
     choices.push(btn);
     return btn;
   }
-  const none = t('Sans profil','No profile');
-  choice(header,'none',none);
   for (const [key,label] of Object.entries(profiles)) {
-    const btn = choice(grid,key,t(...label));
+    const btn = choice(key,t(...label));
     const value = reading(key);
     if (Number.isFinite(value)) text(node('strong',null,btn),temp(value));
   }
-  const fixed = choice(grid,'fixed',t('Fixe','Fixed'));
+  const fixed = choice('fixed',t('Fixe','Fixed'));
   const amount = node('strong',null,fixed);
-  if (initial === 'custom') choice(grid,'custom',String(old));
+  if (initial === 'custom') choice('custom',String(old));
 
   const stepper = node('div','fixed-value',parent);
   const label = t('Température fixe','Fixed temperature');
@@ -121,7 +118,7 @@ function profilePicker(parent,{row,t,reading,temp,bounds},update) {
     input.value = Math.max(bounds.min,Math.min(bounds.max,Number(next.toFixed(3))));
     update();
   }
-  const originalName = known ? t(...profiles[old]) : initial === 'fixed' ? temp(old) : initial === 'custom' ? String(old) : none;
+  const originalName = known ? t(...profiles[old]) : initial === 'fixed' ? temp(old) : old;
   return {originalName,read() {
     for (const btn of choices) btn.setAttribute('aria-pressed',String(btn.dataset.tone === selected));
     stepper.hidden = selected !== 'fixed';
@@ -133,7 +130,7 @@ function profilePicker(parent,{row,t,reading,temp,bounds},update) {
       if (!Number.isFinite(value) || !input.validity.valid) throw Error();
       return value;
     }
-    return selected === 'custom' ? old : selected === 'none' ? undefined : selected;
+    return selected === 'custom' ? old : selected;
   }};
 }
 
@@ -169,7 +166,7 @@ function slotForm(parent,options,update) {
     update();
   }
   if (row.block) {
-    if (row.end-row.start >= 120) {
+    if (validTarget(row.block.data?.target) && row.end-row.start >= 120) {
       const split = button(actions,'split',t('Diviser le créneau','Split slot'),() => changeMode('split'),'content-cut');
       text(node('span',null,split),t('Diviser','Split'));
     }
@@ -194,7 +191,7 @@ function slotForm(parent,options,update) {
       const target = picker.read();
       const before = from > row.start, after = to < row.end;
       const inside = row.block && from >= row.start && to <= row.end && from < to && (before || after);
-      const canKeep = inside && target !== row.block.data?.target;
+      const canKeep = inside && validTarget(row.block.data?.target) && target !== row.block.data.target;
       const shared = (left && from !== row.start) || (right && to !== row.end);
       keep.parentElement.hidden = !canKeep;
       if (canKeep) {
@@ -205,6 +202,7 @@ function slotForm(parent,options,update) {
       }
       const preserve = canKeep && keep.checked;
       if (linked) linked.parentElement.hidden = preserve || !shared;
+      if (target === null) return null;
       return changeSlot(blocks,row.index,from,to,target,{link:!!linked?.checked,keep:preserve});
     },
   };
@@ -241,6 +239,18 @@ export function editSchedule(parent,options) {
   function update() {
     try {
       const patch = changes();
+      // Leave untouched legacy slots alone, but never copy or resize one without a target.
+      if (Object.entries(patch).some(([key,slots]) => !slots ||
+          slots.some(slot => !validTarget(slot.data?.target) && !week[key].includes(slot)))) {
+        preview(week);
+        save.disabled = true;
+        text(message,!row ? t('Attribue un profil à chaque créneau avant de copier la journée.',
+          'Assign a profile to each slot before copying the day.')
+          : patch[days[day]] ? t('Attribue un profil au créneau voisin avant de l’ajuster.',
+            'Assign a profile to the adjacent slot before adjusting it.')
+          : t('Choisis un profil ou une température fixe.','Choose a profile or a fixed temperature.'));
+        return;
+      }
       const draft = {...week,...patch};
       const now = localTime(zone);
       const active = plan => intervals(plan[days[now.day]]).find(r=>r.start<=now.time && r.end>now.time).block;

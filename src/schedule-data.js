@@ -67,9 +67,12 @@ export function readWeek(data) {
   return week;
 }
 
+export const validTarget = value => Number.isFinite(value) || (typeof value === 'string' && value.trim() !== '');
+
 // Moving a shared boundary adjusts the adjacent block without dropping its data.
 // Editing the edge of a gap never silently fills the rest of that gap.
 export function changeSlot(blocks, index, start, end, target, {link = true,keep = false} = {}) {
+  if (!validTarget(target)) throw Error('Missing target');
   const next = blocks.slice();
   const original = next[index];
   if (keep && (!original || start < seconds(original.from) || end > seconds(original.to))) throw Error('Outside slot');
@@ -81,12 +84,7 @@ export function changeSlot(blocks, index, start, end, target, {link = true,keep 
   const block = {...original,
     from:original && seconds(original.from) === start ? original.from : clock(start),
     to:original && seconds(original.to) === end ? original.to : clock(end)};
-  if (target !== undefined) block.data = {...original?.data,target};
-  else if (original?.data?.target !== undefined) {
-    block.data = {...original.data};
-    delete block.data.target;
-    if (!Object.keys(block.data).length) delete block.data;
-  }
+  block.data = {...original?.data,target};
   if (original) next[index] = block;
   else next.push(block);
   // Only split the selected block. Keep all custom data and the exact outer times.

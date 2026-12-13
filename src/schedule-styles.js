@@ -70,7 +70,7 @@ strong,.name,legend { font-size:var(--name-size); font-weight:var(--emphasis) }
 .editing { padding:0 3px 3px }
 fieldset,.slot-editor,.confirm { margin:0; padding:0; border:0; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:8px }
 legend { padding:6px 0 12px }
-.slot-heading,.profile-heading,.fixed-value { display:flex; gap:7px; align-items:center; min-width:0 }
+.slot-heading,.fixed-value { display:flex; gap:7px; align-items:center; min-width:0 }
 .slot-heading { min-height:40px }
 .slot-heading .caption::before { content:'·'; padding-inline-end:7px }
 .slot-actions { margin-inline-start:auto; gap:2px }
@@ -86,8 +86,8 @@ legend { padding:6px 0 12px }
 .digits select:last-child { width:calc(2.1ch + 9px); text-align:left; text-align-last:left }
 .digits select:disabled { opacity:1; -webkit-text-fill-color:var(--ink); cursor:default }
 .digits option { background:var(--surface); color:var(--ink) }
-.profile-heading,.fixed-value { justify-content:space-between }
-.profile-heading .choice { background:none; display:flex; align-items:center; min-height:28px; gap:4px; padding-inline:4px }
+.profile-heading { margin-top:5px }
+.fixed-value { justify-content:space-between }
 .choice-name { color:var(--quiet); font-size:var(--small) }
 .choice .tick { --mdc-icon-size:14px }
 .choice[aria-pressed=false] .tick { display:none }
@@ -126,7 +126,6 @@ legend { padding:6px 0 12px }
 @media (pointer:coarse) {
   .day { min-height:38px }
   .slot,.check,.icon-button,.slot-actions button { min-height:var(--signature-control-touch-height,44px) }
-  .profile-heading .choice { min-height:40px; margin-block:-5px }
 }
 @container (max-width:436px) {
   .profile-grid .choice { gap:1px 5px; padding:7px; --mdc-icon-size:16px }

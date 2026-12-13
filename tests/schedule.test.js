@@ -67,8 +67,8 @@ test('inserting a profile preserves the original edges, metadata and real gaps',
     block('00:00:00','08:00','home'),block('08:00','17:00','idle'),block('17:00','24:00:00','home'),
   ]);
   assert.deepEqual(insert('00:00','06:30',18.5),[block('00:00:00','06:30',18.5),block('06:30','24:00:00','home')]);
-  assert.deepEqual(insert('21:15','24:00',undefined),[
-    block('00:00:00','21:15','home'),{from:'21:15',to:'24:00:00',data:{extra:false}},
+  assert.deepEqual(insert('21:15','24:00','night'),[
+    block('00:00:00','21:15','home'),block('21:15','24:00:00','night'),
   ]);
   assert.deepEqual(allDay,snapshot);
   const sparse = [block('01:00','06:00','custom'),block('06:00','12:00','night'),block('12:00','20:00',17)];
@@ -77,6 +77,17 @@ test('inserting a profile preserves the original edges, metadata and real gaps',
     block('11:00','12:00','night'),sparse[2]]);
   assert.throws(()=>changeSlot(sparse,1,seconds('05:00'),seconds('10:00'),'idle',{keep:true}));
   assert.throws(()=>changeSlot([],undefined,0,3600,'home',{keep:true}));
+});
+
+test('new and edited slots require a target while legacy data remains readable',()=>{
+  const legacy = {from:'00:00',to:'24:00',data:{extra:false}};
+  const {monday} = readWeek({monday:[legacy]});
+  for (const target of [undefined,null,'','  ',NaN,Infinity]) {
+    assert.throws(()=>changeSlot([],undefined,0,dayLength,target),/Missing target/);
+    assert.throws(()=>changeSlot(plan.monday,1,seconds('06:00'),seconds('12:00'),target),/Missing target/);
+  }
+  assert.deepEqual(changeSlot(monday,0,0,dayLength,'idle'),[block('00:00','24:00','idle')]);
+  assert.deepEqual(legacy.data,{extra:false});
 });
 
 function mock(admin=true) {
