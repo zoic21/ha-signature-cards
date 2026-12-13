@@ -12,9 +12,11 @@ export const thermostatStyles = graduatedTileStyles + dialScaleStyles + `
 .open-schedule:active { background:var(--control-surface) }
 .schedule-dialog {
   position:fixed; inset:0; margin:auto; padding:0; border:0; background:transparent;
-  width:min(520px,calc(100vw - 24px)); max-width:none; max-height:calc(100dvh - 32px);
-  border-radius:var(--signature-card-border-radius,22px); overflow:auto; overscroll-behavior:contain;
+  width:min(520px,calc(100vw - 24px)); max-width:none;
+  height:660px; max-height:calc(100dvh - 32px);
+  border-radius:var(--signature-card-border-radius,22px); overflow:hidden;
 }
+.schedule-dialog > signature-schedule { height:100% }
 .schedule-dialog::backdrop { background:rgb(0 0 0 / .42) }
 @container (max-width:180px) {
   .heading-row:has(.open-schedule) .heading { padding-inline:1px; gap:5px }

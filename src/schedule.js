@@ -53,6 +53,7 @@ function mount(root,config,rawConfig,hass) {
   const style = node('style');
   text(style,scheduleStyles);
   const card = node('ha-card','schedule');
+  card.classList.toggle('modal',!!host.closeSchedule);
   root.replaceChildren(style,card);
   const header = node('div','header',card);
   const icon = createIcon('mdi:calendar-clock');
@@ -63,12 +64,13 @@ function mount(root,config,rawConfig,hass) {
   const setpoint = node('div','setpoint',header);
   const refresh = iconButton(header,'refresh','refresh',t('Actualiser','Refresh'),load);
   if (host.closeSchedule) iconButton(header,'close','close',t('Fermer','Close'),host.closeSchedule);
-  const summary = node('div','summary',card);
+  const body = host.closeSchedule ? node('div','modal-body',card) : card;
+  const summary = node('div','summary',body);
   const current = node('div','current',summary);
   const upcoming = node('div','next',summary);
-  const notice = node('div','notice',card);
+  const notice = node('div','notice',body);
   notice.setAttribute('role','status');
-  const chart = node('div','week',card);
+  const chart = node('div','week',body);
   const axis = node('div','axis',chart);
   for (const hour of [0,6,12,18,24]) text(node('span',null,axis),hour+' h');
   const tracks = days.map((key,i) => {
@@ -82,7 +84,8 @@ function mount(root,config,rawConfig,hass) {
     const track = node('span','track',button);
     return {button,track};
   });
-  const detail = node('div','detail',card);
+  const detail = node('div','detail',body);
+  const actions = host.closeSchedule ? node('fieldset','modal-actions',card) : null;
 
   function setData(next) {
     data = next;
@@ -128,6 +131,10 @@ function mount(root,config,rawConfig,hass) {
   }
 
   function showDay(rows) {
+    if (actions?.childElementCount) {
+      actions.replaceChildren();
+      body.scrollTop = 0;
+    }
     detail.replaceChildren();
     const bar = node('div','bar',detail);
     text(node('strong',null,bar),dayNames[selected]);
@@ -169,6 +176,7 @@ function mount(root,config,rawConfig,hass) {
     const show = available(entity) && !!data;
     chart.toggleAttribute('data-editing',editing === 'slot');
     chart.hidden = detail.hidden = summary.hidden = !show;
+    if (actions) actions.hidden = !show;
     refresh.disabled = loading || !!editing;
     text(notice,!id ? t('Choisis une entité de planning.','Select a schedule entity.')
       : !available(entity) ? t('Planning indisponible','Schedule unavailable')
@@ -209,12 +217,16 @@ function mount(root,config,rawConfig,hass) {
     const attr = hass.states?.[config.climate_entity]?.attributes;
     const bounds = {unit,min:attr?.min_temp ?? (unit === '°F' ? 45 : 10), max:attr?.max_temp ?? (unit === '°F' ? 95 : 35),
       step:attr?.target_temp_step > 0 ? Number(attr.target_temp_step) : unit === '°F' ? 1 : 0.5, current:attr?.temperature};
-    const panel = editSchedule(detail,{week:data.week,day:selected,row,dayNames,t,reading,temp,bounds,zone,
+    const panel = editSchedule(detail,{week:data.week,day:selected,row,dayNames,t,reading,temp,bounds,zone,actions,
       preview:draft => drawWeek(days.map(key => intervals(draft[key]))),
       cancel:() => { editing = false; painted = undefined; paint(); },
       submit:(draft,button,fields,message) => guardPin(host,button,async () => {
         if (pending || disposed || !editable() || !button.isConnected) return;
-        pending = fields.disabled = true;
+        const setPending = value => {
+          pending = fields.disabled = value;
+          if (actions) actions.disabled = value;
+        };
+        setPending(true);
         const valid = () => !disposed && editable() && available(hass.states?.[id]) && button.isConnected;
         try {
           const saved = await saveSchedule(hass,id,data.source,draft,valid);
@@ -231,11 +243,14 @@ function mount(root,config,rawConfig,hass) {
           if (!disposed) text(message,t('Enregistrement impossible. Vérifie le planning et tes droits.',
             'Could not save. Check the schedule and your permissions.'));
         } finally {
-          pending = fields.disabled = false;
+          setPending(false);
         }
       }),
     });
-    panel.scrollIntoView({block:'nearest'});
+    if (actions) {
+      // Reveal the form on short screens without scrolling the dashboard.
+      body.scrollTop = Math.max(0,body.scrollHeight - Math.max(body.clientHeight,detail.offsetHeight));
+    } else panel.scrollIntoView({block:'nearest'});
   }
 
   function tick() {

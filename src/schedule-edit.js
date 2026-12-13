@@ -227,9 +227,10 @@ export function editSchedule(parent,options) {
     changes = () => Object.fromEntries(days.filter((_,i) => inputs[i]?.checked).map(key => [key,blocks]));
   }
 
-  const message = node('div','validation',fields);
+  const actions = options.actions ?? fields;
+  const message = node('div','validation',actions);
   message.setAttribute('role','status');
-  const footer = node('div','edit-footer',fields);
+  const footer = node('div','edit-footer',actions);
   button(footer,'cancel',t('Annuler','Cancel'),back);
   const save = button(footer,'save',t('Enregistrer','Save'),() => {
     const draft = update();
