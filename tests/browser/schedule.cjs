@@ -115,9 +115,9 @@ test('native editor previews linked blocks, preserves metadata and requires expl
   });
   const slots = page.locator('.slot');
   await slots.first().click();
-  await page.locator('select').selectOption('number');
+  await page.locator('.choice[data-tone=fixed]').tap();
   await page.locator('input[type=number]').fill('19.5');
-  await page.locator('input[type=time]').last().fill('16:00');
+  await page.getByLabel('Fin · heures').selectOption('16');
   assert.match(await page.locator('.validation').innerText(),/Auto/);
   assert.equal(await page.evaluate(()=>window.historyCalls.some(c=>c.type==='schedule/update')),false);
   await page.locator('.save').click();
@@ -143,21 +143,97 @@ test('native editor previews linked blocks, preserves metadata and requires expl
   await page.locator('.save').click();
   assert.match(await slots.first().innerText(),/Confort/);
   await slots.first().click();
-  await page.locator('select').selectOption('none');
+  await page.locator('.choice[data-tone=none]').tap();
   await page.locator('.cancel').click();
   assert.match(await slots.first().innerText(),/Confort/);
   assert.equal(await page.evaluate(()=>window.historyCalls.filter(m=>m.type==='schedule/update').length),5);
+});
+
+test('direct profiles insert a time range inside a full day from the thermostat on mobile',{skip:!source},async t=>{
+  const page = await dashboard(t);
+  await page.setViewportSize({width:320,height:568});
+  await page.evaluate(()=>{
+    window.plan.monday = [{from:'00:00:00',to:'24:00:00',data:{target:'home',other:'retain'}}];
+    window.show('thermostat',{name:'Chauffage',schedule_entity:'schedule.office',
+      temperature_away:16,temperature_night:17,temperature_humide:19});
+  });
+  await page.locator('.open-schedule').tap();
+  const card = page.locator('signature-schedule');
+  await card.locator('.slot').tap();
+  assert.match(await card.locator('.slot-heading').innerText(),/Journée entière/);
+  assert.equal(await card.locator('.profile-grid .choice').count(),6);
+  assert.match(await card.locator('.choice[aria-pressed=true]').innerText(),/20,5/);
+  assert.match(await card.locator('.choice[data-tone=humidite]').innerText(),/19/);
+  assert.ok(await card.locator('.editing,.choice,.time-field').evaluateAll(nodes=>nodes.every(el=>el.clientWidth>=el.scrollWidth)));
+  const end = card.getByLabel('Fin · heures');
+  const minutes = card.getByLabel('Fin · minutes');
+  assert.equal(await end.inputValue(),'24');
+  assert.ok(await minutes.isDisabled());
+  assert.ok(await card.locator('.save').isDisabled());
+  await end.selectOption('16');
+  await minutes.selectOption('45');
+  await end.selectOption('24');
+  assert.equal(await minutes.inputValue(),'0');
+  assert.ok(await card.locator('.save').isDisabled());
+  await card.getByLabel('Début · heures').selectOption('8');
+  await end.selectOption('17');
+  await card.locator('.choice[data-tone=idle]').tap();
+  const keep = card.getByLabel('Garder Confort avant et après');
+  const tones = () => card.locator('.day:visible .segment').evaluateAll(els=>els.map(el=>el.dataset.tone));
+  assert.ok(await keep.isChecked());
+  assert.deepEqual(await tones(),['home','idle','home']);
+  await keep.uncheck();
+  assert.deepEqual(await tones(),['gap','idle','gap']);
+  await keep.check();
+  await card.locator('.delete').tap();
+  await card.locator('.cancel').tap();
+  assert.deepEqual(await tones(),['home','idle','home']);
+  assert.equal(await page.evaluate(()=>window.historyCalls.filter(m=>m.type==='schedule/update').length),0);
+  await card.locator('.save').tap();
+  const data = {target:'home',other:'retain'};
+  assert.deepEqual(await page.evaluate(()=>window.plan.monday),[
+    {from:'00:00:00',to:'08:00',data},{from:'08:00',to:'17:00',data:{...data,target:'idle'}},
+    {from:'17:00',to:'24:00:00',data},
+  ]);
+  assert.equal(await page.evaluate(()=>window.historyCalls.filter(m=>m.type==='schedule/update').length),1);
+});
+
+test('fixed steps respect climate bounds and custom profiles can be restored or cleared',{skip:!source},async t=>{
+  const page = await dashboard(t);
+  await page.evaluate(()=>{
+    document.querySelector('main').style.width='330px';
+    window.base.language = 'en';
+    window.plan.monday = [{from:'00:00:15',to:'24:00:00',data:{target:'Guests',extra:42}}];
+    window.show('schedule',{climate_entity:'climate.office'});
+  });
+  await page.locator('.slot').last().click();
+  assert.equal(await page.locator('.choice[aria-pressed=true]').innerText(),'Guests');
+  assert.equal(await page.getByLabel('Start · seconds').inputValue(),'15');
+  await page.locator('.choice[data-tone=fixed]').click();
+  const value = page.locator('.adjust input');
+  await page.locator('.increase').click();
+  assert.equal(await value.inputValue(),'21');
+  await value.fill('29');
+  assert.ok(await page.locator('.save').isDisabled());
+  await value.fill('28');
+  assert.ok(await page.locator('.increase').isDisabled());
+  await page.locator('.choice[data-tone=custom]').click();
+  assert.ok(await page.locator('.save').isDisabled());
+  await page.locator('.choice[data-tone=none]').click();
+  await page.locator('.save').click();
+  assert.deepEqual(await page.evaluate(()=>window.plan.monday),[{from:'00:00:15',to:'24:00:00',data:{extra:42}}]);
 });
 
 test('stale or invalid drafts do not overwrite a remote change',{skip:!source},async t=>{
   const page = await dashboard(t);
   await page.evaluate(()=>window.show('schedule'));
   await page.locator('.slot').first().click();
-  const end = page.locator('input[type=time]').last();
-  await end.fill('18:30');
-  await page.locator('.check input').uncheck();
+  const end = page.getByLabel('Fin · heures');
+  await end.selectOption('18');
+  await page.getByLabel('Fin · minutes').selectOption('30');
+  await page.getByLabel('Ajuster les créneaux voisins').uncheck();
   assert.equal(await page.locator('.save').isDisabled(),true);
-  await end.fill('16:30');
+  await end.selectOption('16');
   await page.evaluate(()=>window.plan.name='Modified elsewhere');
   await page.locator('.save').click();
   await page.locator('.validation').filter({hasText:'modifié ailleurs'}).waitFor();
@@ -230,7 +306,7 @@ test('dashboard previews cannot change native helpers, including through the the
   assert.equal(await page.locator('button.slot,.copy').count(),0);
   await page.evaluate(()=>{window.card.preview=false;});
   await page.locator('button.slot').first().click();
-  await page.locator('select').selectOption('night');
+  await page.locator('.choice[data-tone=night]').tap();
   await page.evaluate(()=>{window.card.editMode=true;});
   assert.equal(await page.locator('button.slot,.save,.copy').count(),0);
   assert.ok(await page.evaluate(()=>window.historyCalls.every(m=>m.type!=='schedule/update')));

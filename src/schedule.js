@@ -4,7 +4,7 @@ import {numberFormatter} from './number-format.js';
 import {guardPin} from './pin.js';
 import {scheduleStyles} from './schedule-styles.js';
 import {editSchedule} from './schedule-edit.js';
-import {canEdit,clock,currentAndNext,dayLength,days,fetchSchedule,intervals,localTime,profiles,saveSchedule} from './schedule-data.js';
+import {canEdit,clock,currentAndNext,dayLength,days,fetchSchedule,intervals,localTime,profileField,profiles,saveSchedule} from './schedule-data.js';
 
 const views = new WeakMap();
 const names = [
@@ -39,13 +39,14 @@ function mount(root,config,rawConfig,hass) {
   const unit = hass.config?.unit_system?.temperature || '°C';
   const format = numberFormatter(hass,2).format;
   const temp = n => format(n)+' '+unit;
+  const reading = key => config[profileField(key)];
   const describe = block => {
     if (!block) return t('Hors plage','Outside schedule');
     const target = block.data?.target;
     if (typeof target === 'number') return temp(target);
     if (!Object.hasOwn(profiles,target)) return String(target ?? t('Actif','Active'));
-    const reading = config[target === 'humidite' ? 'temperature_humide' : 'temperature_'+target];
-    return profiles[target][lang] + (Number.isFinite(reading) ? ' · '+temp(reading) : '');
+    const value = reading(target);
+    return profiles[target][lang] + (Number.isFinite(value) ? ' · '+temp(value) : '');
   };
 
   let data, week, selected, editing, pending, disposed, loading, timer, error, now, painted;
@@ -206,8 +207,9 @@ function mount(root,config,rawConfig,hass) {
     refresh.disabled = true;
     detail.replaceChildren();
     const attr = hass.states?.[config.climate_entity]?.attributes;
-    const bounds = {unit,min:attr?.min_temp ?? (unit === '°F' ? 45 : 10), max:attr?.max_temp ?? (unit === '°F' ? 95 : 35)};
-    const panel = editSchedule(detail,{week:data.week,day:selected,row,dayNames,t,describe,bounds,zone,
+    const bounds = {unit,min:attr?.min_temp ?? (unit === '°F' ? 45 : 10), max:attr?.max_temp ?? (unit === '°F' ? 95 : 35),
+      step:attr?.target_temp_step > 0 ? Number(attr.target_temp_step) : unit === '°F' ? 1 : 0.5, current:attr?.temperature};
+    const panel = editSchedule(detail,{week:data.week,day:selected,row,dayNames,t,reading,temp,bounds,zone,
       preview:draft => drawWeek(days.map(key => intervals(draft[key]))),
       cancel:() => { editing = false; painted = undefined; paint(); },
       submit:(draft,button,fields,message) => guardPin(host,button,async () => {
