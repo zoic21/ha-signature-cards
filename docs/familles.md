@@ -49,6 +49,7 @@ entity: climate.lab_lounge
 name: Séjour
 automation_entity: input_boolean.lab_lounge_auto
 schedule_entity: schedule.lab_lounge
+profiles_entity: input_text.lounge_heating_profiles
 ```
 
 Dans **Contenu → Planning**, choisissez un assistant Planning de Home Assistant. Un bouton calendrier apparaît à droite du nom sur la réglette et sur le cadran. Il ouvre **Signature Planning** sans quitter la vue ni changer la consigne. Les créneaux sont chargés à l’ouverture. Retirez `schedule_entity` pour masquer le bouton.
@@ -96,15 +97,32 @@ type: custom:signature-schedule
 entity: schedule.lab_lounge
 name: Séjour
 climate_entity: climate.lab_lounge
+profiles_entity: input_text.lounge_heating_profiles
 temperature_home: 21
 temperature_idle: 19
 temperature_night: 17
 temperature_away: 16
+temperature_humide: 19
 ```
 
 Le trait vertical marque l’heure dans le fuseau de Home Assistant. Touchez un jour pour en lire les créneaux. Le résumé indique le profil prévu maintenant et le prochain changement de profil ou de plage, même après minuit. Une zone grise « Hors plage » correspond à un assistant inactif. L’automatisation décide alors de la consigne à appliquer.
 
-La carte lit `data.target` dans chaque créneau. Elle affiche les nombres en degrés et les profils `home` (Confort), `idle` (Éco), `night` (Nuit), `away` (Absent) et `humidite` (Humidité). Les autres valeurs restent visibles telles quelles. Dans les deux cartes, les champs facultatifs `temperature_home`, `temperature_idle`, `temperature_night`, `temperature_away` et `temperature_humide` ajoutent les degrés à côté des profils. Ces valeurs servent à l’affichage. Pensez à les adapter si vous modifiez les températures du blueprint.
+La carte lit `data.target` dans chaque créneau. Elle affiche les nombres en degrés et les profils `home` (Confort), `idle` (Éco), `night` (Nuit), `away` (Absent) et `humidite` (Humidité). Les autres valeurs restent visibles telles quelles.
+
+### Températures partagées avec le chauffage
+
+Dans **Contenu → Planning**, le champ facultatif **Profils de chauffage** associe un assistant Texte à la pièce. Dans Signature Planning, il est accessible directement dans le contenu. Configurez la même entité `profiles_entity` sur les deux cartes et dans une automatisation qui lit ce format. Les plannings continuent à stocker le nom du profil ou une température fixe.
+
+```json
+{"home":21,"idle":19,"night":17,"away":16,"humidite":19}
+```
+
+- Créez un assistant Texte dédié à la pièce, de longueur maximale 255, sans valeur initiale. Gardez-le distinct de toute mémoire de commande. Les températures sont en °C, de 10 à 25 par pas de 0,5.
+- En l’absence d’une valeur valide, la carte utilise le champ correspondant parmi `temperature_home`, `temperature_idle`, `temperature_night`, `temperature_away` et `temperature_humide`. Alignez ces valeurs de secours avec celles du blueprint. Sans assistant configuré, la carte conserve son fonctionnement habituel.
+- Dans un planning modifiable, touchez **Profils** près du bouton de copie. Réglez les cinq températures puis touchez **Enregistrer**. Le premier enregistrement remplit un assistant vide. La carte envoie uniquement `input_text.set_value`. Les autres clés JSON sont conservées. Si le texte est illisible ou si l’entité est indisponible, la carte bloque l’écriture.
+- Une modification s’applique à tous les créneaux utilisant ce profil dans la pièce. L’automatisation décide de la consigne à envoyer. Les créneaux **Fixe** gardent leur valeur.
+
+### Édition des créneaux
 
 Un administrateur peut modifier les assistants créés dans l’interface de Home Assistant depuis une vue en consultation. Les plannings YAML, les aperçus et les comptes non administrateurs restent en lecture seule.
 

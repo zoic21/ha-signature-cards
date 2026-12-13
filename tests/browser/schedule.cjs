@@ -345,7 +345,8 @@ test('stale or invalid drafts do not overwrite a remote change',{skip:!source},a
 
 test('read-only week stays usable without admin privileges',{skip:!source},async t=>{
   const page = await dashboard(t,false);
-  await page.evaluate(()=>window.show('schedule'));
+  await page.evaluate(()=>window.show('schedule',{profiles_entity:'input_text.room'}));
+  assert.equal(await page.locator('.profiles').count(),0);
   await page.locator('.day').nth(3).click();
   assert.match(await page.locator('.bar').innerText(),/Lecture seule/);
   assert.equal(await page.locator('button.slot,.copy').count(),0);
@@ -366,6 +367,8 @@ test('graphical editors expose the optional schedule and domain filters',{skip:!
       if (kind==='thermostat') root.querySelector('[data-focus=schedule]').click();
       const form = root.querySelector('ha-form');
       if (form.schema.some(f=>f.name==='schedule_view')) throw Error('Obsolete view selector');
+      const entity = form.schema.find(f=>f.name==='profiles_entity');
+      if (entity?.selector.entity.filter[0].domain!=='input_text') throw Error('Missing profile helper');
       const field = form.schema[0];
       let change;
       editor.addEventListener('config-changed',ev=>{ change=ev.detail.config; });
@@ -413,4 +416,84 @@ test('dashboard previews cannot change native helpers, including through the the
   await page.evaluate(()=>{window.card.editMode=true;});
   assert.equal(await page.locator('button.slot,.save,.copy').count(),0);
   assert.ok(await page.evaluate(()=>window.historyCalls.every(m=>m.type!=='schedule/update')));
+});
+
+async function profilesDashboard(t,kind,raw) {
+  const page = await dashboard(t);
+  await page.evaluate(({kind,raw})=>{
+    const helper = 'input_text.room';
+    window.setProfiles = (state,max=255) => {
+      const states = {...window.base.states,[helper]:{state,attributes:{max}}};
+      if (window.card) window.card.hass = {...window.base,states};
+      else window.base.states = states;
+    };
+    window.setProfiles(raw);
+    window.base.callService = async (domain,service,data)=>{
+      window.historyCalls.push({domain,service,...data});
+      window.setProfiles(data.value);
+    };
+    window.show(kind,{...(kind==='thermostat'?{schedule_entity:'schedule.office'}:{}),
+      profiles_entity:helper,temperature_night:17,temperature_away:16,temperature_humide:19});
+  },{kind,raw});
+  if (kind==='thermostat') await page.locator('.open-schedule').click();
+  await page.locator('.profiles').waitFor();
+  await page.evaluate(()=>window.historyCalls.length=0);
+  return page;
+}
+
+test('profile editing seeds a new helper, keeps the frame and sends only one JSON write',{skip:!source},async t=>{
+  const page = await profilesDashboard(t,'thermostat','unknown');
+  const dialog = page.locator('dialog');
+  const frame = await dialog.boundingBox();
+  await page.locator('.profiles').tap();
+  assert.deepEqual(await dialog.boundingBox(),frame);
+  assert.equal(await page.locator('.profile-row').count(),5);
+  assert.ok(await page.locator('.save').isEnabled());
+  await page.locator('[data-tone=idle] .increase').tap();
+  await page.locator('.cancel').tap();
+  assert.deepEqual(await page.evaluate(()=>window.historyCalls),[]);
+  await page.locator('.profiles').tap();
+  const idle = page.locator('[data-tone=idle] input');
+  assert.equal(await idle.inputValue(),'18');
+  for (const invalid of ['','9','18.2','26']) {
+    await idle.fill(invalid);
+    assert.ok(await page.locator('.save').isDisabled());
+  }
+  await idle.fill('18.5');
+  await page.locator('.save').tap();
+  await page.locator('.profiles').waitFor();
+  assert.match(await page.locator('signature-schedule .current').innerText(),/Éco · 18,5/);
+  const calls = await page.evaluate(()=>window.historyCalls);
+  assert.deepEqual(calls,[{domain:'input_text',service:'set_value',entity_id:'input_text.room',
+    value:JSON.stringify({home:20.5,idle:18.5,night:17,away:16,humidite:19})}]);
+  await page.locator('.slot').first().tap();
+  await page.evaluate(()=>window.setProfiles('{"home":21,"idle":19.5}'));
+  assert.match(await page.locator('.choice[data-tone=idle]').innerText(),/19,5/);
+  assert.ok(await page.locator('.save').isDisabled());
+});
+
+test('standalone profiles preserve extra keys and reject stale edits, bad JSON and short helpers',{skip:!source},async t=>{
+  const page = await profilesDashboard(t,'schedule','{"extra":42,"idle":20}');
+  assert.match(await page.locator('.current').innerText(),/Éco · 20/);
+  await page.locator('.profiles').click();
+  await page.evaluate(()=>window.setProfiles('{"extra":42,"idle":21}'));
+  await page.locator('.save').click();
+  assert.match(await page.locator('.validation').innerText(),/ailleurs/);
+  await page.locator('.cancel').click();
+  await page.evaluate(()=>window.setProfiles('{"extra":42,"idle":21}',30));
+  await page.locator('.profiles').click();
+  assert.ok(await page.locator('.save').isDisabled());
+  await page.locator('.cancel').click();
+  for (const raw of ['unavailable','[','[]']) {
+    await page.evaluate(value=>window.setProfiles(value),raw);
+    assert.ok(await page.locator('.profiles').isDisabled());
+    assert.match(await page.locator('.current').innerText(),/Éco · 18/);
+  }
+  assert.deepEqual(await page.evaluate(()=>window.historyCalls),[]);
+  await page.evaluate(()=>window.setProfiles('{"extra":42,"idle":21}'));
+  await page.locator('.profiles').click();
+  await page.locator('.save').click();
+  await page.locator('.profiles').waitFor();
+  const [call] = await page.evaluate(()=>window.historyCalls);
+  assert.deepEqual(JSON.parse(call.value),{extra:42,home:20.5,idle:21,night:17,away:16,humidite:19});
 });

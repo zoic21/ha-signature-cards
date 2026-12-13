@@ -120,6 +120,10 @@ export function validateConfig(config, expectedKind = cardKind(config)) {
   if (['thermostat','cover'].includes(kind) && config.automation_entity && !entityId(config.automation_entity)) {
     throw Error('Signature Cards: invalid automation entity.');
   }
+  if (['schedule','thermostat'].includes(kind) && config.profiles_entity &&
+      (!entityId(config.profiles_entity) || !config.profiles_entity.startsWith('input_text.'))) {
+    throw Error('Signature Cards: optional input_text profiles entity expected.');
+  }
   if (kind === 'schedule' && config.climate_entity && (!entityId(config.climate_entity) || !config.climate_entity.startsWith('climate.'))) {
     throw Error('Signature Cards: optional climate entity expected.');
   }

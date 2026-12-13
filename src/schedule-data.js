@@ -7,6 +7,22 @@ export const profileField = key => key === 'humidite' ? 'temperature_humide' : '
 export const profileFields = Object.keys(profiles).map(profileField);
 export const dayLength = 86400;
 
+// A fresh input_text can be empty or unknown. Never overwrite malformed JSON.
+export function readProfiles(raw) {
+  if (typeof raw !== 'string') return null;
+  if (!raw.trim() || raw === 'unknown') return {};
+  try {
+    const data = JSON.parse(raw);
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : null;
+  } catch { return null; }
+}
+
+export function profileTemperature(data,config,key) {
+  const value = data?.[key];
+  return typeof value === 'number' && value >= 10 && value <= 25 && Number.isInteger(value*2)
+    ? value : config[profileField(key)];
+}
+
 export function seconds(value) {
   if (value === '23:59:59.999999') return dayLength; // time.max in service responses
   const match = /^(\d{1,2}):([0-5]\d)(?::([0-5]\d)(?:\.\d+)?)?$/.exec(value);

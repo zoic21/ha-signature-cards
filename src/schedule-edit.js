@@ -63,6 +63,41 @@ function duration(time,t) {
 
 const icons = {home:'home-outline',idle:'leaf',night:'weather-night',away:'door-open',humidite:'water-outline',fixed:'thermometer'};
 
+function temperatureInput(parent,label,initial,bounds,t,update,strict = false) {
+  const suffix = strict ? ' · '+label : '';
+  const controls = node('div','adjust',parent);
+  const minus = button(controls,'decrease',t('Diminuer','Decrease')+suffix,() => adjust(-1),'minus');
+  const input = node('input',null,controls);
+  input.type = 'number';
+  input.inputMode = 'decimal';
+  input.step = strict ? bounds.step : 'any';
+  input.min = bounds.min;
+  input.max = bounds.max;
+  input.setAttribute('aria-label',label+' ('+bounds.unit+')');
+  input.value = initial ?? '';
+  text(node('span',null,controls),bounds.unit);
+  const plus = button(controls,'increase',t('Augmenter','Increase')+suffix,() => adjust(1),'plus');
+  function adjust(direction) {
+    const next = Number.isFinite(input.valueAsNumber) ? input.valueAsNumber + direction*bounds.step : bounds.min;
+    input.value = Math.max(bounds.min,Math.min(bounds.max,Number(next.toFixed(3))));
+    update();
+  }
+  return () => {
+    const value = input.valueAsNumber;
+    minus.disabled = value <= bounds.min;
+    plus.disabled = value >= bounds.max;
+    return input.validity.valid ? value : NaN;
+  };
+}
+
+export function updateProfileLabels(parent,reading,temp) {
+  for (const label of parent.querySelectorAll('.profile-temp')) {
+    const value = reading(label.parentElement.dataset.tone);
+    text(label,Number.isFinite(value) ? temp(value) : '');
+    label.hidden = !Number.isFinite(value);
+  }
+}
+
 function profilePicker(parent,{row,t,reading,temp,bounds},update) {
   const old = row.block?.data?.target;
   const known = typeof old === 'string' && Object.hasOwn(profiles,old);
@@ -90,9 +125,9 @@ function profilePicker(parent,{row,t,reading,temp,bounds},update) {
   }
   for (const [key,label] of Object.entries(profiles)) {
     const btn = choice(key,t(...label));
-    const value = reading(key);
-    if (Number.isFinite(value)) text(node('strong',null,btn),temp(value));
+    node('strong','profile-temp',btn);
   }
+  updateProfileLabels(grid,reading,temp);
   const fixed = choice('fixed',t('Fixe','Fixed'));
   const amount = node('strong',null,fixed);
   if (initial === 'custom') choice('custom',String(old));
@@ -100,34 +135,16 @@ function profilePicker(parent,{row,t,reading,temp,bounds},update) {
   const stepper = node('div','fixed-value',parent);
   const label = t('Température fixe','Fixed temperature');
   text(node('span','caption',stepper),label);
-  const controls = node('div','adjust',stepper);
-  const minus = button(controls,'decrease',t('Diminuer','Decrease'),() => adjust(-1),'minus');
-  const input = node('input',null,controls);
-  input.type = 'number';
-  input.inputMode = 'decimal';
-  input.step = 'any';
-  input.min = bounds.min;
-  input.max = bounds.max;
-  input.setAttribute('aria-label',label+' ('+bounds.unit+')');
   const defaultValue = [reading(initial),bounds.current,reading('home')].find(v=>Number.isFinite(v) && v>=bounds.min && v<=bounds.max);
-  input.value = typeof old === 'number' ? old : defaultValue ?? '';
-  text(node('span',null,controls),bounds.unit);
-  const plus = button(controls,'increase',t('Augmenter','Increase'),() => adjust(1),'plus');
-  function adjust(direction) {
-    const next = Number.isFinite(input.valueAsNumber) ? input.valueAsNumber + direction*bounds.step : bounds.min;
-    input.value = Math.max(bounds.min,Math.min(bounds.max,Number(next.toFixed(3))));
-    update();
-  }
+  const readFixed = temperatureInput(stepper,label,typeof old === 'number' ? old : defaultValue,bounds,t,update);
   const originalName = known ? t(...profiles[old]) : initial === 'fixed' ? temp(old) : old;
   return {originalName,read() {
     for (const btn of choices) btn.setAttribute('aria-pressed',String(btn.dataset.tone === selected));
     stepper.hidden = selected !== 'fixed';
-    const value = input.valueAsNumber;
+    const value = readFixed();
     text(amount,Number.isFinite(value) ? temp(value) : '—');
-    minus.disabled = value <= bounds.min;
-    plus.disabled = value >= bounds.max;
     if (selected === 'fixed') {
-      if (!Number.isFinite(value) || !input.validity.valid) throw Error();
+      if (!Number.isFinite(value)) throw Error();
       return value;
     }
     return selected === 'custom' ? old : selected;
@@ -268,6 +285,45 @@ export function editSchedule(parent,options) {
       text(message,t('Vérifie les horaires, les chevauchements et la température.',
         'Check the times, overlapping slots and temperature.'));
     }
+  }
+  fields.oninput = fields.onchange = update;
+  update();
+  return panel;
+}
+
+export function editProfiles(parent,{data,attributes,reading,t,actions,cancel,submit}) {
+  const panel = node('div','editing',parent);
+  const fields = node('fieldset','profile-editor',panel);
+  text(node('legend',null,fields),t('Températures des profils','Profile temperatures'));
+  text(node('span','caption',fields),t('Pour tous les créneaux de cette pièce.','For every slot in this room.'));
+  const inputs = Object.entries(profiles).map(([key,names]) => {
+    const label = t(...names);
+    const row = node('div','profile-row',fields);
+    row.dataset.tone = key;
+    row.append(createIcon('mdi:'+icons[key]));
+    text(node('strong',null,row),label);
+    const read = temperatureInput(row,label,reading(key),{min:10,max:25,step:0.5,unit:'°C'},t,update,true);
+    return [key,read];
+  });
+  const message = node('div','validation',actions ?? fields);
+  message.setAttribute('role','status');
+  const footer = node('div','edit-footer',actions ?? fields);
+  button(footer,'cancel',t('Annuler','Cancel'),cancel);
+  const save = button(footer,'save',t('Enregistrer','Save'),() => {
+    const value = update();
+    if (!save.disabled) submit(value,save,fields,message);
+  });
+  function update() {
+    const values = inputs.map(([key,read]) => [key,read()]);
+    const value = JSON.stringify({...data,...Object.fromEntries(values)});
+    const size = [...value].length;
+    const error = values.some(([,n]) => !Number.isFinite(n))
+      ? t('Saisis cinq températures de 10 à 25 °C par pas de 0,5 °C.','Enter five temperatures from 10 to 25 °C in 0.5 °C steps.')
+      : size > (attributes?.max ?? 255) || size < (attributes?.min ?? 0)
+        ? t('Vérifie la longueur autorisée par l’assistant Texte.','Check the text helper length limits.') : '';
+    text(message,error);
+    save.disabled = !!error || values.every(([key,n]) => data[key] === n);
+    return value;
   }
   fields.oninput = fields.onchange = update;
   update();

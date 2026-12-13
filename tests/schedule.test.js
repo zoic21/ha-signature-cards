@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {stubConfig,validateConfig,gridOptions} from '../src/cards.js';
-import {changeSlot,clock,currentAndNext,dayLength,days,fetchSchedule,intervals,localTime,readWeek,saveSchedule,seconds} from '../src/schedule-data.js';
+import {changeSlot,clock,currentAndNext,dayLength,days,fetchSchedule,intervals,localTime,profileTemperature,readProfiles,readWeek,saveSchedule,seconds} from '../src/schedule-data.js';
 
 const entity = 'schedule.office_plan';
 const block = (from,to,target) => ({from,to,data:{target,extra:false}});
@@ -21,6 +21,24 @@ test('schedule fields use their own entity domains and opt-in thermostat button'
   assert.throws(()=>validateConfig({type,entity:'climate.office'}));
   assert.throws(()=>validateConfig({type,entity,climate_entity:'sensor.office'}));
   assert.throws(()=>validateConfig({type:'custom:signature-thermostat',schedule_entity:'calendar.office'}));
+});
+
+test('profile helpers validate domains, preserve zero-setup cards and fall back per key',()=>{
+  for (const card of [{type:'custom:signature-schedule',entity},{type:'custom:signature-thermostat',entity:'climate.office'}]) {
+    assert.doesNotThrow(()=>validateConfig({...card,profiles_entity:'input_text.room'}));
+    assert.throws(()=>validateConfig({...card,profiles_entity:'sensor.room'}));
+  }
+  for (const value of ['', 'unknown']) assert.deepEqual(readProfiles(value),{});
+  for (const value of ['unavailable',undefined,'bad','[]','false','null','"text"']) assert.equal(readProfiles(value),null);
+  const config = {temperature_home:20.5,temperature_humide:19};
+  for (const value of [true,'21',null,[],{},9,25.5,20.25]) {
+    const data = readProfiles(JSON.stringify({home:value,humidite:22.5}));
+    assert.equal(profileTemperature(data,config,'home'),20.5);
+    assert.equal(profileTemperature(data,config,'humidite'),22.5);
+  }
+  assert.equal(profileTemperature(null,config,'humidite'),19);
+  assert.equal(profileTemperature({home:10},config,'home'),10);
+  assert.equal(profileTemperature({night:25},config,'night'),25);
 });
 
 test('local civil time follows HA including DST, midnight and the Sunday boundary',()=>{

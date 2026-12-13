@@ -3,8 +3,8 @@ import {createIcon} from './common.js';
 import {numberFormatter} from './number-format.js';
 import {guardPin} from './pin.js';
 import {scheduleStyles} from './schedule-styles.js';
-import {editSchedule} from './schedule-edit.js';
-import {canEdit,clock,currentAndNext,dayLength,days,fetchSchedule,intervals,localTime,profileField,profiles,saveSchedule} from './schedule-data.js';
+import {editProfiles,editSchedule,updateProfileLabels} from './schedule-edit.js';
+import {canEdit,clock,currentAndNext,dayLength,days,fetchSchedule,intervals,localTime,profiles,profileTemperature,readProfiles,saveSchedule} from './schedule-data.js';
 
 const views = new WeakMap();
 const names = [
@@ -39,7 +39,8 @@ function mount(root,config,rawConfig,hass) {
   const unit = hass.config?.unit_system?.temperature || '°C';
   const format = numberFormatter(hass,2).format;
   const temp = n => format(n)+' '+unit;
-  const reading = key => config[profileField(key)];
+  let profileState, temperatures;
+  const reading = key => profileTemperature(temperatures,config,key);
   const describe = block => {
     if (!block) return t('Hors plage','Outside schedule');
     const target = block.data?.target;
@@ -139,7 +140,14 @@ function mount(root,config,rawConfig,hass) {
     const bar = node('div','bar',detail);
     text(node('strong',null,bar),dayNames[selected]);
     if (editable()) {
-      if (rows.some(row => row.block)) iconButton(bar,'copy','content-copy',t('Copier la journée','Copy day'),() => edit());
+      const tools = node('div','day-tools',bar);
+      if (config.profiles_entity && unit === '°C') {
+        const label = t('Profils','Profiles');
+        const settings = iconButton(tools,'profiles','tune-variant',label,() => editProfilesPanel());
+        text(node('span',null,settings),label);
+        settings.disabled = !temperatures;
+      }
+      if (rows.some(row => row.block)) iconButton(tools,'copy','content-copy',t('Copier la journée','Copy day'),() => edit());
     } else text(node('span','caption',bar),t('Lecture seule','Read only'));
     for (const row of rows) {
       const {start,end,block} = row;
@@ -173,19 +181,28 @@ function mount(root,config,rawConfig,hass) {
       text(node('span','caption',setpoint),t('Consigne','Setpoint'));
       text(node('strong',null,setpoint),value);
     }
+    const helper = hass.states?.[config.profiles_entity];
+    if (profileState !== helper) {
+      profileState = helper;
+      temperatures = unit === '°C' ? readProfiles(helper?.state) : null;
+      if (editing === 'slot') updateProfileLabels(detail,reading,temp);
+    }
     const show = available(entity) && !!data;
     chart.toggleAttribute('data-editing',editing === 'slot');
-    chart.hidden = detail.hidden = summary.hidden = !show;
+    chart.hidden = !show || editing === 'profiles';
+    detail.hidden = summary.hidden = !show;
     if (actions) actions.hidden = !show;
     refresh.disabled = loading || !!editing;
     text(notice,!id ? t('Choisis une entité de planning.','Select a schedule entity.')
       : !available(entity) ? t('Planning indisponible','Schedule unavailable')
       : error ? t('Lecture impossible. Réessaie avec Actualiser.','Cannot read the schedule. Try refreshing.')
-      : !data ? t('Chargement…','Loading…') : '');
+      : !data ? t('Chargement…','Loading…')
+      : config.profiles_entity && !temperatures ? t('Profils indisponibles. Valeurs de secours affichées.',
+        'Profiles unavailable. Showing fallback values.') : '');
     if (!show) return;
     if (selected == null || followToday) selected = now.day;
     // Keep the focused slot and the draft intact on thermostat-only updates.
-    const key = [data,config,selected,now.day,Math.floor(now.time/60),!!editable(),entity];
+    const key = [data,config,selected,now.day,Math.floor(now.time/60),!!editable(),entity,helper];
     if (painted && key.every((field,i) => field === painted[i])) return;
     painted = key;
     paintSummary(week);
@@ -207,6 +224,45 @@ function mount(root,config,rawConfig,hass) {
     }
   }
 
+  function cancelEdit() {
+    editing = false;
+    painted = undefined;
+    paint();
+  }
+
+  function editProfilesPanel() {
+    if (!editable() || pending || loading || !temperatures) return;
+    const entity_id = config.profiles_entity;
+    const {state,attributes} = profileState;
+    editing = 'profiles';
+    detail.replaceChildren();
+    paint();
+    const panel = editProfiles(detail,{data:temperatures,attributes,reading,t,actions,cancel:cancelEdit,
+      submit:(value,button,fields,message) => guardPin(host,button,async () => {
+        if (pending || disposed || !editable() || !button.isConnected) return;
+        if (config.profiles_entity !== entity_id || hass.states?.[entity_id]?.state !== state) {
+          text(message,t('Profils modifiés ailleurs. Annule puis rouvre les profils.',
+            'Profiles changed elsewhere. Cancel and reopen profiles.'));
+          return;
+        }
+        pending = fields.disabled = true;
+        if (actions) actions.disabled = true;
+        try {
+          await hass.callService('input_text','set_value',{entity_id,value});
+          if (!disposed) cancelEdit();
+        } catch {
+          if (!disposed) text(message,t('Enregistrement impossible. Vérifie l’assistant Texte et tes droits.',
+            'Cannot save. Check the text helper and permissions.'));
+        } finally {
+          pending = fields.disabled = false;
+          if (actions) actions.disabled = false;
+        }
+      }),
+    });
+    if (actions) body.scrollTop = 0;
+    else panel.scrollIntoView({block:'nearest'});
+  }
+
   function edit(row) {
     if (!editable() || pending || loading) return;
     editing = row ? 'slot' : 'copy';
@@ -219,7 +275,7 @@ function mount(root,config,rawConfig,hass) {
       step:attr?.target_temp_step > 0 ? Number(attr.target_temp_step) : unit === '°F' ? 1 : 0.5, current:attr?.temperature};
     const panel = editSchedule(detail,{week:data.week,day:selected,row,dayNames,t,reading,temp,bounds,zone,actions,
       preview:draft => drawWeek(days.map(key => intervals(draft[key]))),
-      cancel:() => { editing = false; painted = undefined; paint(); },
+      cancel:cancelEdit,
       submit:(draft,button,fields,message) => guardPin(host,button,async () => {
         if (pending || disposed || !editable() || !button.isConnected) return;
         const setPending = value => {

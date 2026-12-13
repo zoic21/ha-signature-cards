@@ -63,6 +63,13 @@ strong,.name,legend { font-size:var(--name-size); font-weight:var(--emphasis) }
 .marker::before { content:""; position:absolute; top:-1px; left:-2px; width:6px; height:6px; background:var(--ink); border-radius:50% }
 .detail { margin-top:9px; padding-top:6px; border-top:1px solid var(--line) }
 .bar { justify-content:space-between; min-height:36px; padding-inline-start:8px; margin-bottom:2px }
+.day-tools,.profiles { display:flex; align-items:center; gap:5px }
+.profiles { width:auto; padding-inline:9px; font-size:var(--small); font-weight:var(--emphasis) }
+.profile-editor legend { padding-bottom:3px }
+.profile-editor > .caption { margin-bottom:5px }
+.profile-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:9px; min-height:48px; padding-inline-start:5px }
+.profile-row > ha-icon { color:color-mix(in srgb,var(--tone) 75%,var(--ink)); --mdc-icon-size:20px }
+.profile-row .adjust input { font-weight:var(--emphasis) }
 .slot { display:grid; width:100%; grid-template-columns:9px minmax(99px,auto) 1fr auto; align-items:center; gap:9px; min-height:40px; padding:5px 9px; text-align:start; border-radius:calc(var(--radius) - 3px) }
 .dot { height:9px; width:9px; border-radius:50% }
 .profile { justify-self:end; text-align:end; font-weight:var(--signature-font-weight-medium,500) }
@@ -163,11 +170,17 @@ ha-card.modal { display:grid; height:100%; grid-template-rows:auto minmax(0,1fr)
   .week { --day:36px }
 }
 @container (max-width:290px) {
+  .bar,.day-tools { flex-wrap:wrap }
+  .profile-row { grid-template-columns:minmax(0,1fr) auto; gap:4px; padding:0 }
+  .profile-row > ha-icon { display:none }
+  .profile-row .adjust button { width:32px }
   .profile-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .slot-heading { flex-wrap:wrap }
   .time-field ha-icon { display:none }
 }
 @container (max-width:270px) {
+  .profile-row { grid-template-columns:minmax(0,1fr) }
+  .profile-row .adjust { justify-content:space-between }
   .header { flex-wrap:wrap }
   .title { flex-basis:50% }
   .slot { grid-template-columns:9px 1fr auto }

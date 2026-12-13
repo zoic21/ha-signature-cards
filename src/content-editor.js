@@ -9,7 +9,7 @@ const views = {
   content:['Contenu','Content'], section:['Section','Section'], row:['Ligne','Row'],
   setpoint:['Consigne','Setpoint'], modes:['Modes','Modes'], mode:['Mode','Mode'],
   schedule:['Planning','Schedule'],
-  profileTemps:['Températures affichées par profil (facultatif)','Profile temperatures for display (optional)'],
+  profileTemps:['Températures de secours (facultatif)','Fallback temperatures (optional)'],
   headerActions:['Appui sur l’en-tête','Header actions'], format:['Format de la valeur','Value format'],
   backAppearance:['Retour à l’apparence','Back to appearance'],
   back:['Retour au contenu','Back to content'],
@@ -136,7 +136,7 @@ export class ContentEditor {
   }
 
   scheduleForm(main) {
-    this.rootForm(main,this.kind === 'schedule' ? ['entity','climate_entity'] : ['schedule_entity'],{entity:this.t('schedule')});
+    this.rootForm(main,this.kind === 'schedule' ? ['entity','climate_entity','profiles_entity'] : ['schedule_entity','profiles_entity'],{entity:this.t('schedule')});
     this.rootForm(this.host._details(main,this.t('profileTemps'),'profileTemps'),profileFields);
   }
 
