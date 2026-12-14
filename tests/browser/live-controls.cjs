@@ -1362,6 +1362,20 @@ test('combined printer follows the AMS and keeps the job, camera and readings ac
   assert.equal(await card.locator('[data-unknown] .spool-percent').isVisible(),false);
   assert.equal(await card.locator('[data-unknown] .spool-weight').textContent(),'300 g');
   const reel = card.locator('.reel').first();
+  for (const width of [503,360,320]) {
+    await card.evaluate((el,w) => el.style.width = w + 'px',width);
+    const layout = await card.locator('.spool[data-active]').evaluate(el => {
+      const bounds = selector => el.querySelector(selector).getBoundingClientRect();
+      const percent = bounds('.spool-percent'), weight = bounds('.spool-weight');
+      const svg = bounds('.reel');
+      return {inline:weight.left >= percent.right && weight.top < percent.bottom,
+        fits:el.scrollWidth <= el.clientWidth + 1, size:[svg.width,svg.height]};
+    });
+    assert.equal(layout.inline,width !== 320);
+    assert.ok(layout.fits);
+    if (width === 503) assert.deepEqual(layout.size,[86,86]);
+  }
+  await card.evaluate(el => el.style.removeProperty('width'));
   const height = () => reel.locator('.winding').evaluate(el => el.getBBox().height);
   const full = await height();
   assert.ok(full > 0);
