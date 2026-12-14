@@ -1293,7 +1293,7 @@ test('printer readings open the corresponding entities during and after a job', 
     return setpoint.left >= measured.right && setpoint.top < measured.bottom;
   }),true);
   assert.equal(await card.locator('.print-result').isVisible(),false);
-  assert.deepEqual(await card.locator('.spool-amounts:visible > *:visible').allTextContents(),['62 %','≈ 620 g']);
+  assert.deepEqual(await card.locator('.spool-amounts:visible > *:visible').allTextContents(),['62 %','620 g']);
   const checkInfo = async (control,id,click = el => el.click()) => {
     await page.evaluate(() => {window.commands.length = 0; window.actionTargets.length = 0;});
     await click(control);
@@ -1317,7 +1317,7 @@ test('printer readings open the corresponding entities during and after a job', 
   await checkInfo(card.getByRole('button',{name:/Durée/}),'sensor.h2s_elapsed');
   await checkInfo(card.getByRole('button',{name:/Filament prévu/}),'sensor.h2s_weight');
   await page.evaluate(() => window.state('sensor.h2s_elapsed','unavailable',{}));
-  assert.equal(await card.getByRole('button',{name:/Durée/}).textContent(),'Durée≈ 56 min');
+  assert.equal(await card.getByRole('button',{name:/Durée/}).textContent(),'Durée56 min');
   await checkInfo(card.getByRole('button',{name:/Durée/}),'sensor.h2s_start');
   assert.ok(await card.locator('.printer').evaluate(el => el.scrollWidth <= el.clientWidth + 2));
   await page.evaluate(() => window.state('sensor.h2s_print_status','running',{}));
@@ -1360,7 +1360,7 @@ test('combined printer follows the AMS and keeps the job, camera and readings ac
   assert.equal(await card.locator('.spool[data-active] .color-name').textContent(),'Cobalt Blue Metallic');
   assert.deepEqual(await card.locator('.spool').evaluateAll(rows => rows.map(el => el.dataset.kind)),['spool','empty','unavailable','spool']);
   assert.equal(await card.locator('[data-unknown] .spool-percent').isVisible(),false);
-  assert.equal(await card.locator('[data-unknown] .spool-weight').textContent(),'≈ 300 g');
+  assert.equal(await card.locator('[data-unknown] .spool-weight').textContent(),'300 g');
   const reel = card.locator('.reel').first();
   const height = () => reel.locator('.winding').evaluate(el => el.getBBox().height);
   const full = await height();
