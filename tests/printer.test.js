@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cardKind, stubConfig, validateConfig } from '../src/cards.js';
-import { printerDuration, printerSpool } from '../src/printer.js';
+import { printerDuration, printerSpool, printerJobTitle } from '../src/printer.js';
+
+test('combined printer shortens repeated slicer titles without changing ordinary file names', () => {
+  assert.equal(printerJobTitle('Heart_v2_0-10mm_Heart V2 - single plate'),'Heart V2 · single plate');
+  assert.equal(printerJobTitle('Test_A_0-10mm_Cover'),'Test_A_0-10mm_Cover');
+  assert.equal(printerJobTitle('Left_cover_2.3mf'),'Left_cover_2.3mf');
+  assert.equal(printerJobTitle(undefined),'');
+});
 
 test('printer preview selects the print status and accepts optional camera and AMS sources', () => {
   const type = 'custom:signature-printer';

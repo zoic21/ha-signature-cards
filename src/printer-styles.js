@@ -127,4 +127,141 @@ export const printerStyles = readingCardStyles + `
   .camera-tools .command.light { width:44px; height:44px }
   .camera-zoom { min-height:44px }
 }
+
+/* Combined printer: status and live metrics, camera with readings, AMS in tray order. */
+.combined { gap:var(--vertical-stack-card-gap,12px); grid-template-columns:minmax(0,1fr) }
+.combined .printer-header,.combined .ams { padding:clamp(11px,3.8cqi,18px); gap:clamp(10px,3cqi,15px) }
+.combined .device { align-self:center }
+.combined .device-icon { grid-row:1; width:clamp(40px,12cqi,60px) }
+.combined .device h2 {
+  display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px;
+  font-size:clamp(16px,4.7cqi,20px); letter-spacing:-.4px;
+}
+.combined .device .job {
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+  overflow:hidden; margin-block-start:4px; font-size:clamp(12px,3.35cqi,14px);
+}
+.print-badge {
+  --state-color:var(--tone);
+  display:inline-flex; align-items:center; flex-wrap:wrap; padding:4px 9px;
+  font-size:clamp(11px,3cqi,13px); letter-spacing:normal; line-height:1.35;
+  border-radius:20px; color:color-mix(in srgb,var(--state-color) 72%,var(--ink));
+  background:color-mix(in srgb,var(--state-color) 12%,var(--surface));
+}
+.print-badge:not(:has(> button:not([hidden]))) { display:none }
+[data-status=finish] .print-badge { --state-color:var(--success-color,#199765) }
+[data-status=pause] .print-badge { --state-color:var(--warning) }
+:is([data-status=failed],[data-status=canceled]) .print-badge { --state-color:var(--destructive) }
+:is([data-status=idle],[data-status=unavailable],[data-status=offline],[data-status=unknown]) .print-badge { --state-color:var(--quiet) }
+.print-badge .status { color:inherit }
+.print-badge .status::before { content:''; display:inline-block; background:currentColor; width:.55em; height:.55em; margin:0 .45em .08em 0; border-radius:50% }
+[data-status=finish] .print-badge .status::before {
+  width:.71em; height:.35em; border:solid currentColor; border-width:0 0 2px 2px;
+  background:none; border-radius:0; transform:translateY(-.1em) rotate(-45deg);
+}
+.print-badge .completion { display:flex; align-items:center }
+.print-badge .status:not([hidden]) + .completion::before { content:'·'; margin:0 .32em }
+.print-badge .completion strong { font-weight:inherit }
+.print-badge .label { display:none }
+.combined .progress {
+  grid-column:1 / -1; width:100%; height:5px; appearance:none; overflow:hidden;
+  background:var(--line); color:var(--tone); border:0; border-radius:6px;
+}
+.combined .progress::-webkit-progress-bar { background:transparent }
+.combined .progress::-webkit-progress-value { background:currentColor; border-radius:6px }
+.combined .progress::-moz-progress-bar { background:currentColor; border-radius:6px }
+.combined .summary-values {
+  grid-column:1 / -1; grid-auto-columns:minmax(0,auto); gap:7px; justify-content:space-between;
+}
+.combined .progress[hidden] + .summary-values { border-top:1px solid var(--line); padding-block-start:11px }
+.combined .schedule,.combined .print-result { display:contents }
+.combined .eta { display:grid; order:-1; color:inherit }
+.combined .layer { order:1; display:grid }
+.combined .summary-values :is(.eta,.remaining,.layer,.print-result > button) { min-width:0; gap:3px; overflow-wrap:anywhere }
+.combined .summary-values :is(strong,.measured),.combined .spool-percent {
+  font-size:clamp(14px,4cqi,18px); font-weight:var(--signature-font-weight-semibold,600); letter-spacing:-.25px;
+}
+.combined .summary-values .label { font-size:clamp(11px,3.05cqi,13px) }
+.combined .camera-panel { padding:0; gap:0; overflow:hidden }
+.combined .camera { border-radius:0; aspect-ratio:2.1 }
+.combined .camera:focus-visible { outline-offset:-3px }
+.combined .camera-tools { border-radius:32px; background:#14191def; gap:0; bottom:10px; right:10px }
+.combined .camera-tools .light,.combined .camera-zoom { background:none; min-height:38px; min-width:38px }
+.combined .camera-zoom { font-size:12px; font-weight:500; padding-inline:11px 14px; gap:7px; position:relative }
+.combined .camera-zoom ha-icon { --mdc-icon-size:16px }
+.combined .camera-tools:has(.light:not([hidden])) .camera-zoom::before {
+  content:''; position:absolute; inset:24% auto 24% 0; width:1px; background:#ffffff55;
+}
+.combined .temperatures { padding:clamp(11px,3.4cqi,16px) 0 }
+.combined .measures { gap:0; grid-auto-columns:minmax(0,1fr) }
+.combined .temperature {
+  padding:0 4px; display:grid; grid-template-columns:auto minmax(0,max-content);
+  justify-content:center; align-items:center; column-gap:clamp(4px,1.9cqi,11px); row-gap:1px; position:relative;
+}
+.combined .temperature > ha-icon { grid-row:1 / span 2; --mdc-icon-size:clamp(18px,5cqi,24px); color:var(--quiet) }
+.combined .measures .measured { font-weight:var(--signature-font-weight-semibold,600); line-height:1.2 }
+.combined .temperature .label { font-size:clamp(11px,3.05cqi,13px) }
+.temperature-heading { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 3px; font-size:clamp(11px,3.05cqi,13px) }
+.temperature-heading .target small { font-size:clamp(10px,2.65cqi,12px); white-space:nowrap }
+.combined .temperature + .temperature::before,.combined .spool::before {
+  position:absolute; content:''; inset:6% auto 6% 0; width:1px; background:var(--line);
+}
+.combined .ams-header { padding:0; color:var(--ink) }
+.combined .ams-header h3 { font-size:16px; --mdc-icon-size:19px }
+.combined .humidity { display:flex; gap:5px; align-items:center; --mdc-icon-size:16px }
+.combined .spools { grid-template-columns:repeat(var(--trays),minmax(0,1fr)); gap:14px 0; margin-inline:-6px }
+.combined .spool { border:none; background:none; box-shadow:none; border-radius:6px; position:relative }
+.combined .spool:nth-child(4n+1)::before { display:none }
+.combined .spool-info {
+  min-width:0; padding:0 clamp(3px,1cqi,6px); text-align:center; grid-template-rows:1fr auto; gap:7px;
+}
+.combined .spool-heading { grid-template-columns:minmax(0,1fr); align-content:start; gap:2px; position:relative }
+.combined .slot { justify-self:center; font-size:13px; font-weight:600; color:var(--ink); padding:1px 6px; border-radius:20px }
+.combined .slot::after { content:none }
+.combined [data-active] .slot { background:var(--accent-surface); color:var(--tone) }
+.combined [data-active] .slot::before { content:''; display:inline-block; width:6px; height:6px; border-radius:50%; margin:0 4px 1px 0; background:currentColor }
+.reel { width:min(100%,clamp(50px,17.5cqi,86px)); display:block; justify-self:center; margin:2px 0 4px }
+.spool:not([data-unknown]) .unknown-winding { display:none }
+.spool[data-unknown] .slot::after { content:' ?' }
+.combined .spool:not([data-kind=spool]) .reel { visibility:hidden }
+.combined .spool:not([data-kind=spool]) .spool-heading::after {
+  content:'—'; position:absolute; top:calc(22px + clamp(25px,8cqi,40px)); left:50%; transform:translate(-50%,-50%);
+  width:40px; height:40px; border-radius:50%; border:1px dashed var(--line); display:grid; place-items:center; color:var(--quiet);
+}
+.combined .material,.combined .color-name { overflow-wrap:anywhere; line-height:1.22; text-wrap:balance }
+.combined .material { font-size:clamp(11px,3.1cqi,14px); font-weight:600 }
+.combined .color-name,.combined .spool-weight { font-size:clamp(10px,2.85cqi,12px); color:var(--quiet) }
+.combined .spool-amounts { display:grid; gap:2px; justify-content:center }
+.combined .spool-weight { margin:0; white-space:normal; overflow-wrap:anywhere }
+.combined [data-low] .spool-percent { color:color-mix(in srgb,var(--warning-color,#ec810e) 72%,var(--ink)) }
+@container (max-width:395px) {
+  .combined .measures:has(.target:not([hidden])) ha-icon { display:none }
+  .combined .measures:has(.target:not([hidden])) .temperature { grid-template-columns:minmax(0,max-content) }
+}
+@container (max-width:360px) {
+  .combined .device h2 { gap:4px 6px }
+  .combined .temperature .measured { font-size:17px }
+  .combined .camera-tools { bottom:7px; right:7px }
+  .combined .camera-zoom { font-size:11px; padding-inline:8px; gap:4px }
+  .combined .camera { aspect-ratio:1.9 }
+}
+@container (max-width:320px) {
+  .combined .camera-zoom span { display:none }
+  .combined .device h2 { font-size:15px }
+  .print-badge { padding:4px 6px }
+  .combined .temperature > ha-icon { display:none }
+  .combined .temperature { grid-template-columns:minmax(0,max-content) }
+  .combined .measures { grid-auto-columns:minmax(0,1fr) }
+}
+@container (max-width:299px) {
+  .combined .summary-values { grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-flow:row }
+  .combined .measures { grid-auto-flow:row; grid-template-columns:repeat(auto-fit,minmax(min(75px,100%),1fr)) }
+}
+@container (max-width:279px) {
+  .combined .spools { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .combined .spool:nth-child(odd)::before { display:none }
+}
+@media (pointer:coarse) {
+  .combined .camera-zoom,.combined .camera-tools .light { min-height:44px; min-width:44px }
+}
 `;

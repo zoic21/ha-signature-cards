@@ -1325,6 +1325,81 @@ test('printer readings open the corresponding entities during and after a job', 
   assert.equal(await card.locator('.print-result').isVisible(),false);
 });
 
+test('combined printer follows the AMS and keeps the job, camera and readings actionable', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  const card = page.locator('signature-printer');
+  await page.evaluate(() => {
+    window.mount({
+      type:'custom:signature-printer',variant:'combined',name:'Bambu Lab H2S',entity:'sensor.status',
+      job_entity:'sensor.job',progress_entity:'sensor.progress',remaining_time_entity:'sensor.remaining',
+      end_time_entity:'sensor.end',filament_weight_entity:'sensor.weight',layer_entity:'sensor.layer',
+      total_layers_entity:'sensor.layers',camera_entity:'camera.h2s',light_entity:'light.h2s',
+      nozzle_entity:'sensor.nozzle',nozzle_target_entity:'sensor.target',bed_entity:'sensor.bed',chamber_entity:'sensor.chamber',
+      ams_tray_entities:['sensor.a1','sensor.a2','sensor.a3','sensor.a4'],ams_humidity_entity:'sensor.humidity',
+    });
+    for (const [key,state] of Object.entries({status:'running',job:'Heart_v2_0-10mm_Heart V2 - Test',
+      progress:'0',remaining:'26',end:'13:37',weight:'12.5',layer:'42',layers:'65',humidity:'36'})) {
+      window.state('sensor.'+key,state,key === 'weight' ? {unit_of_measurement:'g'} : {});
+    }
+    for (const [key,state] of Object.entries({nozzle:'213',target:'215',bed:'54',chamber:'28'})) {
+      window.state('sensor.'+key,state,{unit_of_measurement:'°C'});
+    }
+    window.state('camera.h2s','idle',{});
+    window.state('light.h2s','on',{});
+    window.state('sensor.a1','Bambu PLA Metal',{color_name:'Cobalt Blue Metallic',color:'#436DA7FF',remain:100,tray_weight:1000,active:true});
+    window.state('sensor.a2','Empty',{empty:true});
+    window.state('sensor.a3','unavailable',{});
+    window.state('sensor.a4','PETG HF',{remain_enabled:false,remain:87,color:'#ffffff',remaining_weight_g:300});
+  });
+  const progress = card.getByRole('progressbar');
+  assert.equal(await progress.getAttribute('value'),'0');
+  assert.equal(await card.locator('.job').textContent(),'Heart V2 · Test');
+  assert.equal(await card.locator('.camera-panel .temperature').count(),3);
+  assert.equal(await card.locator('.summary-values .result-value:visible').textContent(),'12,5 g');
+  assert.equal(await card.locator('.spool[data-active] .material').textContent(),'PLA Metal');
+  assert.equal(await card.locator('.spool[data-active] .color-name').textContent(),'Cobalt Blue Metallic');
+  assert.deepEqual(await card.locator('.spool').evaluateAll(rows => rows.map(el => el.dataset.kind)),['spool','empty','unavailable','spool']);
+  assert.equal(await card.locator('[data-unknown] .spool-percent').isVisible(),false);
+  assert.equal(await card.locator('[data-unknown] .spool-weight').textContent(),'≈ 300 g');
+  const reel = card.locator('.reel').first();
+  const height = () => reel.locator('.winding').evaluate(el => el.getBBox().height);
+  const full = await height();
+  assert.ok(full > 0);
+  await reel.evaluate(el => { window.originalReel = el; });
+  await page.evaluate(() => {
+    window.state('sensor.a1','Bambu PLA',{color:'#E34567FF',remain:4,remaining_weight_g:48});
+    window.state('sensor.progress','65',{});
+  });
+  assert.equal(await progress.getAttribute('value'),'65');
+  assert.equal(await reel.evaluate(el => el === window.originalReel && getComputedStyle(el).color),'rgb(227, 69, 103)');
+  assert.ok(await height() < full);
+  assert.equal(await card.locator('[data-low] .spool-percent').textContent(),'4 %');
+  for (const width of [320,390,528,900]) {
+    await page.setViewportSize({width,height:1100});
+    assert.equal(await card.locator('.printer').evaluate(el => el.scrollWidth <= el.clientWidth + 1),true);
+    assert.equal(await card.locator('.spool').evaluateAll(rows => new Set(rows.map(el => el.getBoundingClientRect().top)).size),1);
+  }
+  for (const selector of ['.completion','.eta','.remaining','.target','.camera','.humidity','.spool:first-child .reel']) {
+    await card.locator(selector).click();
+  }
+  assert.deepEqual(await page.evaluate(() => window.actionTargets),
+    ['sensor.progress','sensor.end','sensor.remaining','sensor.target','camera.h2s','sensor.humidity','sensor.a1']);
+  await page.evaluate(() => {
+    window.state('sensor.a1','PLA',{remain:0});
+    window.state('sensor.status','pause',{});
+  });
+  assert.equal(await card.locator('.eta').isVisible(),false);
+  assert.equal(await reel.locator('.winding').getAttribute('visibility'),'hidden');
+  assert.equal(await card.locator('.spool-percent:visible').textContent(),'0 %');
+  await page.evaluate(() => window.state('sensor.status','finish',{}));
+  assert.equal(await progress.isVisible(),false);
+  assert.equal(await card.locator('.target').isVisible(),false);
+  assert.equal(await card.locator('.layer .measure-value').textContent(),'42 / 65');
+  assert.deepEqual(await card.locator('.result-value:visible').allTextContents(),['13:37','12,5 g']);
+  await page.evaluate(() => window.state('sensor.status','idle',{}));
+  assert.equal(await card.locator('.summary-values').isVisible(),false);
+});
+
 test('printer editor offers a tray entity picker and native action selectors', {skip:!source}, async t => {
   const page = await dashboard(t);
   const fields = await page.evaluate(async () => {
@@ -1341,6 +1416,7 @@ test('printer editor offers a tray entity picker and native action selectors', {
     return {sources,actions:collect()};
   });
   assert.equal(fields.sources.ams_tray_entities.entity.multiple,true);
+  assert.deepEqual(fields.sources.variant.select.options.map(option => option.value),['classic','combined']);
   for (const field of ['stage_entity','start_time_entity','filament_weight_entity','nozzle_target_entity','bed_target_entity','chamber_target_entity']) {
     assert.ok(fields.sources[field].entity,field);
   }

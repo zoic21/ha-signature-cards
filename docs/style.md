@@ -27,7 +27,7 @@ Pour un nom, prévoir une hauteur de ligne adaptée aux lettres descendantes et 
 - **Carré** donne la priorité à la mesure. Son titre discret mesure 13 px par défaut (taille de légende + 1 px), en graisse 500.
 - **Thermostat et Volet** utilisent une consigne de 16 à 25 px sur la réglette. Le cadran de thermostat passe de 22 à 25 px à partir de 210 px de largeur. Le volet illustré affiche normalement 22 px, l’humidificateur 24 px.
 - **Jauge** adapte la mesure entre 16 et 31 px selon la largeur du cadran.
-- **Imprimante 3D** aligne la progression, le temps restant et la couche à 20 px, avec les unités et les cibles à 13 px. Les mesures passent à 16 px lorsque la carte mesure 320 px ou moins.
+- **Imprimante 3D** en présentation classique aligne la progression, le temps restant et la couche à 20 px, avec les unités et les cibles à 13 px. Les mesures passent à 16 px lorsque la carte mesure 320 px ou moins. La variante combinée place la progression dans la pastille d’état et adapte les valeurs du résumé et les pourcentages de l’AMS entre 14 et 18 px.
 - **En-tête de pièce, scène Hue ou lecteur multimédia** peuvent employer un titre de bannière ou une légende selon la disposition. Réutiliser la variante correspondante quand ce rôle existe déjà.
 
 ## Surfaces, arrondis et séparateurs
@@ -61,7 +61,7 @@ Le tableau donne le retrait **intérieur** du contenu. L’espace **entre** deux
 | Planning | Retrait de 12 px, puis 10 × 8 px sous 360 px. Frises de 13 px sur sept lignes. | La fenêtre du thermostat garde les mêmes dimensions entre les écrans, jusqu’à 520 × 660 px. Sur petit écran, le contenu défile entre l’en-tête et les actions. La carte autonome garde sa hauteur automatique. Les créneaux ont une cible tactile de 44 px. Les six tuiles reprennent les couleurs de la frise et passent de trois à deux colonnes à 290 px et moins. |
 | Humidificateur | 9 px en haut, 13 px sur les côtés, 10 px en bas | La réglette occupe 40 px de haut, les commandes de lumière 44 × 44 px. |
 | Jauge et Détails | Retrait de 13 px, intervalle de 9 px entre les grandes sections | Détails sans en-tête réduit le retrait vertical à 7 px. |
-| Imprimante 3D | Résumé et températures avec 13 px de retrait, puis 10 px à 320 px ou moins. Intervalle de pile de 8 px par défaut. | La caméra conserve le format 16:9. La lumière se trouve à côté d’Agrandir, avec une cible tactile de 44 px. |
+| Imprimante 3D | Classique avec 13 px de retrait, puis 10 px à 320 px ou moins. En mode combiné, le retrait du résumé et de l’AMS va de 11 à 18 px. Les quatre bobines passent sur deux colonnes sous 280 px. | Caméra 16:9 en mode classique. En mode combiné, aperçu recadré à 2,1:1 ou 1,9:1 sur écran étroit, températures sous l’image. La lumière reste à côté d’Agrandir avec une cible tactile de 44 px. |
 | Activités | Pastille standard 2 px verticalement, 6 px horizontalement. 7 px entre pastilles | Hauteur de 52 px, largeur selon le contenu. Sur le lecteur, garder 8 px de retrait visuel à gauche de la pochette et à droite du fond de la commande. |
 | En-tête et Navigation | Titre de page 6 px en haut et en bas. Barre de navigation 6 px de retrait et 4 px entre éléments | Barre de 64 px de haut, boutons de 52 px. La vue réserve en bas la place occupée par la barre flottante. |
 | Météo et Rose des vents | Conditions actuelles et barre d’onglets à 16 px des côtés. Rose des vents avec 16 px de retrait autour du contenu horizontal | Le bandeau météo compact occupe 52 px avec sa bordure. Le détail des prévisions et le graphique peuvent grandir. |
