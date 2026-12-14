@@ -360,9 +360,8 @@ function mount(root, config) {
     const row = mountMeasure(measures,config[key],config[targetKey],fr,en);
     if (combined) {
       const heading = node('span','temperature-heading');
-      heading.append(row.label);
-      if (row.target) heading.append(row.target);
-      row.group.prepend(createIcon(icon),heading);
+      heading.append(createIcon(icon),row.label);
+      row.group.prepend(heading);
     }
     return row;
   });
@@ -557,13 +556,20 @@ export function renderPrinter(root, config, hass, rawConfig) {
     if (row.target) {
       const target = stateParts(hass,row.targetId);
       const rawTarget = numericValue(hass.states?.[row.targetId]?.state);
-      const chamberOff = row.targetId === config.chamber_target_entity && rawTarget === (target.unit === '°F' ? 32 : 0);
-      row.target.hidden = !row.layer && (!activePrintStates.has(state) || !target.numeric || chamberOff);
+      const off = !row.layer && rawTarget === (target.unit === '°F' ? 32 : 0);
+      const classicHidden = !activePrintStates.has(state) || (off && row.targetId === config.chamber_target_entity);
+      row.target.hidden = !row.layer && (!target.numeric || (!view.combined && classicHidden));
+      let content = row.layer ? target.value : target.text;
+      if (view.combined && !row.layer) {
+        if (off) content = french ? 'Arrêt' : 'Off';
+        const shared = target.numeric && !off && !!unit && reading.unit === target.unit;
+        row.group.toggleAttribute('data-shared-unit',shared);
+        row.group.toggleAttribute('data-long-values',shared && value.length + target.value.length > 6);
+      }
       if (!row.target.hidden) {
-        const content = row.layer ? target.value : target.text;
         const descriptor = row.layer ? (french ? 'Nombre total de couches' : 'Total layers')
           : label + ' · ' + (french ? 'Cible' : 'Target');
-        text(row.targetValue,(view.combined && !row.layer ? ' · ' : ' / ') + content);
+        text(row.targetValue,' / ' + content);
         row.target.setAttribute('aria-label',descriptor + ' ' + content);
         if (!row.layer) row.target.title = (french ? 'Cible ' : 'Target ') + content;
         bindInfo(row.target,row.targetId);

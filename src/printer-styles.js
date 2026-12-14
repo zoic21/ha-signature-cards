@@ -192,17 +192,26 @@ export const printerStyles = readingCardStyles + `
 .combined .camera-tools:has(.light:not([hidden])) .camera-zoom::before {
   content:''; position:absolute; inset:24% auto 24% 0; width:1px; background:#ffffff55;
 }
-.combined .temperatures { padding:clamp(11px,3.4cqi,16px) 0 }
+.combined .temperatures { padding:clamp(11px,3cqi,15px) 0 }
 .combined .measures { gap:0; grid-auto-columns:minmax(0,1fr) }
 .combined .temperature {
-  padding:0 4px; display:grid; grid-template-columns:auto minmax(0,max-content);
-  justify-content:center; align-items:center; column-gap:clamp(4px,1.9cqi,11px); row-gap:1px; position:relative;
+  padding:0 4px; display:grid; grid-template-columns:minmax(0,1fr);
+  justify-items:center; row-gap:4px; position:relative;
 }
-.combined .temperature > ha-icon { grid-row:1 / span 2; --mdc-icon-size:clamp(18px,5cqi,24px); color:var(--quiet) }
-.combined .measures .measured { font-weight:var(--signature-font-weight-semibold,600); line-height:1.2 }
-.combined .temperature .label { font-size:clamp(11px,3.05cqi,13px) }
-.temperature-heading { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 3px; font-size:clamp(11px,3.05cqi,13px) }
-.temperature-heading .target small { font-size:clamp(10px,2.65cqi,12px); white-space:nowrap }
+.temperature-heading { display:flex; align-items:center; gap:5px; color:var(--quiet) }
+.temperature-heading ha-icon { display:inline-flex; --mdc-icon-size:clamp(15px,3.8cqi,18px) }
+.temperature-heading .label { font-size:clamp(12px,3cqi,13px); font-weight:500 }
+.combined .temperature .measure-value {
+  justify-content:center; column-gap:clamp(3px,1.05cqi,6px); font-variant-numeric:proportional-nums;
+}
+.combined .temperature .measured {
+  font-size:clamp(16px,4.7cqi,20px); font-weight:var(--signature-font-weight-semibold,600);
+  line-height:1.2; letter-spacing:-.3px;
+}
+.combined .temperature .measured small { font-size:clamp(11px,2.9cqi,13px); letter-spacing:normal }
+.combined .temperature .target small {
+  font-size:clamp(11px,3.2cqi,13px); color:color-mix(in srgb,var(--quiet) 90%,var(--surface));
+}
 .combined .temperature + .temperature::before,.combined .spool::before {
   position:absolute; content:''; inset:6% auto 6% 0; width:1px; background:var(--line);
 }
@@ -245,27 +254,27 @@ export const printerStyles = readingCardStyles + `
   .combined .spool-percent { flex-basis:100% }
 }
 .combined [data-low] .spool-percent { color:color-mix(in srgb,var(--warning-color,#ec810e) 72%,var(--ink)) }
-@container (max-width:395px) {
-  .combined .measures:has(.target:not([hidden])) ha-icon { display:none }
-  .combined .measures:has(.target:not([hidden])) .temperature { grid-template-columns:minmax(0,max-content) }
+@container (max-width:435px) {
+  .measures:has([data-long-values]) [data-shared-unit] .measured small { display:none }
 }
 @container (max-width:360px) {
   .combined .device h2 { gap:4px 6px }
-  .combined .temperature .measured { font-size:17px }
   .combined .camera-tools { bottom:7px; right:7px }
   .combined .camera-zoom { font-size:11px; padding-inline:8px; gap:4px }
   .combined .camera { aspect-ratio:1.9 }
+}
+@container (max-width:350px) {
+  .temperature[data-shared-unit] .measured small { display:none }
 }
 @container (max-width:320px) {
   .combined .camera-zoom span { display:none }
   .combined .device h2 { font-size:15px }
   .print-badge { padding:4px 6px }
-  .combined .temperature > ha-icon { display:none }
-  .combined .temperature { grid-template-columns:minmax(0,max-content) }
-  .combined .measures { grid-auto-columns:minmax(0,1fr) }
+  .combined .temperature { padding-inline:1px }
 }
 @container (max-width:299px) {
   .combined .summary-values { grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-flow:row }
+  .temperature-heading ha-icon { display:none }
   .combined .measures { grid-auto-flow:row; grid-template-columns:repeat(auto-fit,minmax(min(75px,100%),1fr)) }
 }
 @container (max-width:279px) {

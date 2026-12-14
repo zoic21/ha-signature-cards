@@ -1407,11 +1407,62 @@ test('combined printer follows the AMS and keeps the job, camera and readings ac
   assert.equal(await card.locator('.spool-percent:visible').textContent(),'0 %');
   await page.evaluate(() => window.state('sensor.status','finish',{}));
   assert.equal(await progress.isVisible(),false);
-  assert.equal(await card.locator('.target').isVisible(),false);
+  assert.equal(await card.locator('.target:visible').textContent(),' / 215,0 °C');
   assert.equal(await card.locator('.layer .measure-value').textContent(),'42 / 65');
   assert.deepEqual(await card.locator('.result-value:visible').allTextContents(),['13:37','12,5 g']);
   await page.evaluate(() => window.state('sensor.status','idle',{}));
   assert.equal(await card.locator('.summary-values').isVisible(),false);
+});
+
+test('combined printer keeps temperature targets beside readings, even outside a print', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  const card = page.locator('signature-printer');
+  await page.evaluate(() => {
+    window.mount({
+      type:'custom:signature-printer',variant:'combined',entity:'sensor.status',
+      nozzle_entity:'sensor.nozzle',nozzle_target_entity:'sensor.nozzle_target',
+      bed_entity:'sensor.bed',bed_target_entity:'sensor.bed_target',
+      chamber_entity:'sensor.chamber',chamber_target_entity:'sensor.chamber_target',
+    });
+    window.state('sensor.status','running',{});
+    for (const [key,value] of Object.entries({nozzle:213,nozzle_target:215,bed:54,bed_target:55,chamber:28,chamber_target:35})) {
+      window.state('sensor.'+key,String(value),{unit_of_measurement:'°C'});
+    }
+  });
+  const targets = card.locator('.measure-value .target:visible');
+  assert.deepEqual(await targets.allTextContents(),[' / 215 °C',' / 55 °C',' / 35 °C']);
+  const nozzleUnit = card.locator('.temperature').first().locator('.measured small');
+  for (const width of [320,390,528]) {
+    await page.setViewportSize({width,height:820});
+    assert.equal(await nozzleUnit.isVisible(),width !== 320);
+    assert.ok(await targets.evaluateAll(nodes => nodes.every(node => {
+      const current = node.previousElementSibling;
+      const value = current.getBoundingClientRect(), target = node.getBoundingClientRect();
+      return target.left >= value.right && target.top < value.bottom &&
+        parseFloat(getComputedStyle(node.firstElementChild).fontSize) < parseFloat(getComputedStyle(current).fontSize);
+    })));
+  }
+  await page.setViewportSize({width:390,height:820});
+  await page.evaluate(() => window.state('sensor.nozzle','213.4',{unit_of_measurement:'°C'}));
+  assert.equal(await nozzleUnit.isVisible(),false);
+  assert.equal(await targets.first().textContent(),' / 215 °C');
+  await page.evaluate(() => {
+    window.state('sensor.status','idle',{});
+    window.state('sensor.nozzle_target','0',{unit_of_measurement:'°C'});
+    window.state('sensor.chamber_target','32',{unit_of_measurement:'°F'});
+  });
+  assert.deepEqual(await targets.allTextContents(),[' / Arrêt',' / 55 °C',' / Arrêt']);
+  assert.equal(await nozzleUnit.isVisible(),true);
+  await card.getByRole('button',{name:'Plateau · Cible 55 °C'}).click();
+  await card.getByRole('button',{name:'Buse · Cible Arrêt'}).press('Enter');
+  assert.deepEqual(await page.evaluate(() => window.actionTargets),['sensor.bed_target','sensor.nozzle_target']);
+  await page.evaluate(() => {
+    window.state('sensor.status','finish',{});
+    window.state('sensor.bed_target','0',{unit_of_measurement:'°C'});
+    window.state('sensor.chamber_target','unavailable',{});
+  });
+  assert.deepEqual(await targets.allTextContents(),[' / Arrêt',' / Arrêt']);
+  assert.equal(await card.locator('.temperature').last().locator('.measured').textContent(),'28 °C');
 });
 
 test('printer editor offers a tray entity picker and native action selectors', {skip:!source}, async t => {
