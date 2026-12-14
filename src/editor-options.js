@@ -80,6 +80,8 @@ export const options = {
   resume_action:field('Reprendre','Resume',{ui_action:{}}),
   stop_action:field('Arrêter','Stop',{ui_action:{}}),
   mode_entity:source('Entité indiquant le mode actif','Entity indicating the active mode'),
+  mode_buttons_position:select('Position des boutons de mode','Mode button position',[
+    ['footer','En bas de la carte','Below the controls'],['header','À côté du titre','Next to the title']]),
   profiles_entity:field('Profils de chauffage (texte JSON)','Heating profiles (JSON text)',{entity:{filter:[{domain:'input_text'}]}}),
   schedule_entity:field('Planning (facultatif)','Schedule (optional)',{entity:{filter:[{domain:'schedule'}]}}),
   climate_entity:field('Thermostat (facultatif)','Thermostat (optional)',{entity:{filter:[{domain:'climate'}]}}),

@@ -253,6 +253,7 @@ test('thermostat mode buttons can be added from the essential settings editor', 
     back();
     const badgeSummary = root.querySelector('[data-focus="mode_badge"] small').textContent;
     open('modes');
+    edit('mode_buttons_position',{mode_buttons_position:'header'});
     edit('mode_entity',{mode_entity:'input_select.heating'});
     back();
     open('add-mode');
@@ -270,6 +271,7 @@ test('thermostat mode buttons can be added from the essential settings editor', 
   assert.deepEqual(result,{
     config:{type:'custom:signature-thermostat',entity:'climate.lounge',name:'Salon',variant:'dial',climate_controls:true,
       automation_entity:'input_boolean.automatic',mode_badge:{tap_action:{action:'toggle'}},mode_entity:'input_select.heating',
+      mode_buttons_position:'header',
       mode_buttons:[{name:'Automatique',state:'auto',tap_action:{action:'more-info'}}]},
     initialVariant:'ruler',variants:['ruler','dial'],name:'Salon',draftWasLocal:true,badgeSummary:'Basculer',
   });

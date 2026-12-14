@@ -52,6 +52,7 @@ test('thermostat picker and grid options use a climate entity and half the secti
   assert.deepEqual(stubConfig('thermostat', {}, ['sensor.outdoor','climate.lounge']), {entity:'climate.lounge'});
   assert.deepEqual(gridOptions('thermostat'), {columns:6, rows:'auto', min_columns:4, min_rows:1});
   assert.doesNotThrow(() => validateConfig({type, entity:'climate.lounge', automation_entity:'input_boolean.automatic'}));
+  assert.throws(() => validateConfig({type,entity:'climate.lounge',mode_buttons_position:'middle'}),/mode buttons position/);
   assert.throws(() => validateConfig({type, entity:'sensor.outdoor'}), /climate entity/);
   assert.throws(() => validateConfig({type, automation_entity:'bad input'}), /automation entity/);
 });

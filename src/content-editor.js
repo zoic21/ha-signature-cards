@@ -145,7 +145,7 @@ export class ContentEditor {
       case 'section': this.sectionForm(main); break;
       case 'row': this.rowForm(main); break;
       case 'mode': this.modeForm(main); break;
-      case 'modes': this.rootForm(main,['mode_entity','mode_state']); break;
+      case 'modes': this.rootForm(main,['mode_buttons_position','mode_entity','mode_state']); break;
       case 'setpoint': this.rootForm(main,['entity',variants,'climate_controls'],{entity:'Thermostat'}); break;
       case 'schedule': this.scheduleForm(main); break;
       case 'actions': case 'headerActions':

@@ -124,6 +124,24 @@ ha-card:has(.mode-footer:not([hidden])) { grid-template-rows:1fr auto auto auto;
   background:color-mix(in srgb,var(--ink) 14%,var(--surface));
   color:var(--ink); font-weight:var(--signature-font-weight-semibold,600);
 }
+.mode-heading {
+  display:flex; flex-wrap:wrap; align-items:center; column-gap:6px; min-width:0;
+  & .heading-row { flex:1 1 auto; align-self:stretch }
+  & .mode-controls { min-width:0; margin-inline:auto 3px }
+  & .mode-controls:has(.mode-button:nth-child(3)) { flex-basis:100% }
+  & .mode-button span { padding-inline:10px; font-weight:var(--signature-font-weight-semibold,600) }
+}
+/* Match two Compact cards, including their responsive layout on narrow screens. */
+ha-card:not([data-dial]):has(.mode-heading .mode-controls:not([hidden])):not(:has(.climate-footer:not([hidden]))) {
+  min-height:152px; padding-block:7px 3px; row-gap:4px;
+  @container (width > 360px) {
+    min-height:120px; padding-block:5px 1px; row-gap:0;
+    & .mode-controls::before { inset:2px 0 }
+    & .mode-button { min-height:36px; padding:5px 3px }
+    & :is(.controls,.step) { min-height:42px }
+    & .scale { height:34px }
+  }
+}
 ha-card[data-dial] {
   --dial-tick:color-mix(in srgb,var(--ink) 22%,var(--surface));
   --dial-heading-height:32px;

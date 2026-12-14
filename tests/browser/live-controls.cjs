@@ -367,6 +367,47 @@ test('thermostat mode buttons dispatch their configured actions and follow repor
   assert.equal(await auto.isDisabled(),true);
 });
 
+test('thermostat header modes fit beside the title and wrap together on narrow tiles', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  const card = page.locator('signature-thermostat');
+  const entity = 'climate.lounge';
+  const action = hvac_mode => ({action:'perform-action',perform_action:'climate.set_hvac_mode',
+    target:{entity_id:entity},data:{hvac_mode}});
+  const config = {type:'custom:signature-thermostat',entity,name:'Consigne',mode_buttons_position:'header',
+    mode_buttons:[{name:'Éteint',state:'off',tap_action:action('off')},
+      {name:'Chauffage',state:'heat',tap_action:action('heat')}]};
+  await page.evaluate(config => window.mount(config),config);
+  const layout = width => card.evaluate((host,width) => {
+    host.style.width = width + 'px';
+    const box = selector => host.shadowRoot.querySelector(selector).getBoundingClientRect();
+    const title = box('.heading'), modes = box('.mode-controls'), tile = box('ha-card');
+    return {size:host.getCardSize(),height:tile.height,inline:modes.left >= title.right && modes.top < title.bottom,
+      wrapped:modes.top >= title.bottom, fits:modes.right <= tile.right && modes.left >= tile.left &&
+        modes.bottom <= box('.controls').top && box('.scale').bottom <= tile.bottom};
+  },width);
+  for (const width of [500,361,360,304,175,500]) {
+    const result = await layout(width);
+    assert.ok(result.fits);
+    assert.equal(result.size,2);
+    if (width === 175) assert.ok(result.wrapped);
+    else {
+      assert.ok(result.inline);
+      assert.equal(result.height,width > 360 ? 120 : 152);
+    }
+  }
+  const off = card.getByRole('button',{name:'Éteint'});
+  const heat = card.getByRole('button',{name:'Chauffage'});
+  await heat.click();
+  await off.click();
+  assert.equal(await heat.getAttribute('aria-pressed'),'true');
+  await page.evaluate(id=>window.state(id,'off',{temperature:20,supported_features:1}),entity);
+  assert.equal(await off.getAttribute('aria-pressed'),'true');
+  await heat.press('Enter');
+  assert.deepEqual(await page.evaluate(()=>window.commands),[action('off'),action('heat')]);
+  await page.evaluate(id=>window.state(id,'unavailable',{}),entity);
+  assert.ok(await off.isDisabled() && await heat.isDisabled());
+});
+
 test('thermostat climate controls keep the ruler and follow reported HVAC and fan modes', {skip:!source}, async t => {
   const page = await dashboard(t);
   const card = page.locator('signature-thermostat');

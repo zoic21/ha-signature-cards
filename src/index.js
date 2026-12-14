@@ -118,7 +118,7 @@ class SignatureCard extends HTMLElement {
     }
     if (kind === 'thermostat') {
       const size = this._config?.variant === 'dial' ? 4 : 2;
-      return size + (this._config?.mode_buttons?.length ? 1 : 0);
+      return size + (this._config?.mode_buttons?.length && this._config.mode_buttons_position !== 'header' ? 1 : 0);
     }
     if (kind === 'gauge') return 4 + (this._config?.sections?.length ?? 0);
     if (kind === 'schedule') return 9;

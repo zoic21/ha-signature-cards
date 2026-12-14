@@ -73,7 +73,9 @@ function mount(root, config, rawConfig) {
   const card = node('ha-card', 'thermostat');
   root.replaceChildren(style, card);
 
-  const row = node('div', 'heading-row', card);
+  const modes = config.mode_buttons ?? [];
+  const header = modes.length && config.mode_buttons_position === 'header' ? node('div', 'mode-heading', card) : null;
+  const row = node('div', 'heading-row', header ?? card);
   const heading = node('button', 'heading', row);
   const iconBox = node('span', 'icon-box', heading);
   const icon = createIcon('mdi:radiator');
@@ -102,9 +104,9 @@ function mount(root, config, rawConfig) {
   const climate = config.climate_controls ? mountThermostatClimate(card, host, id) : null;
 
   let hass, target, reported, unit, format, formatSetpoint, badge, pending, timer, draft;
-  const modes = config.mode_buttons ?? [];
-  const footer = modes.length ? node('div', 'mode-footer', card) : null;
-  const modeControls = footer && node('div', 'mode-controls', footer);
+  const footer = modes.length && !header ? node('div', 'mode-footer', card) : null;
+  const modeControls = modes.length ? node('div', 'mode-controls', header ?? footer) : null;
+  const modeArea = footer ?? modeControls;
   modeControls?.setAttribute('role', 'group');
   const buttons = modes.map((_, index) => {
     const button = node('button', 'mode-button', modeControls);
@@ -231,9 +233,9 @@ function mount(root, config, rawConfig) {
         button.disabled = !available || !known;
         button.setAttribute('aria-pressed', String(available && known && state === selected));
       });
-      footer.hidden = buttons.every(({button}) => button.hidden);
+      modeArea.hidden = buttons.every(({button}) => button.hidden);
     }
-    updateModeBadge(hass, config, french, !!footer && !footer.hidden);
+    updateModeBadge(hass, config, french, !!modeArea && !modeArea.hidden);
     const ids = collectEntityIds(config);
     badge?.remove();
     badge = makeAlertBadge(hass, config, ids);

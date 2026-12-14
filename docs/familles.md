@@ -60,7 +60,9 @@ Activez **Commandes de climatisation** (`climate_controls: true`) pour afficher 
 
 Sur Thermostat et Volet, ouvrez **Contenu → Badge Auto / Manuel** pour ajouter une action à l’icône et au badge. Le badge lit l’entité `automation_entity` par défaut. Le champ `mode_badge.state` accepte aussi un état calculé en Jinja, par exemple `Auto` ou `Manuel`. Le champ `mode_badge.tap_action` configure l’appui.
 
-Sous **Modes**, choisissez **Ajouter un mode**. Le bouton de réglage à côté du titre **Modes** permet de choisir la source du mode actif. Indiquez son nom, la valeur qui le marque comme actif et l’action à exécuter. Les boutons s’affichent sous la réglette. Pour afficher aussi le badge A/M, renseignez `mode_badge` explicitement. La carte met en évidence le mode confirmé par Home Assistant. Appuyer sur le mode déjà actif conserve l’état courant.
+Sous **Modes**, choisissez **Ajouter un mode**. Indiquez son nom, la valeur qui le marque comme actif et l’action à exécuter. La carte met en évidence le mode confirmé par Home Assistant. Appuyer sur le mode déjà actif conserve l’état courant. Pour afficher aussi le badge A/M, renseignez `mode_badge` explicitement.
+
+Le bouton de réglage à côté de **Modes** permet de choisir la source du mode actif et la **Position des boutons de mode**. Par défaut, ils restent en bas de la carte (`mode_buttons_position: footer`). Choisissez **À côté du titre** (`mode_buttons_position: header`) pour aligner un ou deux boutons avec le nom du thermostat. Si la place manque ou si vous ajoutez un troisième bouton, le groupe passe sous le titre, au-dessus de la consigne.
 
 `mode_entity` choisit l’entité qui indique le mode. Par défaut, la carte lit `automation_entity` si elle est renseignée, puis l’entité du thermostat. `mode_state` permet de fournir à la place une valeur calculée en Jinja, par exemple pour déterminer si la consigne suit un scénario de chauffage.
 
