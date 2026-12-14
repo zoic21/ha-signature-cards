@@ -130,7 +130,7 @@ export const printerStyles = readingCardStyles + `
 
 /* Combined printer: status and live metrics, camera with readings, AMS in tray order. */
 .combined { gap:var(--vertical-stack-card-gap,12px); grid-template-columns:minmax(0,1fr) }
-.combined .printer-header,.combined .ams { padding:clamp(11px,3.8cqi,18px); gap:clamp(10px,3cqi,15px) }
+.combined .printer-header { padding:clamp(11px,3.8cqi,18px); gap:clamp(10px,3cqi,15px) }
 .combined .device { align-self:center }
 .combined .device-icon { grid-row:1; width:clamp(40px,12cqi,60px) }
 .combined .device h2 {
@@ -178,7 +178,7 @@ export const printerStyles = readingCardStyles + `
 .combined .eta { display:grid; order:-1; color:inherit }
 .combined .layer { order:1; display:grid }
 .combined .summary-values :is(.eta,.remaining,.layer,.print-result > button) { min-width:0; gap:3px; overflow-wrap:anywhere }
-.combined .summary-values :is(strong,.measured),.combined .spool-percent {
+.combined .summary-values :is(strong,.measured) {
   font-size:clamp(14px,4cqi,18px); font-weight:var(--signature-font-weight-semibold,600); letter-spacing:-.25px;
 }
 .combined .summary-values .label { font-size:clamp(11px,3.05cqi,13px) }
@@ -206,6 +206,7 @@ export const printerStyles = readingCardStyles + `
 .combined .temperature + .temperature::before,.combined .spool::before {
   position:absolute; content:''; inset:6% auto 6% 0; width:1px; background:var(--line);
 }
+.combined .ams { padding:clamp(10px,2.5cqi,13px) clamp(11px,3.8cqi,18px); gap:8px }
 .combined .ams-header { padding:0; color:var(--ink) }
 .combined .ams-header h3 { font-size:16px; --mdc-icon-size:19px }
 .combined .humidity { display:flex; gap:5px; align-items:center; --mdc-icon-size:16px }
@@ -213,7 +214,7 @@ export const printerStyles = readingCardStyles + `
 .combined .spool { border:none; background:none; box-shadow:none; border-radius:6px; position:relative }
 .combined .spool:nth-child(4n+1)::before { display:none }
 .combined .spool-info {
-  min-width:0; padding:0 clamp(3px,1cqi,6px); text-align:center; grid-template-rows:1fr auto; gap:7px;
+  min-width:0; padding:0 clamp(3px,1cqi,6px); text-align:center; grid-template-rows:1fr auto; gap:3px;
 }
 .combined .spool-heading { grid-template-columns:minmax(0,1fr); align-content:start; gap:2px; position:relative }
 .combined .slot { justify-self:center; font-size:13px; font-weight:600; color:var(--ink); padding:1px 6px; border-radius:20px }
@@ -230,9 +231,19 @@ export const printerStyles = readingCardStyles + `
 }
 .combined .material,.combined .color-name { overflow-wrap:anywhere; line-height:1.22; text-wrap:balance }
 .combined .material { font-size:clamp(11px,3.1cqi,14px); font-weight:600 }
-.combined .color-name,.combined .spool-weight { font-size:clamp(10px,2.85cqi,12px); color:var(--quiet) }
-.combined .spool-amounts { display:grid; gap:2px; justify-content:center }
-.combined .spool-weight { margin:0; white-space:normal; overflow-wrap:anywhere }
+.combined .color-name { font-size:clamp(10px,2.85cqi,12px); color:var(--quiet) }
+.combined .spool-amounts {
+  container-type:inline-size; gap:0 4px; justify-content:center;
+  line-height:1.2; font-variant-numeric:proportional-nums;
+}
+.combined .spool-percent { font-size:clamp(13px,16cqi,18px); letter-spacing:-.25px; white-space:nowrap }
+.combined .spool-weight { margin:0; font-size:clamp(10px,11cqi,12px) }
+@container (min-width:100px) {
+  .combined .spool-percent:not([hidden]) + .spool-weight::before { content:'·'; margin-inline-end:4px }
+}
+@container (max-width:76px) {
+  .combined .spool-percent { flex-basis:100% }
+}
 .combined [data-low] .spool-percent { color:color-mix(in srgb,var(--warning-color,#ec810e) 72%,var(--ink)) }
 @container (max-width:395px) {
   .combined .measures:has(.target:not([hidden])) ha-icon { display:none }
