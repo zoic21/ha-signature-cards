@@ -399,7 +399,7 @@ function completedTimings(config, hass, language) {
   const elapsed = printerDuration(hass.states?.[config.elapsed_time_entity],language);
   return {
     finish:[finish,config.end_time_entity],
-    duration:[elapsed ?? (minutes === null ? null : '≈ ' + formatMinutes(minutes,language)),
+    duration:[elapsed ?? (minutes === null ? null : formatMinutes(minutes,language)),
       elapsed === null ? config.start_time_entity : config.elapsed_time_entity],
   };
 }
@@ -599,7 +599,7 @@ export function renderPrinter(root, config, hass, rawConfig) {
       row.weight.hidden = spool.weight == null;
       row.amounts.hidden = row.percent.hidden && row.weight.hidden;
       if (!row.percent.hidden) text(row.percent,number.format(spool.percent) + ' %');
-      if (!row.weight.hidden) text(row.weight,'≈ ' + number.format(spool.weight) + ' g');
+      if (!row.weight.hidden) text(row.weight,number.format(spool.weight) + ' g');
       bindInfo(row.button,row.id);
     }
   }
