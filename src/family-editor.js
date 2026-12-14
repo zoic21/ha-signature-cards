@@ -63,7 +63,8 @@ export class FamilyEditor extends ContentEditor {
     const kind = this.kind, c = this.config;
     if (['details','thermostat','schedule'].includes(kind)) { super.overview(main); return; }
     if (kind === 'printer') {
-      this.rootForm(main,['entity','job_entity','camera_entity'],{entity:entityLabels.printer[this.host._language]});
+      this.rootForm(main,[['variant',[['classic','Classique','Classic'],['combined','Combinée','Combined']]],
+        'entity','job_entity','camera_entity'],{entity:entityLabels.printer[this.host._language]});
       const groups = [
         ['printerProgress',['stage_entity','progress_entity','remaining_time_entity','end_time_entity','elapsed_time_entity','start_time_entity','filament_weight_entity']],
         ['printerReadings',['nozzle_entity','nozzle_target_entity','bed_entity','bed_target_entity','chamber_entity','chamber_target_entity','layer_entity','total_layers_entity']],

@@ -167,6 +167,10 @@ light_entity: light.couloir_diffuseur_lumiere
 
 ### Imprimante 3D
 
+Dans **Contenu → Variante**, **Classique** conserve la présentation d’origine. **Combinée** (`variant: combined`) affiche l’état et le pourcentage dans une pastille, une barre de progression, puis l’heure de fin prévue, le temps restant, le filament prévu et les couches disponibles. La caméra et les températures partagent une carte. Les consignes restent accessibles à côté des libellés. À la fin du tirage, la durée remplace le temps restant et la barre disparaît.
+
+Dans la variante combinée, les bobines SVG reprennent la couleur et le niveau de chaque emplacement, jusqu’à quatre par rangée. Le diamètre de l’enroulement évolue selon la quantité restante. L’emplacement actif est signalé par une pastille et un point. Le pourcentage prend la couleur d’avertissement à 5 % ou moins. Un point d’interrogation signale un niveau inconnu, même si le poids est fourni. Un emplacement vide indique **Vide** et une entité indisponible affiche un tiret.
+
 **Signature Imprimante 3D** réunit le suivi et les commandes de l’imprimante sur une carte. Renseignez le capteur d’état d’impression dans **Contenu**, puis ajoutez les capteurs de progression, de température et de couche. Le résumé regroupe le pourcentage, le temps restant, l’heure de fin estimée et la couche. Une étape distincte de l’état d’impression s’affiche en complément. Sous la caméra, la buse, le plateau et l’enceinte partagent une rangée avec leurs consignes actives. Après une impression terminée, le bilan utilise l’heure de fin, la durée et le poids de filament prévu qui sont disponibles. Sans capteur de durée, la carte estime la durée à partir des horodatages de début et de fin.
 
 La carte affiche un aperçu si une entité `camera` ou `image` est renseignée. Un appui ouvre la fiche native de l’entité, avec le flux vidéo si la caméra le propose. Pour l’AMS, sélectionnez les capteurs de bobines dans l’ordre des emplacements. La carte affiche leur nom, leur couleur et la bobine active. Elle ajoute le pourcentage restant (`remain`) et le poids estimé, issu de `remaining_weight_g` ou calculé à partir de `tray_weight` et du pourcentage disponible. Le capteur d’humidité de l’AMS est facultatif.
@@ -181,6 +185,7 @@ Exemple à adapter aux identifiants de votre imprimante Bambu Lab.
 
 ```yaml
 type: custom:signature-printer
+variant: combined
 name: Bambu Lab H2S
 entity: sensor.h2s_print_status
 job_entity: sensor.h2s_task_name

@@ -3,6 +3,7 @@ import { numericValue } from './appearance.js';
 import { node, text } from './card-dom.js';
 import { bindActions, createIcon, formatState, safeImage } from './common.js';
 import { printerStyles } from './printer-styles.js';
+import { mountSpoolGraphic } from './printer-spool.js';
 import { mountReadingSections, paintReadingSections } from './reading-sections.js';
 import { stateParts } from './value.js';
 
@@ -22,9 +23,9 @@ const statusAliases = {
   finished:'finish', cancelled:'canceled', stopped:'canceled', error:'failed',
 };
 const temperatures = [
-  ['nozzle_entity','Buse','Nozzle','nozzle_target_entity'],
-  ['bed_entity','Plateau','Bed','bed_target_entity'],
-  ['chamber_entity','Enceinte','Chamber','chamber_target_entity'],
+  ['nozzle_entity','Buse','Nozzle','nozzle_target_entity','mdi:printer-3d-nozzle-outline'],
+  ['bed_entity','Plateau','Bed','bed_target_entity','mdi:radiator'],
+  ['chamber_entity','Enceinte','Chamber','chamber_target_entity','mdi:cube-outline'],
 ];
 const summaryFields = [
   ['finish','Fin','Finished'], ['duration','Durée','Duration'], ['weight','Filament prévu','Planned filament'],
@@ -91,6 +92,17 @@ function clockTime(state, hass, locale) {
 function timestamp(state) {
   const value = state?.state;
   return /^\d{4}-\d{2}-\d{2}[T ]/.test(value) ? Date.parse(value) : NaN;
+}
+
+// Some slicers prepend the model and the layer range to the human-readable plate title.
+export function printerJobTitle(job) {
+  const name = String(job ?? '').trim();
+  const parts = name.split(/_\d+(?:[.,]\d+)?-\d+(?:[.,]\d+)?mm_/i);
+  if (parts.length !== 2) return name;
+  const [prefix,title] = parts.map(part => part.replaceAll('_',' ').trim());
+  const firstWord = title.split(' ')[0];
+  return firstWord && prefix.toLowerCase().startsWith(firstWord.toLowerCase() + ' ')
+    ? title.replace(' - ',' · ') : name;
 }
 
 export function printerSpool(state) {
@@ -255,27 +267,32 @@ function mountCamera(host, card, id) {
   };
 }
 
-function mountSpools(card, entities) {
-  const section = node('section','ams',card);
+function mountSpools(card, entities, combined) {
+  const section = node(combined ? 'ha-card' : 'section','ams',card);
   const header = node('header','ams-header',section);
   const title = node('h3','',header);
-  title.append(createIcon('mdi:printer-3d-nozzle-outline'), 'AMS');
+  title.append(createIcon(combined ? 'mdi:record-circle-outline' : 'mdi:printer-3d-nozzle-outline'), 'AMS');
   const humidity = infoButton(header,'humidity');
+  if (combined) humidity.append(createIcon('mdi:water-outline'));
+  const humidityText = node('span','',humidity);
   const list = node('ul','spools',section);
+  if (combined) list.style.setProperty('--trays',Math.min(4,entities.length));
   const rows = entities.map((id,index) => {
     const row = node('li','spool',list);
     const button = infoButton(row,'spool-info');
     const heading = node('span','spool-heading',button);
-    const swatch = node('span','swatch',heading);
-    swatch.setAttribute('aria-hidden','true');
+    const swatch = combined ? null : node('span','swatch',heading);
+    swatch?.setAttribute('aria-hidden','true');
     text(node('span','slot',heading),`A${index + 1}`);
+    const paintSpool = combined ? mountSpoolGraphic(heading,index) : null;
     const material = node('strong','material',heading);
+    const colorName = combined ? node('span','color-name',heading) : null;
     const amounts = node('span','spool-amounts',button);
     const percent = node('strong','spool-percent',amounts);
     const weight = node('span','spool-weight',amounts);
-    return {id,row,button,swatch,material,amounts,percent,weight};
+    return {id,row,button,swatch,paintSpool,material,colorName,amounts,percent,weight};
   });
-  return {humidity, rows};
+  return {humidity,humidityText,rows};
 }
 
 function mountMeasure(parent, id, targetId, fr, en, layer = false) {
@@ -292,21 +309,25 @@ function mountMeasure(parent, id, targetId, fr, en, layer = false) {
 }
 
 function mount(root, config) {
+  const combined = config.variant === 'combined';
   const style = node('style');
   style.textContent = printerStyles;
-  const card = node('div','printer');
+  const card = node('div',combined ? 'printer combined' : 'printer');
   root.replaceChildren(style,card);
   const header = node('ha-card','printer-header',card);
   const device = node('header','device',header);
   const title = node('h2','',device);
   const name = node('span','',title);
-  const status = infoButton(title,'status');
+  const badge = combined ? node('span','print-badge',title) : null;
+  const status = infoButton(badge ?? title,'status');
   status.setAttribute('aria-live','polite');
   const job = infoButton(device,'job');
   const modelPreview = mountModelPreview(header);
 
+  const bar = combined ? node('progress','progress',header) : null;
+  if (bar) bar.max = 100;
   const values = node('div','summary-values',header);
-  const completion = infoButton(values,'completion');
+  const completion = infoButton(badge ?? values,'completion');
   const progressLabel = node('span','label',completion);
   const percent = node('strong','',completion);
   const percentage = node('span','',percent);
@@ -316,28 +337,40 @@ function mount(root, config) {
   const remainingLabel = node('span','label',remaining);
   const time = node('strong','',remaining);
   const eta = infoButton(schedule,'eta');
+  const etaLabel = combined ? node('span','label',eta) : null;
+  const etaValue = combined ? node('strong','',eta) : eta;
   const layer = config.layer_entity || config.total_layers_entity
     ? mountMeasure(values,config.layer_entity,config.total_layers_entity,'Couche','Layer',true) : null;
   const timings = node('div','timings',header);
   const stage = infoButton(timings,'stage');
   const elapsed = infoButton(timings,'elapsed');
 
-  const result = node('div','print-result',header);
+  const result = node('div','print-result',combined ? values : header);
   const resultRows = summaryFields.map(([key,fr,en]) => {
     const row = infoButton(result);
     return {key,fr,en,row,label:node('span','label',row),value:node('strong','result-value',row)};
   });
 
-  const camera = config.camera_entity ? mountCamera(root.host,card,config.camera_entity) : null;
-  const readings = node('ha-card','temperatures',card);
-  const readingsTitle = node('h3','',readings);
+  const panel = combined ? node('ha-card','camera-panel',card) : card;
+  const camera = config.camera_entity ? mountCamera(root.host,panel,config.camera_entity) : null;
+  const readings = node(combined ? 'div' : 'ha-card','temperatures',panel);
+  const readingsTitle = combined ? null : node('h3','',readings);
   const measures = node('div','measures',readings);
-  const rows = temperatures.filter(([key]) => config[key]).map(([key,fr,en,targetKey]) =>
-    mountMeasure(measures,config[key],config[targetKey],fr,en));
+  const rows = temperatures.filter(([key]) => config[key]).map(([key,fr,en,targetKey,icon]) => {
+    const row = mountMeasure(measures,config[key],config[targetKey],fr,en);
+    if (combined) {
+      const heading = node('span','temperature-heading');
+      heading.append(row.label);
+      if (row.target) heading.append(row.target);
+      row.group.prepend(createIcon(icon),heading);
+    }
+    return row;
+  });
   readings.hidden = !rows.length;
+  if (combined) panel.hidden = !camera && readings.hidden;
   if (layer) rows.push(layer);
 
-  const ams = config.ams_humidity_entity || config.ams_tray_entities?.length ? mountSpools(card,config.ams_tray_entities ?? []) : null;
+  const ams = config.ams_humidity_entity || config.ams_tray_entities?.length ? mountSpools(card,config.ams_tray_entities ?? [],combined) : null;
   const controls = node('footer','controls',card);
   const actions = [
     ['pause','mdi:pause','Pause','Pause'],
@@ -352,14 +385,11 @@ function mount(root, config) {
   });
   const sections = config.sections?.length ? mountReadingSections(node('ha-card','',card),config.sections,moreInfo) : [];
   return {config,card,modelPreview,name,job,status,camera,sections,values,completion,progressLabel,percentage,remaining,
+    combined,bar,etaLabel,etaValue,
     remainingLabel,time,schedule,timings,eta,elapsed,stage,result,resultRows,readingsTitle,layer,rows,ams,controls,actions};
 }
 
-function paintResult(view, config, hass, language, french, state, bindInfo) {
-  if (state !== 'finish') {
-    view.result.hidden = true;
-    return;
-  }
+function completedTimings(config, hass, language) {
   const end = hass.states?.[config.end_time_entity];
   const endStamp = timestamp(end);
   const startStamp = timestamp(hass.states?.[config.start_time_entity]);
@@ -367,15 +397,23 @@ function paintResult(view, config, hass, language, french, state, bindInfo) {
   const finish = Number.isFinite(endStamp) && !pastEnd ? null : clockTime(end,hass,language);
   const minutes = pastEnd && endStamp >= startStamp ? Math.round((endStamp - startStamp) / 60_000) : null;
   const elapsed = printerDuration(hass.states?.[config.elapsed_time_entity],language);
-  const planned = stateParts(hass,config.filament_weight_entity);
-  const values = {
+  return {
     finish:[finish,config.end_time_entity],
     duration:[elapsed ?? (minutes === null ? null : '≈ ' + formatMinutes(minutes,language)),
       elapsed === null ? config.start_time_entity : config.elapsed_time_entity],
-    weight:[planned.numeric ? planned.text : null,config.filament_weight_entity],
   };
+}
+
+function paintResult(view, config, hass, language, french, state, active, bindInfo) {
+  if (state !== 'finish' && !(view.combined && active)) {
+    view.result.hidden = true;
+    return;
+  }
+  const planned = stateParts(hass,config.filament_weight_entity);
+  const values = state === 'finish' ? completedTimings(config,hass,language) : {};
+  values.weight = [planned.numeric ? planned.text : null,config.filament_weight_entity];
   for (const {key,fr,en,row,label,value} of view.resultRows) {
-    const [reading,id] = values[key];
+    const [reading,id] = values[key] ?? [null];
     row.hidden = reading === null;
     text(label,french ? fr : en);
     text(value,reading);
@@ -394,13 +432,20 @@ function paintProgress(view, config, hass, language, french, state, bindInfo) {
   const elapsed = printerDuration(current('elapsed_time_entity'),language);
   const active = !config.entity || activePrintStates.has(state);
   const stage = current('stage_entity');
-  const showProgress = mayPrint && view.result.hidden;
+  paintResult(view,config,hass,language,french,state,active,bindInfo);
+  const showProgress = view.combined ? active : mayPrint && view.result.hidden;
   view.completion.hidden = !showProgress || total === null;
+  if (view.bar) {
+    view.bar.hidden = view.completion.hidden;
+    view.bar.setAttribute('aria-label',french ? 'Progression' : 'Progress');
+    if (!view.bar.hidden && view.bar.getAttribute('value') !== String(total)) view.bar.value = total;
+  }
   view.remaining.hidden = !showProgress || remaining === null || !active;
   view.eta.hidden = !showProgress || !finished || !active || state === 'pause';
   view.schedule.hidden = view.remaining.hidden && view.eta.hidden;
   if (view.layer) view.layer.group.hidden = !mayPrint;
-  view.values.hidden = view.completion.hidden && view.schedule.hidden && (!view.layer || view.layer.group.hidden);
+  view.values.hidden = (view.combined ? view.result.hidden : view.completion.hidden)
+    && view.schedule.hidden && (!view.layer || view.layer.group.hidden);
   view.elapsed.hidden = !showProgress || elapsed === null;
   const stageText = available(stage) ? formatState(hass,config.stage_entity) : '';
   const stageState = stage?.state?.toLowerCase();
@@ -408,14 +453,15 @@ function paintProgress(view, config, hass, language, french, state, bindInfo) {
   view.stage.hidden = !showProgress || !active || !stageText || repeatsStatus;
   view.timings.hidden = view.elapsed.hidden && view.stage.hidden;
   text(view.progressLabel,french ? 'Progression' : 'Progress');
-  text(view.remainingLabel,french ? 'Restant' : 'Remaining');
+  text(view.remainingLabel,french ? (view.combined ? 'Temps restant' : 'Restant') : 'Remaining');
   let percentage = '';
   if (total !== null) percentage = total === percent
     ? stateParts(hass,config.progress_entity).value
     : formatMeasurement(hass,total,config.progress_entity);
   text(view.percentage,percentage);
   text(view.time,remaining);
-  text(view.eta,(french ? 'Fin à ' : 'Ends at ') + (finished ?? ''));
+  if (view.etaLabel) text(view.etaLabel,french ? 'Fin prévue' : 'ETA');
+  text(view.etaValue,view.combined ? finished : (french ? 'Fin à ' : 'Ends at ') + (finished ?? ''));
   text(view.elapsed,(french ? 'Écoulé ' : 'Elapsed ') + (elapsed ?? ''));
   text(view.stage,stageText);
   bindInfo(view.completion,config.progress_entity);
@@ -446,6 +492,7 @@ function paintActions(view, config, hass, host, french, state) {
     button.hidden = isPause ? !configured(pauseAction) && !configured(resumeAction)
       : isLight ? !config.light_entity : !configured(stopAction);
     const canControl = state === 'running' || paused || (!isPause && state === 'prepare');
+    if (view.combined && !isLight && !canControl) button.hidden = true;
     const autoTarget = config[`${command}_action`] == null && buttons[command];
     const targetState = autoTarget ? hass.states?.[autoTarget]?.state : undefined;
     button.disabled = isLight ? !available(light)
@@ -483,20 +530,21 @@ export function renderPrinter(root, config, hass, rawConfig) {
   view.modelPreview.icon.icon = config.icon || 'mdi:printer-3d';
   view.modelPreview.update(state === 'idle' ? undefined : hass.states?.[cover],cover,french,bindInfo);
   view.job.hidden = !available(job) || state === 'idle';
-  text(view.job,job?.state);
+  text(view.job,view.combined ? printerJobTitle(job?.state) : job?.state);
+  if (view.combined) view.job.title = job?.state ?? '';
   view.card.dataset.status = state;
   view.status.hidden = !config.entity;
   const translated = Object.hasOwn(statusLabels,state) && statusLabels[state][french ? 0 : 1];
-  text(view.status,translated || formatState(hass,config.entity));
+  text(view.status,view.combined && state === 'running' ? (french ? 'En cours' : 'Printing')
+    : translated || formatState(hass,config.entity));
   bindInfo(view.status,config.entity);
   bindInfo(view.job,config.job_entity);
   view.camera?.connect();
   view.camera?.update(hass,french);
-  paintResult(view,config,hass,language,french,state,bindInfo);
   paintProgress(view,config,hass,language,french,state,bindInfo);
-  text(view.readingsTitle,french ? 'Températures' : 'Temperatures');
+  if (view.readingsTitle) text(view.readingsTitle,french ? 'Températures' : 'Temperatures');
   for (const row of view.rows) {
-    const label = french ? row.fr : row.en;
+    const label = view.combined && row.layer ? (french ? 'Couches' : 'Layers') : french ? row.fr : row.en;
     text(row.label,label);
     const reading = stateParts(hass,row.id);
     const value = reading.numeric ? reading.value : '—';
@@ -515,7 +563,7 @@ export function renderPrinter(root, config, hass, rawConfig) {
         const content = row.layer ? target.value : target.text;
         const descriptor = row.layer ? (french ? 'Nombre total de couches' : 'Total layers')
           : label + ' · ' + (french ? 'Cible' : 'Target');
-        text(row.targetValue,' / ' + content);
+        text(row.targetValue,(view.combined && !row.layer ? ' · ' : ' / ') + content);
         row.target.setAttribute('aria-label',descriptor + ' ' + content);
         if (!row.layer) row.target.title = (french ? 'Cible ' : 'Target ') + content;
         bindInfo(row.target,row.targetId);
@@ -525,7 +573,7 @@ export function renderPrinter(root, config, hass, rawConfig) {
   if (view.ams) {
     const humidity = stateParts(hass,config.ams_humidity_entity);
     view.ams.humidity.hidden = !config.ams_humidity_entity || !humidity.numeric;
-    text(view.ams.humidity,(french ? 'Humidité ' : 'Humidity ') + humidity.text);
+    text(view.ams.humidityText,(french ? 'Humidité ' : 'Humidity ') + humidity.text);
     bindInfo(view.ams.humidity,config.ams_humidity_entity);
     const number = numberFormatter(hass,0);
     for (const row of view.ams.rows) {
@@ -533,8 +581,20 @@ export function renderPrinter(root, config, hass, rawConfig) {
       const active = spool.active && activePrintStates.has(state);
       row.row.dataset.kind = spool.kind;
       row.row.toggleAttribute('data-active',!!active);
-      row.swatch.style.setProperty('--spool',spool.color ?? '');
-      text(row.material,spool.kind === 'empty' ? (french ? 'Vide' : 'Empty') : spool.material || '—');
+      const description = spool.kind === 'empty' ? (french ? 'Vide' : 'Empty') : spool.material || '—';
+      if (row.paintSpool) {
+        row.paintSpool(spool);
+        const [material,...colors] = description.replace(/^Bambu(?: Lab)?\s+/i,'').split(' · ');
+        text(row.material,material);
+        text(row.colorName,colors.join(' · '));
+        row.button.title = description;
+        row.button.setAttribute('aria-current',active ? 'true' : 'false');
+        row.row.toggleAttribute('data-low',spool.percent != null && spool.percent <= 5);
+        row.row.toggleAttribute('data-unknown',spool.kind === 'spool' && spool.percent == null);
+      } else {
+        row.swatch.style.setProperty('--spool',spool.color ?? '');
+        text(row.material,description);
+      }
       row.percent.hidden = spool.percent == null;
       row.weight.hidden = spool.weight == null;
       row.amounts.hidden = row.percent.hidden && row.weight.hidden;
