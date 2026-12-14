@@ -178,6 +178,12 @@ progress::-webkit-progress-value {background:var(--accent);border-radius:inherit
     order:1;flex:0 1 auto;margin-inline-start:auto;grid-auto-columns:minmax(0,max-content);
     column-gap:clamp(10px,2.4cqw,28px);
   }
+  .panel.classic.room-banner .metrics:has(>.metric:nth-child(3)) {
+    column-gap:clamp(12px,10cqw - 48px,56px);
+    margin-inline-end:clamp(0px,5cqw - 30px,20px);
+    & .label {margin-block-end:3px}
+    & .metric-icon {margin-inline-end:3px}
+  }
   .room-banner .number {font-size:min(24px,var(--signature-value-font-size,28px))}
   .room-banner .body .badges,.room-banner .alert {position:static;order:2}
   .room-banner .alert:empty {display:none}
