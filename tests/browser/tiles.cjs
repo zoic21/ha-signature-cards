@@ -258,7 +258,19 @@ test('Room headers follow their container and keep their controls centered when 
     root.querySelector('.badges button').click();
     panel.setConfig({...config,variant:'classic'});
     await Promise.resolve();
-    return {layout,actions,classic:measure(900)};
+    const classic = measure(900);
+    panel.setConfig({...config,title:'Piscine',name:'Eau',metric_icon:'mdi:thermometer-water',
+      information:[{name:'Pression',state:'−0,16 bar',icon:'mdi:gauge'},
+        {name:'Filtration',state:'12 h 35',icon:'mdi:timer-outline'}],
+      sub_buttons:['mdi:test-tube','mdi:cog','mdi:robot-vacuum'].map(icon=>({type:'badge',icon}))});
+    await Promise.resolve();
+    const trio = [390,600,1032,390].map(width=>{
+      const {height,overflow} = measure(width);
+      const metrics = [...root.querySelectorAll('.metric')].map(el=>el.getBoundingClientRect());
+      const gaps = metrics.slice(1).map((rect,i)=>rect.left-metrics[i].right);
+      return {height,overflow,gaps,columnGap:getComputedStyle(root.querySelector('.metrics')).columnGap,clear:metrics[2].right <= box('.badges').left};
+    });
+    return {layout,actions,classic,trio};
   });
   assert.deepEqual(result.layout.map(size=>size.inline),[false,false,true,true,false]);
   assert.deepEqual(result.layout.map(size=>size.stacked),[true,true,false,false,true]);
@@ -266,6 +278,12 @@ test('Room headers follow their container and keep their controls centered when 
   assert.deepEqual(result.layout.map(size=>size.iconOffset),Array.from({length:5},()=>[0,0]));
   assert.deepEqual(result.layout.map(size=>size.height),[118,118,76,76,118]);
   assert.ok(result.classic.stacked);
+  const [mobile,tablet,desktop,resized] = result.trio;
+  assert.equal(mobile.columnGap,'6px');
+  assert.deepEqual(resized,mobile);
+  assert.ok(tablet.gaps.every(gap=>gap>=10));
+  assert.ok(desktop.gaps.every(gap=>gap>=40));
+  assert.ok([tablet,desktop].every(size=>size.height===76 && !size.overflow && size.clear));
   assert.deepEqual(result.actions,[{action:'more-info'},{action:'navigate',navigation_path:'#scenarios'}]);
 });
 
