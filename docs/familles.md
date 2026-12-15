@@ -386,6 +386,8 @@ name: Éclairage du salon
 
 La réglette graduée affiche cinq repères de 0 à 100 % et se règle au pourcent près. La commande part au relâchement. À 0 %, le groupe s’éteint. L’option **Afficher l’interrupteur marche/arrêt** ajoute la commande du groupe à droite du pourcentage. Au rallumage, la carte laisse le pont Hue déterminer la luminosité.
 
+Si la lampe ou le groupe prend en charge la couleur, une seconde réglette apparaît automatiquement sous les pourcentages. Ses graduations parcourent le cercle chromatique, sans libellé visible. Le curseur suit la teinte indiquée par Home Assistant. Un cercle vide indique qu’aucune teinte n’est active. Au relâchement, la carte envoie la teinte choisie à 100 % de saturation sans modifier la consigne de luminosité. Choisir une couleur allume aussi une lampe éteinte.
+
 Dans **Grille de scènes à pastilles**, ajoutez les scènes dans leur ordre d’affichage. La coche suit le nom renvoyé par `selection_entity`. Si `selection_light` est renseigné, elle apparaît lorsque ce groupe est allumé. Un appui active la scène et un appui long ouvre sa fiche.
 
 ```yaml

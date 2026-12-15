@@ -19,7 +19,7 @@ import { renderRoom, renderPanel, disposeTiles } from "./tiles.js";
 import { renderWeather, disposeWeather } from "./weather.js";
 import { renderWindRose, disposeWindRose } from "./wind-rose.js";
 import { renderFlow, disposeFlow } from "./flow.js";
-import { renderHue, disposeEquipment } from "./equipment.js";
+import { renderHue, disposeEquipment, hasHueSlider } from "./equipment.js";
 import { installPin, disposePin } from "./pin.js";
 import { updateReactions, disposeReactions } from "./reactions.js";
 import { normalizeCardConfig, cards, cardTag, stubConfig, validateConfig, gridOptions } from "./cards.js";
@@ -106,6 +106,7 @@ class SignatureCard extends HTMLElement {
     if (kind === 'compact' && this._config?.compact_mode === 'metrics') return 2;
     if (kind === 'humidifier') return this._config?.light_entity ? 4 : 2;
     if (kind === 'hue' && this._config?.mode === 'scene_grid') return Math.max(1, Math.ceil((this._config.items?.length ?? 0) / 2));
+    if (kind === 'hue' && this._config?.mode === 'brightness') return hasHueSlider(this._config, this._hass?.states?.[this._config.entity]) ? 3 : 2;
     if (kind === 'printer') {
       const c = this._config ?? {};
       const {pause,resume,stop} = printerDeviceEntities(this._hass?.entities,c.entity);

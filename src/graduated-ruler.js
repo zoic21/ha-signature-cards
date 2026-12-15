@@ -1,6 +1,6 @@
 import { node } from './card-dom.js';
 
-export function mountGraduatedRuler(card, {intervals = 10, majorEvery = 5, labels = false} = {}) {
+export function mountGraduatedRuler(card, {intervals = 10, majorEvery = 5, labels = false, markColor} = {}) {
   const scale = node('div', 'scale', card);
   const ticks = node('div', 'ticks', scale);
   ticks.setAttribute('aria-hidden', 'true');
@@ -8,6 +8,7 @@ export function mountGraduatedRuler(card, {intervals = 10, majorEvery = 5, label
   const marks = Array.from({length:intervals + 1}, (_, index) => {
     const mark = node('span', 'mark', graduations);
     mark.style.setProperty('--mark', (index / intervals * 100) + '%');
+    if (markColor) mark.style.backgroundColor = markColor(index / intervals);
     mark.toggleAttribute('data-major', index % majorEvery === 0);
     return mark;
   });
@@ -36,7 +37,7 @@ export function mountGraduatedRuler(card, {intervals = 10, majorEvery = 5, label
       const max = Number(input.max);
       const position = Math.min(1, Math.max(0, (value - min) / (max - min)));
       scale.style.setProperty('--position', (position * 100) + '%');
-      marks.forEach((mark, index) => mark.toggleAttribute('data-reached', index / intervals <= position));
+      if (!markColor) marks.forEach((mark, index) => mark.toggleAttribute('data-reached', index / intervals <= position));
       input.setAttribute('aria-valuetext', caption);
     },
   };

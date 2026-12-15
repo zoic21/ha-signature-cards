@@ -11,7 +11,7 @@ import {
 import { applyAlertTint } from "./alerts.js";
 import { renderCompact, disposeCompact } from "./compact.js";
 import { compactStyles } from "./compact-styles.js";
-import { applyIconContrast, lightRgb, resolveAccent } from "./appearance.js";
+import { applyIconContrast, lightRgb, resolveAccent, supportsLightColor } from "./appearance.js";
 import { mountGraduatedRuler } from "./graduated-ruler.js";
 import { graduatedRulerStyles } from "./graduated-tile-styles.js";
 const views = new WeakMap();
@@ -57,6 +57,9 @@ ha-card.hue-scene_grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)
 .graduated .preset-main{min-height:44px}
 .graduated output{align-self:center;margin-block-start:0}
 .graduated .scale{--knob:28px;margin:0 0 6px}
+.color-control .graduated{padding-block-end:5px}
+.graduated .hue-scale{margin:10px 0 0}
+.hue-scale[data-unset] .knob{border-color:var(--secondary-text-color,#777);background:var(--surface)}
 .graduated .mark{height:9px}
 .graduated .mark[data-major]{height:17px}
 .graduated .mark[data-reached]{background:var(--tone)}
@@ -306,7 +309,81 @@ function sceneGrid(view, host, config, hass) {
     }, hass);
   });
 }
-function brightness(parent, host, graduated) {
+// A bridge update can arrive mid-gesture. Keep each slider's draft independent.
+function bindLightSlider(view, host, input, paint, makeAction) {
+  let editing = false, changed = false, reported;
+  const reset = () => {
+    if (!editing) return;
+    editing = false;
+    changed = false;
+    paint(reported);
+  };
+  input.addEventListener("pointerdown", () => { editing = true; changed = false; });
+  input.addEventListener("pointercancel", reset);
+  input.addEventListener("blur", reset);
+  input.addEventListener("pointerup", () => { editing = false; });
+  input.addEventListener("input", () => {
+    if (input.disabled) return;
+    editing = true;
+    changed = true;
+    paint(input.valueAsNumber, true);
+  });
+  input.addEventListener("change", () => {
+    editing = false;
+    // A vertical scroll can trigger a final native change after pointercancel.
+    if (input.disabled || !changed) return;
+    changed = false;
+    const id = view.config.entity;
+    const action = makeAction(id, input.valueAsNumber);
+    if (!action || runAction(view.hass, host, id, action, input) === false) paint(reported);
+  });
+  return (value, disabled, label) => {
+    reported = value;
+    input.disabled = disabled;
+    input.setAttribute("aria-label", label);
+    if (disabled) editing = changed = false;
+    if (!editing) paint(value);
+  };
+}
+
+export function hasHueSlider(config, entity) {
+  return config.mode === "brightness" && config.brightness_style === "graduated"
+    && config.entity?.startsWith("light.") && supportsLightColor(entity);
+}
+
+function mountHueSlider(view, host) {
+  const tone = degrees => `color-mix(in srgb,hsl(${degrees} 100% 50%) 90%,var(--ink))`;
+  const ruler = mountGraduatedRuler(view.wrap, {intervals:20, markColor:position => tone(position * 360)});
+  const {input, scale} = ruler;
+  scale.classList.add("hue-scale");
+  input.dataset.pinIndex = "3";
+  ruler.setBounds(0, 360, 1);
+  function paint(value, editing) {
+    scale.toggleAttribute("data-unset", value == null);
+    scale.style.setProperty("--tone", tone(value ?? 0));
+    ruler.paint(value ?? 0, value == null ? trans(view.hass, "Aucune teinte", "No hue") : value + "°", editing);
+  }
+  const action = (id, hue) => ({
+    action:"perform-action", perform_action:"light.turn_on", target:{entity_id:id}, data:{hs_color:[hue, 100]},
+  });
+  const update = bindLightSlider(view, host, input, paint, action);
+  // With no reported hue the input rests at zero. Tapping red there has no native change event.
+  input.addEventListener("pointerup", event => {
+    if (event.button !== 0 || input.disabled || !scale.hasAttribute("data-unset")) return;
+    const id = view.config.entity;
+    if (runAction(view.hass, host, id, action(id, 0), input) !== false) paint(0);
+  });
+  return (entity, name) => {
+    const hs = entity.attributes.hs_color;
+    const active = entity.state === "on" && Number.isFinite(hs?.[0]) && hs[1] > 0;
+    const hue = active ? Math.round(hs[0]) : null;
+    // Both ends are red. Keep the thumb at the end the user picked.
+    const value = hue === 0 && input.valueAsNumber === 360 ? 360 : hue;
+    update(value, !["on","off"].includes(entity.state), trans(view.hass, "Teinte", "Hue") + " · " + name);
+  };
+}
+
+function brightness(parent, host, graduated, color) {
   const wrap = node("div", "brightness", parent),
     header = node("div", "brightness-header", wrap),
     button = node("button", "preset-main", header);
@@ -335,7 +412,9 @@ function brightness(parent, host, graduated) {
     }
     text(out, caption);
   }
-  const view = { wrap, button, name, out, input, icon, power, paint };
+  const view = { wrap, button, name, icon, power };
+  view.updateLevel = bindLightSlider(view, host, input, paint, brightnessAction);
+  if (color) view.updateHue = mountHueSlider(view, host);
   power.addEventListener("click", () => {
     const id = view.config.entity;
     const on = view.hass.states[id]?.state === "on";
@@ -344,29 +423,6 @@ function brightness(parent, host, graduated) {
       perform_action: on ? "light.turn_off" : "light.turn_on",
       target: {entity_id: id},
     }, power);
-  });
-  input.addEventListener("pointerdown", () => {
-    view.dragging = true;
-  });
-  input.addEventListener("pointercancel", () => {
-    view.dragging = false;
-    updateBrightness(view, host, view.config, view.hass);
-  });
-  input.addEventListener("input", () => {
-    paint(Number(input.value), true);
-  });
-  input.addEventListener("change", () => {
-    view.dragging = false;
-    const action = brightnessAction(view.config.entity, input.value);
-    if (!input.disabled && action && runAction(view.hass, host, view.config.entity, action, input) === false) {
-      updateBrightness(view, host, view.config, view.hass);
-    }
-  });
-  input.addEventListener("pointerup", () => {
-    view.dragging = false;
-  });
-  input.addEventListener("blur", () => {
-    view.dragging = false;
   });
   return view;
 }
@@ -377,7 +433,7 @@ function updateBrightness(v, host, config, hass) {
     value = hueBrightness(entity),
     { available } = hueFlags(config, entity, hass);
   const modes = entity?.attributes?.supported_color_modes;
-  v.input.disabled =
+  const disabled =
     !available ||
     !String(config.entity).startsWith("light.") ||
     (Array.isArray(modes) &&
@@ -394,11 +450,8 @@ function updateBrightness(v, host, config, hass) {
     v.power.setAttribute("aria-checked", String(entity?.state === "on"));
     v.power.setAttribute("aria-label", trans(hass, "Marche/arrêt", "Power") + " · " + (entity?.attributes?.friendly_name || name));
   }
-  if (!v.dragging || v.input.disabled) v.paint(value);
-  v.input.setAttribute(
-    "aria-label",
-    trans(hass, "Luminosité", "Brightness") + " · " + name,
-  );
+  v.updateLevel(value, disabled, trans(hass, "Luminosité", "Brightness") + " · " + name);
+  v.updateHue?.(entity, name);
   bindActions(v.button, hass, host, config.entity, {
     ...config,
     tap_action: config.tap_action ?? more,
@@ -411,10 +464,11 @@ export function renderHue(root, config, hass) {
     return;
   }
   const graduated = mode === "brightness" && config.brightness_style === "graduated";
-  const v = getView(root, "hue-" + mode + (graduated ? " graduated-control" : "")),
+  const color = hasHueSlider(config, hass.states?.[config.entity]);
+  const v = getView(root, "hue-" + mode + (graduated ? " graduated-control" : "") + (color ? " color-control" : "")),
     host = root.host;
   if (mode === "brightness") {
-    v.control ??= brightness(v.card, host, graduated);
+    v.control ??= brightness(v.card, host, graduated, color);
     updateBrightness(v.control, host, config, hass);
   } else if (mode === "scene_grid") {
     sceneGrid(v, host, config, hass);

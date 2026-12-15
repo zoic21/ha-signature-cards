@@ -147,6 +147,85 @@ test('Hue scene swatches and graduated brightness follow the bridge and native i
   assert.equal(await page.locator('.brightness output').textContent(),'—');
 });
 
+test('Hue adds an unlabelled spectrum only for graduated color lights and commits once on release', {skip}, async t => {
+  const page = await start(t);
+  await page.evaluate(() => {
+    const {add,hass} = window.qa;
+    const cfg = {type:'custom:signature-hue', mode:'brightness', entity:'light.test', show_power_switch:true};
+    Object.assign(hass.states[cfg.entity].attributes, {supported_color_modes:['xy','color_temp'], hs_color:[30.2,75]});
+    add({...cfg,brightness_style:'graduated'});
+    add(cfg);
+  });
+  const card = page.locator('signature-hue').first();
+  const level = card.getByRole('slider',{name:'Luminosité · Lampe'});
+  const hue = card.getByRole('slider',{name:'Teinte · Lampe'});
+  const actions = () => page.evaluate(() => window.qa.actions);
+  async function report(state, attributes = {}) {
+    await card.evaluate((host,[state,attributes])=>{
+      const id = 'light.test';
+      const light = {entity_id:id,state,attributes:{friendly_name:'Lampe',supported_color_modes:['xy'],...attributes}};
+      host.hass = {...host.hass,states:{...host.hass.states,[id]:light}};
+    },[state,attributes]);
+  }
+  assert.equal(await page.locator('signature-hue').last().getByRole('slider').count(),1);
+  assert.equal(await hue.inputValue(),'30');
+  assert.equal(await card.locator('.hue-scale').textContent(),'');
+  assert.deepEqual(await card.locator('.ruler-labels span').allTextContents(),['0','25','50','75','100']);
+  const marks = await card.locator('.hue-scale .mark').evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).backgroundColor));
+  assert.equal(marks.length,21);
+  assert.equal(new Set(marks).size,20);
+  assert.equal(marks[0],marks.at(-1));
+  const box = await hue.boundingBox();
+  assert.equal(box.width,(await level.boundingBox()).width);
+  assert.ok(box.height >= 44);
+  await page.mouse.move(box.x+40,box.y+22);
+  await page.mouse.down();
+  await page.mouse.move(box.x+box.width/2,box.y+22,{steps:5});
+  await report('on',{brightness:191,hs_color:[90,80]});
+  assert.equal(await hue.inputValue(),'180');
+  assert.equal(await level.inputValue(),'75');
+  assert.deepEqual(await actions(),[]);
+  await page.mouse.up();
+  assert.deepEqual(await actions(),[{action:'perform-action',perform_action:'light.turn_on',
+    target:{entity_id:'light.test'},data:{hs_color:[180,100]}}]);
+  await report('on',{brightness:191,hs_color:[240,100]});
+  assert.equal(await hue.inputValue(),'240');
+  await hue.press('ArrowRight');
+  assert.deepEqual((await actions()).at(-1).data,{hs_color:[241,100]});
+  await level.press('ArrowLeft');
+  assert.deepEqual((await actions()).at(-1).data,{brightness_pct:74});
+  await report('off');
+  assert.ok(await hue.isEnabled());
+  await hue.tap({position:{x:5,y:22}});
+  assert.deepEqual((await actions()).at(-1).data,{hs_color:[0,100]});
+  assert.equal((await actions()).length,4);
+  await report('unavailable');
+  assert.ok(await hue.isDisabled());
+  await report('on',{supported_color_modes:['color_temp'],hs_color:[30,20]});
+  assert.equal(await card.getByRole('slider').count(),1);
+  assert.ok(await level.isEnabled());
+});
+
+test('scrolling across a Hue slider cancels the draft even if a change event follows', {skip}, async t => {
+  const page = await start(t);
+  await page.evaluate(() => {
+    const {add,hass} = window.qa;
+    Object.assign(hass.states['light.test'].attributes, {supported_color_modes:['rgb'],hs_color:[80,100]});
+    add({type:'custom:signature-hue',mode:'brightness',brightness_style:'graduated',entity:'light.test'});
+  });
+  const sliders = page.getByRole('slider');
+  const values = await sliders.evaluateAll(inputs=>inputs.map(input=>{
+    input.dispatchEvent(new PointerEvent('pointerdown'));
+    input.value = '15';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new PointerEvent('pointercancel'));
+    input.dispatchEvent(new Event('change'));
+    return input.value;
+  }));
+  assert.deepEqual(values,['50','80']);
+  assert.deepEqual(await page.evaluate(()=>window.qa.actions),[]);
+});
+
 test('Hue group switch is independent of brightness and follows the reported light state', {skip}, async t => {
   const page = await start(t);
   await page.evaluate(() => {
