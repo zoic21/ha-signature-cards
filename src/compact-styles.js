@@ -43,6 +43,8 @@ button:focus-visible,select:focus-visible,input:focus-visible { outline:2px soli
 .icon { display:grid; place-items:center; width:36px; height:36px; border-radius:var(--signature-icon-border-radius,12px); overflow:hidden; --mdc-icon-size:22px; }
 .icon img { width:100%; height:100%; object-fit:contain; }
 .words { flex:auto; display:flex; flex-direction:column; align-items:flex-start; min-width:0; }
+/* Unpadded text reaches the corners of its button, especially after wrapping. */
+.secondary,.value-detail,.value:not(.button) { border-radius:0; }
 .name,.secondary,.value { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .name { font-weight:var(--signature-font-weight-semibold,600); letter-spacing:-.2px; line-height:1.35; }
 .name.two-lines { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; white-space:normal; }

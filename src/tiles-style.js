@@ -41,7 +41,7 @@ button:focus-visible,select:focus-visible,input:focus-visible {outline:2px solid
 .metrics {display:flex;align-items:center;min-width:0;gap:8px;grid-column:1;grid-row:2}
 .metric {min-width:0;flex:1}
 .label {font-size:var(--signature-secondary-font-size,13px);font-weight:var(--signature-font-weight-medium,500);line-height:max(16px,1.2em)}
-.value,.detail {display:flex;align-items:baseline;gap:3px;text-align:start;max-width:100%;border-radius:8px}
+.value,.detail {display:flex;align-items:baseline;gap:3px;text-align:start;max-width:100%;border-radius:0}
 .value:disabled,.detail:disabled {pointer-events:none;cursor:default}
 .value {font-weight:600}
 .value ha-icon {align-self:center;--mdc-icon-size:16px}
