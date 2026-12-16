@@ -4,6 +4,48 @@ const {test} = require('node:test');
 const source = process.env.SIGNATURE_BUBBLE_SOURCE;
 const fixture = source && require(path.resolve(source, 'styles/test/browser.cjs')).fixture;
 
+test('text buttons keep the first and last glyphs clear of rounded corners', {skip:!source}, async t => {
+  const page = await fixture(t, {prepare:null});
+  await page.setContent('<main style="width:366px;--signature-card-border-radius:28px"></main>');
+  await page.addScriptTag({path:path.resolve(__dirname, '../../dist/ha-signature-cards.js'), type:'module'});
+  await page.evaluate(async () => {
+    await customElements.whenDefined('signature-compact');
+    const entity = 'sensor.example';
+    const hass = {connection:{},states:{
+      [entity]:{entity_id:entity,state:'running',attributes:{}},
+      'sensor.job':{entity_id:'sensor.job',state:'Joint à imprimer',attributes:{}},
+    }};
+    for (const [kind,config] of [
+      ['compact',{multiline:true,state:'Plan de recharge · 17/12\nà 07:00',sub_buttons:[{name:'Annuler'}]}],
+      ['compact',{entity,compact_mode:'value',state:'À vérifier',value_secondary:'Session · 0 kWh'}],
+      ['compact',{entity,compact_mode:'value',state:'10 kWh',value_style:'button'}],
+      ['room',{secondary:'Éclairage'}],
+      ['panel',{entity,state:'10 kWh',secondary:'À partir de demain'}],
+      ['printer',{entity,variant:'combined',job_entity:'sensor.job'}],
+    ]) {
+      const card = document.createElement('signature-' + kind);
+      card.setConfig({type:'custom:' + card.localName, name:'Exemple', ...config});
+      card.hass = hass;
+      document.querySelector('main').append(card);
+    }
+  });
+  const plan = page.locator('signature-compact').first().locator('.secondary');
+  assert.equal(await plan.evaluate(el => Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight))), 2);
+  const radius = el => getComputedStyle(el).borderRadius;
+  for (const selector of [
+    'signature-compact .secondary', 'signature-compact .value.textual', '.value-detail',
+    'signature-room .body > .detail', 'signature-panel .metric .value', 'signature-panel .metric .detail',
+    'signature-printer .job',
+  ]) {
+    const text = page.locator(selector + ':visible');
+    assert.equal(await text.count(), 1, selector);
+    assert.equal(await text.evaluate(radius), '0px', selector);
+  }
+  for (const selector of ['.sub','.value.button']) {
+    assert.equal(await page.locator('signature-compact ' + selector).evaluate(radius), '18px');
+  }
+});
+
 test('equipment names and card frames follow the same defaults and live theme', {skip:!source}, async t => {
   const page = await fixture(t, {prepare:null});
   await page.setContent('<main></main>');

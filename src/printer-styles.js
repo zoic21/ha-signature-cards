@@ -139,7 +139,7 @@ export const printerStyles = readingCardStyles + `
 }
 .combined .device .job {
   display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
-  overflow:hidden; margin-block-start:4px; font-size:clamp(12px,3.35cqi,14px);
+  overflow:hidden; border-radius:0; margin-block-start:4px; font-size:clamp(12px,3.35cqi,14px);
 }
 .print-badge {
   --state-color:var(--tone);
