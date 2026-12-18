@@ -41,6 +41,7 @@ sub_buttons:
 | `show_spool_color: true` | Affiche la couleur de la bobine à côté du texte secondaire, d’après les attributs `color` et `empty` du capteur AMS. |
 | `value_secondary` | En mode `value`, ajoute une ligne sous la mesure à droite. Accepte un texte, un modèle ou un bloc avec `entity` et éventuellement `text`. Avec une entité, un appui ouvre sa fiche. |
 | `fill.max` ou `fill.reference_entity` | Borne fixe positive ou capteur de référence dans la même unité. La référence a priorité. Une valeur indisponible ou des unités différentes masquent la jauge. Les extrémités visuelles sont limitées à 0 et 100 %. |
+| `fill.dial: true` | Remplace la barre par un cadran gradué autour de l’icône pour les mesures et interrupteurs. La part de la mesure dans le total détermine l’intensité du violet. Activez aussi `color_background: true` sur la carte pour nuancer le fond. Le réglage se trouve dans **Remplissage proportionnel**. |
 | `fill.show_percentage` | Affiche le pourcentage arrondi sous le nom, y compris avec `show_state: false`. La valeur réelle peut dépasser 100 %. Un champ `secondary` explicite reste prioritaire. Désactivé par défaut. |
 | `fill.min_percentage` | Seuil inclusif en pourcentage, appliqué avant l’arrondi. Par défaut, 0 affiche aussi les valeurs nulles. En dessous du seuil, seule la barre reste visible. |
 | `fill.empty_color` | Couleur facultative de l’accent et de l’icône quand la mesure est négative, nulle ou indisponible. Une référence invalide masque le pourcentage et la jauge sans modifier la couleur d’une mesure positive. |
@@ -50,6 +51,8 @@ sub_buttons:
 | `sub_buttons` | Liste de sous-boutons avec `entity`, `name`, `icon`, `show_icon`, `show_name`, `show_state`, `attribute`, actions ou `visibility`. `type: switch` crée une bascule. `type: mode_badge` place l’initiale du mode sur l’icône principale visible. |
 | `sub_buttons` | Placez les couleurs et les options directement dans l’entrée du sous-bouton. `flat_button_padding` règle le retrait des boutons sans fond. `sub_buttons_position: end` place le groupe après les commandes du domaine. |
 | `sub_buttons[].subtitle_position: inline` | Pour un sous-bouton `type: select`, place le `subtitle` avant la valeur et le chevron, sur la même ligne. La position par défaut reste sous la valeur. |
+
+Avec le cadran, un sous-bouton d’état sans fond, sans icône et sans groupe rejoint la ligne sous le nom. S’il mesure l’entité principale, il affiche la valeur et l’unité séparément. Les actions du sous-bouton sont conservées. Les sélecteurs et les interrupteurs restent à droite. La couleur d’un interrupteur continue d’indiquer son état, même si la puissance est nulle. Le seuil `min_percentage` masque uniquement le texte du pourcentage. Une référence nulle ou indisponible laisse la mesure visible sans graduations actives.
 
 Les limites et le pas d’une commande numérique proviennent de l’entité. Après un changement, le contrôle attend la nouvelle valeur ou cinq secondes avant d’accepter un nouvel ajustement. Les réglages de température à deux consignes et l’inclinaison des lames ne disposent pas de commandes dédiées dans cette version. Vous pouvez les ouvrir via `more-info` lorsque l’intégration les expose.
 

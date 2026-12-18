@@ -21,7 +21,7 @@ const entityLabels = {
 };
 const compactOptions = {
   range:['entity','min','max','step','unit','label','end_value','graduated','color'],
-  fill:['enabled','reference_entity','max','empty_color','show_percentage'],
+  fill:['enabled','dial','reference_entity','max','empty_color','show_percentage'],
   icon_actions:['label',...actionFields],
 };
 const iconFields = new Set(['show_icon','icon_color','icon_opacity','dim_unavailable_icon','color','icon_rgb',

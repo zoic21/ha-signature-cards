@@ -1777,3 +1777,86 @@ test('adaptive media respects device features, hidden controls and interrupted v
   assert.ok(await player.locator('.playback').isDisabled());
   assert.ok(await player.locator('.volume-toggle').isDisabled());
 });
+
+test('Compact dial follows the reference, preserves zero readings and keeps the outlet independent', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  const host = page.locator('signature-compact');
+  await page.evaluate(() => {
+    window.mount({type:'custom:signature-compact', entity:'sensor.load', name:'Congélateur',
+      fill:{reference_entity:'sensor.total',dial:true,show_percentage:true,min_percentage:1,empty_color:'#818181'},
+      color_background:true,show_state:false,sub_buttons:[
+        {entity:'sensor.load',show_state:true,show_icon:false,show_background:false},
+        {entity:'switch.outlet',type:'switch',color:'#8C6AAF'}
+      ]});
+    window.state('sensor.total','1000',{unit_of_measurement:'W'});
+    window.state('switch.outlet','on',{});
+  });
+  const read = async (id,n,unit='W') => {
+    await page.evaluate(([id,n,unit]) => window.state(id,n,{unit_of_measurement:unit}),[id,n,unit]);
+    return host.locator('ha-card').evaluate(el => {
+      const q = s => el.querySelector(s);
+      return {
+        label:q('.percentage').innerText, hidden:q('.percentage').hidden,
+        value:q('.measurement-reading').innerText.replace(/\s/g,''),
+        ticks:el.querySelectorAll('.dial-mark[data-reached]').length,
+        disc:getComputedStyle(q('.icon')).backgroundColor,
+        card:getComputedStyle(el).backgroundColor,
+        track:getComputedStyle(q('.switch'),'::before').backgroundColor,
+      };
+    });
+  };
+  await host.evaluate(el=>el.style.width='146px');
+  const zero = await read('sensor.load','0');
+  assert.equal(zero.value,'0W');
+  assert.equal(zero.ticks,0);
+  assert.equal(await host.locator('.switch').getAttribute('aria-checked'),'true');
+  const tiny = await read('sensor.load','2');
+  assert.equal(tiny.value,'2W');
+  assert.equal(tiny.hidden,true);
+  assert.ok(tiny.ticks>0);
+  const small = await read('sensor.load','50');
+  assert.equal(small.label,'5 %');
+  const big = await read('sensor.total','200');
+  assert.equal(big.label,'25 %');
+  assert.ok(big.ticks>small.ticks);
+  assert.equal(big.track,zero.track);
+  const red = rgb=>Number(rgb.match(/[\d.]+/)[0]) * (rgb.startsWith('color(srgb') ? 255 : 1);
+  assert.ok(red(big.disc)<red(small.disc) && red(big.card)<red(small.card));
+  for (const [value,unit] of [['0','W'],['unavailable','W'],['200','kW']]) {
+    const invalid = await read('sensor.total',value,unit);
+    assert.equal(invalid.value,'50W');
+    assert.equal(invalid.hidden,true);
+    assert.equal(invalid.ticks,0);
+    assert.equal(invalid.card,zero.card);
+  }
+  await host.locator('.switch').click();
+  assert.deepEqual(await page.evaluate(()=>window.actionTargets),['switch.outlet']);
+});
+
+test('Compact dial and two active selectors share the full row with a secondary status', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  await page.evaluate(()=>{
+    window.mount({type:'custom:signature-compact',entity:'sensor.load',name:'Zappi',compact_mode:'value',
+      fill:{dial:true,max:670,show_percentage:true,min_percentage:1},sub_buttons:[
+        {entity:'sensor.status',show_state:true,icon:'mdi:state-machine',show_icon:false,show_background:false},
+        {entity:'select.mode',type:'select',show_icon:false},
+        {entity:'input_select.priority',type:'select',show_icon:false,subtitle:'Priorité',subtitle_position:'inline'}
+      ]});
+    window.state('sensor.load','2',{unit_of_measurement:'W'});
+    window.state('sensor.status','En pause',{});
+    window.state('select.mode','Eco+',{options:['Eco+','Fast']});
+    window.state('input_select.priority','2',{options:['1','2','3']});
+  });
+  const host=page.locator('signature-compact');
+  assert.equal(await host.locator('.dial-details .caption').innerText(),'En pause');
+  assert.equal(await host.locator('.dial-mark').count(),21);
+  for (const width of [300,340,374,480]) {
+    await host.evaluate((el,w)=>el.style.width=w+'px',width);
+    const card = await host.locator('ha-card').boundingBox();
+    assert.equal(card.height,62);
+  }
+  await host.locator('select').first().selectOption('Fast');
+  await host.locator('select').last().selectOption('1');
+  assert.deepEqual(await page.evaluate(()=>window.commands.map(c=>[c.target.entity_id,c.data.option])),
+    [['select.mode','Fast'],['input_select.priority','1']]);
+});
