@@ -114,6 +114,7 @@ export const options = {
   min:number('Minimum','Minimum',null,null,'any'), max:number('Maximum','Maximum',null,null,'any'),
   step:number('Pas','Step',0.000001,null,'any'), unit:field('Unité','Unit'),
   label:field('Libellé accessible','Accessible label'), end_value:field('Libellé du dernier cran','Final step label'),
+  graduated:toggle('Réglette graduée','Graduated ruler'),
   reference_entity:source('Entité de référence','Reference entity'), value:number('Valeur','Value',null,null,'any'),
   show_percentage:toggle('Pourcentage sous le nom si la ligne est libre','Show percentage if the secondary line is free'),
   min_percentage:number('Pourcentage minimum (%)','Minimum percentage (%)',0,null,'any'),

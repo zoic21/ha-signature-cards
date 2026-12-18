@@ -5,23 +5,29 @@ export function mountGraduatedRuler(card, {intervals = 10, majorEvery = 5, label
   const ticks = node('div', 'ticks', scale);
   ticks.setAttribute('aria-hidden', 'true');
   const graduations = node('div', 'graduations', ticks);
+  const captions = labels && node('div', 'ruler-labels', scale);
+  if (captions) captions.setAttribute('aria-hidden', 'true');
   const marks = Array.from({length:intervals + 1}, (_, index) => {
     const mark = node('span', 'mark', graduations);
-    mark.style.setProperty('--mark', (index / intervals * 100) + '%');
-    if (markColor) mark.style.backgroundColor = markColor(index / intervals);
-    mark.toggleAttribute('data-major', index % majorEvery === 0);
+    const position = index / intervals;
+    mark.style.setProperty('--mark', (position * 100) + '%');
+    if (markColor) mark.style.backgroundColor = markColor(position);
+    const caption = typeof labels === 'function' ? labels(index)
+      : index % majorEvery === 0 ? position * 100 : null;
+    mark.toggleAttribute('data-major', caption != null);
+    if (captions && caption != null) {
+      const label = node('span', '', captions);
+      label.textContent = String(caption);
+      label.style.insetInlineStart = (position * 100) + '%';
+      if (position > 0 && position < 1 && Math.min(position,1-position) < .1) {
+        mark.dataset.nearEdge = label.dataset.nearEdge = '';
+      }
+    }
     return mark;
   });
   node('span', 'knob', ticks);
   const input = node('input', 'ruler', scale);
   input.type = 'range';
-  if (labels) {
-    const captions = node('div', 'ruler-labels', scale);
-    captions.setAttribute('aria-hidden', 'true');
-    for (let index = 0; index <= intervals; index += majorEvery) {
-      node('span', '', captions).textContent = String(index / intervals * 100);
-    }
-  }
 
   return {
     scale,

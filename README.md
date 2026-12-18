@@ -80,6 +80,7 @@ Les sources par défaut sont `sensor.alert_manager_main_active` et `sensor.alert
 | `compact.icon_actions` | Accepte `tap_action`, `hold_action`, `double_tap_action` et un `label` accessible. Les actions de surface restent configurées à la racine. |
 | `compact.commands_only` | Affiche une rangée de commandes sans identité principale. Les sous-boutons partageant un `group_name` occupent un même groupe CSS `.lane[data-group]`. |
 | `compact.range` | Curseur pour un helper `input_text`, `input_number` ou `number`. Configurer `entity`, `min`, `max`, `step`, et éventuellement `unit` et `label`. Pour un helper texte, `end_value` ajoute un dernier cran nommé après le maximum numérique. |
+| `compact.range.graduated` | Activer **Curseur → Réglette graduée** ou mettre `graduated: true` dans `range` pour reprendre la réglette Hue avec les valeurs de la plage. Sur écran étroit, les libellés trop proches des extrémités disparaissent. Tous les crans restent accessibles, y compris `end_value`. Par défaut, la barre classique est conservée. |
 | `header.sub_buttons[].feedback_entity` | Lorsque l’état de cette entité contient un horodatage récent, le bouton porte l’attribut CSS `data-feedback` pendant `feedback_seconds` secondes (3 par défaut). |
 
 ### Configuration visuelle

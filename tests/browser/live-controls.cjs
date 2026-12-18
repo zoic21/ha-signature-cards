@@ -1559,6 +1559,50 @@ test('buffering players offer Pause on Panel, Compact and Activities', {skip:!so
   assert.deepEqual(await page.evaluate(() => window.commands.map(action => action.perform_action)),Array(3).fill('media_player.media_pause'));
 });
 
+test('graduated Compact uses the configured stops and keeps the terminal text separate from the maximum', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  const entity = 'input_text.energy';
+  await page.evaluate(entity => {
+    window.mount({type:'custom:signature-compact',entity,show_state:false,show_icon:false,
+      range:{entity,min:5,max:80,step:5,end_value:'Full',graduated:true,unit:'kWh',color:'{{ accent }}'},
+      sub_button_columns:4,sub_buttons:['One','Two','Three','Other'].map(name=>({name,group_name:'days'}))});
+    window.state(entity,'15',{});
+  },entity);
+  const slider = page.getByRole('slider');
+  const labels = page.locator('.ruler-labels span');
+  assert.equal(await page.locator('.mark').count(),17);
+  assert.equal(await page.locator('.mark[data-reached]').count(),3);
+  assert.equal(await slider.getAttribute('aria-valuetext'),'15 kWh');
+  for (const width of [320,560]) {
+    await page.locator('main').evaluate((el,w)=>el.style.width=w+'px',width);
+    const visible = await labels.evaluateAll(nodes => nodes.filter(el=>el.offsetWidth).map(el=>el.textContent));
+    assert.deepEqual(visible,width === 320 ? ['5','20','40','60','Full'] : ['5','20','40','60','80','Full']);
+    const last = await labels.last().boundingBox();
+    assert.ok(last.y + last.height <= (await page.locator('.sub').first().boundingBox()).y);
+  }
+  const {x,y,width,height} = await slider.boundingBox();
+  await page.mouse.move(x+width/2,y+height/2);
+  await page.mouse.down();
+  assert.equal(await page.locator('output').textContent(),'45 kWh');
+  await page.evaluate(()=>window.templateResult('{{ accent }}','rgb(72, 143, 172)'));
+  assert.equal(await page.locator('.knob').evaluate(el=>getComputedStyle(el).borderColor),'rgb(72, 143, 172)');
+  assert.equal(await page.evaluate(()=>window.commands.length),0);
+  await page.mouse.up();
+  assert.ok(await slider.isDisabled());
+  await page.evaluate(id=>window.state(id,'45',{}),entity);
+  await slider.press('End');
+  assert.equal(await page.locator('output').textContent(),'Full');
+  await page.evaluate(id=>window.state(id,'Full',{}),entity);
+  await slider.press('ArrowLeft');
+  assert.deepEqual(await page.evaluate(()=>window.commands.map(a=>[a.perform_action,a.target.entity_id,a.data.value])),
+    ['45','Full','80'].map(value=>['input_text.set_value',entity,value]));
+  await page.evaluate(id=>window.state(id,'80',{}),entity);
+  assert.equal(await slider.getAttribute('aria-valuetext'),'80 kWh');
+  await page.evaluate(id=>window.state(id,'unavailable',{}),entity);
+  assert.ok(await slider.isDisabled());
+  assert.equal(await page.locator('output').textContent(),'—');
+});
+
 test('Compact range and Cover keep the same slider through template pushes and command acknowledgement', {skip:!source}, async t => {
   const page = await dashboard(t);
   const template = '{{ accent }}';

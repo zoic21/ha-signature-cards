@@ -13,11 +13,11 @@ import { renderCompact, disposeCompact } from "./compact.js";
 import { compactStyles } from "./compact-styles.js";
 import { applyIconContrast, lightRgb, resolveAccent, supportsLightColor } from "./appearance.js";
 import { mountGraduatedRuler } from "./graduated-ruler.js";
-import { graduatedRulerStyles } from "./graduated-tile-styles.js";
+import { graduatedSliderStyles } from "./graduated-tile-styles.js";
 const views = new WeakMap();
 const more = { action: "more-info" };
 const css =
-  compactStyles + graduatedRulerStyles +
+  compactStyles + graduatedSliderStyles +
   `
 :host([hidden]),[hidden]{display:none!important}
 ha-card.equipment{display:block;position:relative;padding:0;min-height:0}
@@ -56,22 +56,9 @@ ha-card.hue-scene_grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)
 .brightness.graduated{height:auto;gap:0;padding:5px 9px 16px;--tone:var(--accent);--ink:var(--primary-text-color,#202124)}
 .graduated .preset-main{min-height:44px}
 .graduated output{align-self:center;margin-block-start:0}
-.graduated .scale{--knob:28px;margin:0 0 6px}
 .color-control .graduated{padding-block-end:5px}
 .graduated .hue-scale{margin:10px 0 0}
 .hue-scale[data-unset] .knob{border-color:var(--secondary-text-color,#777);background:var(--surface)}
-.graduated .mark{height:9px}
-.graduated .mark[data-major]{height:17px}
-.graduated .mark[data-reached]{background:var(--tone)}
-.graduated .knob{border-width:2px}
-.graduated .ruler{width:100%;touch-action:pan-y}
-.graduated .ruler:not(:disabled){cursor:pointer}
-.graduated .scale:has(input:focus-visible){outline:2px solid var(--primary-color,#2196f3);outline-offset:-2px;border-radius:8px}
-.graduated .scale:has(input:disabled){opacity:.45}
-.graduated:dir(rtl) .ticks{transform:scaleX(-1)}
-.graduated:dir(rtl) .ruler{direction:rtl}
-.ruler-labels{position:absolute;inset:calc(100% - 3px) calc(var(--knob) / 2) auto;display:flex;justify-content:space-between;font-size:var(--signature-caption-font-size,12px);line-height:1;color:var(--secondary-text-color);font-variant-numeric:tabular-nums;pointer-events:none}
-.ruler-labels span{width:0;display:flex;justify-content:center}
 .group{padding:10px;display:grid;gap:8px;container-type:inline-size}
 `;
 function trans(hass, fr, en) {

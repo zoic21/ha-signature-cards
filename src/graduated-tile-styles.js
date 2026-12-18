@@ -27,6 +27,22 @@ export const graduatedRulerStyles = `
 }
 `;
 
+export const graduatedSliderStyles = graduatedRulerStyles + `
+.graduated .scale{--knob:28px;margin:0 0 6px}
+.graduated .mark{height:9px}
+.graduated .mark[data-major]{height:17px}
+.graduated .mark[data-reached]{background:var(--tone)}
+.graduated .knob{border-width:2px}
+.graduated .ruler{width:100%;touch-action:pan-y}
+.graduated .ruler:not(:disabled){cursor:pointer}
+.graduated .scale:has(input:focus-visible){outline:2px solid var(--primary-color,#2196f3);outline-offset:-2px;border-radius:8px}
+.graduated .scale:has(input:disabled){opacity:.45}
+.graduated:dir(rtl) .ticks{transform:scaleX(-1)}
+.graduated:dir(rtl) .ruler{direction:rtl}
+.ruler-labels{position:absolute;inset:calc(100% - 3px) calc(var(--knob) / 2) auto;font-size:var(--signature-caption-font-size,12px);line-height:1;color:var(--secondary-text-color);font-variant-numeric:tabular-nums;pointer-events:none}
+.ruler-labels span{position:absolute;width:0;display:flex;justify-content:center;white-space:nowrap}
+`;
+
 export const graduatedTileStyles = `
 :host { display:block; min-width:0; height:100%; container-type:inline-size }
 * { box-sizing:border-box }

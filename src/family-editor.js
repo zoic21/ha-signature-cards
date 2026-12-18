@@ -20,7 +20,7 @@ const entityLabels = {
   wind_rose:['Entité de direction du vent','Wind direction entity'], printer:['État de l’impression','Print status'],
 };
 const compactOptions = {
-  range:['entity','min','max','step','unit','label','end_value','color'],
+  range:['entity','min','max','step','unit','label','end_value','graduated','color'],
   fill:['enabled','reference_entity','max','empty_color','show_percentage'],
   icon_actions:['label',...actionFields],
 };

@@ -171,6 +171,17 @@ input[type=range] { width:clamp(50px,15vw,80px); margin:0; accent-color:var(--ac
 .has-range { display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px;padding:9px }
 .has-range .identity { grid-column:1;grid-row:1 }
 .has-range .range { display:contents }
+.range.graduated { --tone:var(--range-accent,var(--accent)); --ink:var(--primary-text-color,#202124) }
+.range.graduated .scale { grid-column:1/-1; grid-row:2; margin-bottom:calc(var(--signature-caption-font-size,12px) + 1px) }
+.range.graduated .scale:has(input:focus-visible) { outline:none }
+.range .scale:has(input:focus-visible) .knob { outline:2px solid var(--primary-color,#2196f3); outline-offset:3px }
+.range .ruler-labels span { width:auto; max-width:min(4em,16%); transform:translateX(-50%); display:block; overflow:hidden; text-overflow:ellipsis }
+.range:dir(rtl) .ruler-labels span { transform:translateX(50%) }
+@media (forced-colors:none) { .range.graduated .ruler:disabled { opacity:0 } }
+@container (max-width:500px) {
+  .range .ruler-labels [data-near-edge] { display:none }
+  .range.graduated .mark[data-near-edge] { height:9px }
+}
 .has-range .range-value { grid-column:2;grid-row:1;font-size:16px;font-variant-numeric:tabular-nums }
 .has-range .range-input,.has-range .range-error,.has-range .subs { grid-column:1/-1 }
 .has-range .range-input { grid-row:2;height:36px;color:var(--range-accent,var(--accent));appearance:none;background:transparent;touch-action:pan-y }
