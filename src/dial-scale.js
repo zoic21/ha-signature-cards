@@ -3,20 +3,20 @@ import { node } from './card-dom.js';
 export const dialSweep = 135;
 export const dialIntervals = 36;
 
-export function mountDialScale(face) {
+export function mountDialScale(face, intervals = dialIntervals, majorEvery = 6) {
   const scale = node('div', 'scale dial-scale', face);
   const ticks = node('div', 'ticks dial-ticks', scale);
   ticks.setAttribute('aria-hidden', 'true');
-  const marks = Array.from({length:dialIntervals + 1}, (_, index) => {
+  const marks = Array.from({length:intervals + 1}, (_, index) => {
     const mark = node('span', 'dial-mark', ticks);
-    mark.style.setProperty('--dial-rotation', String(2 * index / dialIntervals - 1));
-    mark.toggleAttribute('data-major', index % 6 === 0);
+    mark.style.setProperty('--dial-rotation', String(2 * index / intervals - 1));
+    mark.toggleAttribute('data-major', index % majorEvery === 0);
     return mark;
   });
   return {
     scale, ticks,
     paintDial(fraction) {
-      marks.forEach((mark, index) => mark.toggleAttribute('data-reached', fraction !== null && index / dialIntervals <= fraction));
+      marks.forEach((mark, index) => mark.toggleAttribute('data-reached', fraction !== null && index / intervals <= fraction));
     },
   };
 }

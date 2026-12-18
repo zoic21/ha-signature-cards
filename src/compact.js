@@ -6,6 +6,8 @@ import { applyIndicatorStyle, lightRgb, needsRgbOutline, numericValue, resolveAc
 import { stateParts, readSecondary, subButtonReading } from './value.js';
 import { controlKind, mountControls } from './compact-controls.js';
 import { mountRange } from './range.js';
+import {dialReading, mountCompactDial, usesCompactDial} from './compact-dial.js';
+import {compactDialStyles} from './compact-dial-styles.js';
 import { compactStyles } from './compact-styles.js';
 import { graduatedSliderStyles } from './graduated-tile-styles.js';
 import { matchesVisibility } from './visibility.js';
@@ -79,7 +81,7 @@ function updateDetail(button, hass, host, detail, bold = false) {
   secondaryText(button,detail.text,bold,/\*\*([^*]+)\*\*/g);
 }
 
-function mountSub(parent, iconBox, opts, host, config, index) {
+function mountSub(parent, iconBox, opts, host, config, index, inline = false) {
   const id = opts.entity || config.entity;
   if (opts.type === 'select') {
     const select = entitySelect(host);
@@ -99,7 +101,7 @@ function mountSub(parent, iconBox, opts, host, config, index) {
   }
   const mode = opts.type === 'mode_badge' && config.show_icon !== false;
   const toggle = opts.type === 'switch';
-  const metric = config.compact_mode === 'metrics' && !mode && !toggle && !!opts.entity && opts.show_state !== false;
+  const metric = (config.compact_mode === 'metrics' || (inline && id === config.entity)) && !mode && !toggle && !!opts.entity && opts.show_state !== false;
   const sub = node('button',mode ? 'mode-badge' : toggle ? 'switch' : 'sub',mode ? iconBox : parent);
   sub.dataset.pinIndex = String(index + 1);
   const graphic = !toggle && !mode && opts.show_icon !== false ? node('span','sub-icon',sub) : null;
@@ -171,17 +173,22 @@ function mountSub(parent, iconBox, opts, host, config, index) {
 
 // Only changes in the control layout require a new set of interactive nodes.
 function layoutChanged(before, after) {
+  if (usesCompactDial(before) !== usesCompactDial(after)) return true;
+  if (usesCompactDial(after) && before.entity !== after.entity) return true;
   if (['compact_mode','controls','control_layout','sub_button_layout','sub_buttons_position','sub_button_columns',
     'text_value_size','show_icon','commands_only','presence_indicators','value_style','value_background'].some(key => before[key] !== after[key])) return true;
   return (before.sub_buttons ?? []).some((button,i) => {
     const next = after.sub_buttons[i];
+    if (usesCompactDial(after) && button && next &&
+        (dialReading(button) !== dialReading(next) || button.entity !== next.entity)) return true;
     return button?.type !== next?.type || button?.group_name !== next?.group_name || button?.show_state !== next?.show_state || button?.show_icon !== next?.show_icon;
   });
 }
 
 function mount(root, config, rawConfig) {
   const style = node('style');
-  style.textContent = compactStyles + (config.range?.graduated === true ? graduatedSliderStyles : '');
+  const dial = usesCompactDial(config) && ['none','toggle'].includes(controlKind(config));
+  style.textContent = compactStyles + (dial ? compactDialStyles : '') + (config.range?.graduated === true ? graduatedSliderStyles : '');
   const card = node('ha-card');
   const metricsMode = config.compact_mode === 'metrics';
   card.classList.toggle('compact-metrics',metricsMode);
@@ -201,9 +208,11 @@ function mount(root, config, rawConfig) {
   const identity = node('div','identity',card);
   const iconBox = node('span','icon-box',identity);
   const artwork = node(config.icon_actions ? 'button' : 'span','icon',iconBox);
+  const paintDial = dial && mountCompactDial(card,iconBox,artwork);
   const words = node('span','words',identity);
   const name = node('span','name',words);
-  const secondary = node('button','secondary',words);
+  const details = dial ? node('span','dial-details',words) : words;
+  const secondary = node('button','secondary',details);
   const primaryAction = config.tap_action?.action ?? config.tap_action ?? (config.entity ? 'more-info' : 'none');
   if (metricsMode && ['navigate','more-info'].includes(primaryAction)) {
     const chevron = createIcon('mdi:chevron-right');
@@ -231,7 +240,12 @@ function mount(root, config, rawConfig) {
     }
     return groups.get(position);
   }
-  const subUpdates = (config.sub_buttons ?? []).map((opts,i) => opts && mountSub(group(opts.group_name),iconBox,opts,root.host,config,i));
+  const subUpdates = (config.sub_buttons ?? []).map((opts,i) => {
+    if (!opts) return;
+    const inline = dial && dialReading(opts);
+    return mountSub(inline ? details : group(opts.group_name),iconBox,opts,root.host,config,i,inline);
+  });
+  if (dial) details.append(secondary);
   let badge;
   const view = {root,config,rawConfig,card,update,dispose() { native.dispose(); range?.dispose(); }};
   function update(hass, config) {
@@ -253,7 +267,7 @@ function mount(root, config, rawConfig) {
     card.style.borderColor = resolveAccent(config.border_color,'');
     const padding = numericValue(config.flat_button_padding);
     if (padding !== null) card.style.setProperty('--flat-padding',`${Math.max(0,Math.min(8,padding))}px`);
-    gauge.hidden = fill?.width == null;
+    gauge.hidden = dial || fill?.width == null;
     if (!gauge.hidden) card.style.setProperty('--fill',`${fill.width}%`);
     name.hidden = config.show_name === false;
     name.classList.toggle('two-lines',config.name_lines === 2 || !valueMode);
@@ -276,6 +290,7 @@ function mount(root, config, rawConfig) {
         : String(config.state ?? stateParts(hass,id,config.attribute).text);
     }
     secondary.classList.toggle('multiline',config.multiline === true || (valueMode && (config.secondary != null || fill?.text != null) && config.multiline !== false));
+    if (dial) secondary.classList.toggle('percentage',fill?.text != null);
     updateDetail(secondary,hass,root.host,detail,config.secondary_bold);
     const colorAttribute = config.show_spool_color ? 'color' : config.secondary_swatch_attribute;
     const emptyAttribute = config.show_spool_color ? 'empty' : config.secondary_swatch_empty_attribute;
@@ -299,6 +314,7 @@ function mount(root, config, rawConfig) {
     applyIndicatorStyle(artwork,color ? {...config,color,icon_color:color} : compactIconOptions(config,entity,kind),hass,id);
     artwork.style.stroke = rgb && needsRgbOutline(rgb) ? 'var(--primary-text-color)' : '';
     artwork.style.strokeWidth = artwork.style.stroke ? '1.5px' : '';
+    if (dial) paintDial(fill?.width,hass.themes?.darkMode);
     artwork.hidden = config.show_icon === false;
     badge?.remove(); badge = makeAlertBadge(hass,config,ids);
     // When the icon is hidden the alert is still visible, with its own reserved area.
