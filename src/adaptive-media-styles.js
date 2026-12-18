@@ -43,16 +43,34 @@ export const adaptiveMediaStyles = () => graduatedSliderStyles + `
 .panel.media-idle .metrics {align-self:start}
 .media-idle .name {font-size:var(--signature-name-font-size,14px);line-height:1.35;letter-spacing:-.2px;color:var(--ink)}
 @container(max-width:102px) {
-  .media-idle .name {font-size:clamp(12px,15cqw,14px)}
+  .media-idle .name {font-size:clamp(12px,13.4cqw,14px)}
 }
 .media-idle .metric .number {font-size:var(--signature-secondary-font-size,13px);line-height:1.25;letter-spacing:-.16px;color:var(--muted);font-weight:400}
 .media-idle .media-keys {grid-area:1/2}
 .media-idle .media-volume {grid-area:2/1/3/-1;margin-top:4px;gap:7px}
 .media-idle .media-volume .scale {--knob:26px}
 .media-idle .media-volume output {margin:0}
-.panel.media.adaptive.media-idle:has(.media-volume:not([hidden])) {padding-bottom:4px}
+.panel.media.adaptive.media-idle:not(.amplifier):has(.media-volume:not([hidden])) {padding-bottom:4px}
+.panel.media.tv.media-idle .art:has([data-artwork="image"]) {--art:36px;border-radius:9px}
+/* Keep the receiver's source, volume and power on one row, including when idle. */
+.panel.media.amplifier:has(.media-volume:not([hidden])) {
+  grid-template-columns:var(--receiver-label,min(154px,42cqw)) minmax(0,1fr) auto;
+}
+.amplifier .media-volume {grid-area:1/2;margin:0;gap:4px}
+.amplifier .media-volume .scale {--knob:24px}
+.amplifier .media-volume output {color:var(--ink);font-weight:500}
+.amplifier:has(.media-volume:not([hidden])) .media-keys {grid-column:3}
+.amplifier .short-name {display:var(--short-display,none)}
+.amplifier .name:not(.short-name) {display:var(--full-display,block)}
+@container(width < 400px) {
+  .amplifier:has(.short-name) {--short-display:block;--full-display:none;--receiver-label:104px}
+}
 @container(max-width:365px) {
   .panel.media.adaptive {--art:50px;--key:34px;--space:3px;padding-inline:9px}
+  .amplifier .media-volume {gap:2px}
+  .amplifier .media-volume .scale {--knob:20px}
+  .amplifier .media-volume .mark:nth-child(even) {display:none}
+  .amplifier .media-volume output {font-size:11px;min-width:31px}
   .media-idle .metric .number {font-size:12px}
   .adaptive:not(.media-idle) .media-volume output {display:none}
 }
@@ -61,6 +79,7 @@ export const adaptiveMediaStyles = () => graduatedSliderStyles + `
   .panel.media.adaptive.media-idle {column-gap:4px}
   .media-idle .metric .number {font-size:11.5px;letter-spacing:-.32px}
   .media-volume>ha-icon,.media-volume button:first-child {width:27px}
+  .amplifier .media-volume button {width:30px}
 }
 @container(max-width:295px) {
   .panel.media.adaptive {--key:30px;--space:2px;padding-inline:7px}

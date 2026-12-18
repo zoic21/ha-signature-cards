@@ -19,6 +19,7 @@ const more = {action:'more-info'};
 const none = {action:'none'};
 const yes = value => value === true || value === 'true';
 const isOff = state => ['off','idle','standby','closed','unknown','unavailable'].includes(state);
+const fixedMediaRow = mode => mode === 'tv' || mode === 'amplifier';
 const validEntity = id => typeof id === 'string' && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(id);
 
 function actions(e, v, entity, options, fallback) {
@@ -79,6 +80,14 @@ export function panelMetrics(config, hass) {
 
 export function mediaReading(hass, config) {
   const state = hass.states[config.entity], a = state?.attributes || {};
+  if (fixedMediaRow(config.media_layout)) {
+    // A receiver can be on with just a source, even when playback is idle.
+    const active = !!state && (!isOff(state.state) || (config.media_layout === 'amplifier' && state.state === 'idle'));
+    const channel = config.media_layout === 'tv' && active &&
+      (a.media_title || a.media_channel || a.app_name || readSecondary(hass,config.secondary,config.entity).text);
+    const title = active && (config.state || channel || a.source);
+    return {active,title:title || formatState(hass,config.entity),detail:''};
+  }
   const active = ['playing','paused','buffering'].includes(state?.state)
     || (state?.state === 'on' && a.media_title && a.media_title !== a.source);
   const title = config.state ?? (active && (a.media_title || a.app_name) || formatState(hass,config.entity));
@@ -387,9 +396,13 @@ function updateButtons(v, buttons, where) {
 }
 function updateNative(v, media) {
   const c = v.config;
-  const adaptive = media && c.media_layout === 'adaptive';
+  const adaptive = media && (c.media_layout === 'adaptive' || fixedMediaRow(c.media_layout));
   const key = media ? JSON.stringify([c.entity,c.hide,adaptive]) : '';
-  const options = {entity:c.entity,controls:'media',hide:c.hide,adaptiveMedia:adaptive,mediaActive:v.mediaActive};
+  let hide = c.hide;
+  if (c.media_layout === 'tv') hide = {...hide,volume_button:true};
+  if (c.media_layout === 'amplifier') hide = {...hide,previous_button:true,play_pause_button:true,next_button:true,
+    volume_button:!v.mediaActive || hide?.volume_button};
+  const options = {entity:c.entity,controls:'media',hide,adaptiveMedia:adaptive,mediaActive:v.mediaActive};
   if (v.controlKey !== key) {
     v.nativeControls?.dispose(); v.nativeControls = null;
     v.native.replaceChildren(); v.controlKey = key;
@@ -465,19 +478,25 @@ export function renderPanel(root, config, hass) {
   let artOptions = config;
   let metricItems;
   if (media) {
-    const mode = ['expanded','aligned','adaptive'].includes(config.media_layout) ? config.media_layout : 'classic';
+    const fixed = fixedMediaRow(config.media_layout);
+    const mode = fixed || ['expanded','aligned','adaptive'].includes(config.media_layout) ? config.media_layout : 'classic';
     v.card.classList.add(mode);
+    if (fixed) v.card.classList.add('adaptive');
     const info = mediaReading(hass,config);
     v.mediaActive = info.active;
-    const compact = mode === 'adaptive' && !info.active;
+    const compact = fixed || (mode === 'adaptive' && !info.active);
     v.card.classList.toggle('media-idle',compact);
     const picture = hass.states[config.entity]?.attributes.entity_picture;
-    const usePicture = mode === 'classic' || info.active;
-    if (!usePicture) artOptions = {...config,icon:'mdi:speaker',illustration:{...(typeof config.illustration === 'object' ? config.illustration : {image:config.illustration || config.image}),media_artwork:false}};
-    else if (mode === 'expanded') artOptions = {...config,illustration:{...(typeof config.illustration === 'object' ? config.illustration : {image:config.illustration || config.image}),media_artwork:true}};
+    const usePicture = mode === 'classic' || (info.active && mode !== 'amplifier');
+    if (fixed || !usePicture) {
+      const illustration = typeof config.illustration === 'object' ? config.illustration : {image:config.illustration || config.image};
+      const icon = fixed ? config.icon || (mode === 'tv' ? 'mdi:television' : 'mdi:amplifier') : 'mdi:speaker';
+      artOptions = {...config,icon,
+        illustration:{...illustration,media_artwork:usePicture && illustration?.media_artwork !== false}};
+    } else if (mode === 'expanded') artOptions = {...config,illustration:{...(typeof config.illustration === 'object' ? config.illustration : {image:config.illustration || config.image}),media_artwork:true}};
     const source = usePicture && artOptions.illustration?.media_artwork === true && typeof picture === 'string' && /^(?:\/(?!\/)|https?:\/\/)/i.test(picture)
       && !/[\x00-\x1f\x7f]/.test(picture) ? picture : '';
-    v.card.classList.toggle('art-tint',!!source && mode !== 'adaptive');
+    v.card.classList.toggle('art-tint',!!source && mode !== 'adaptive' && !fixed);
     v.card.style.setProperty('--media-image',source ? 'url(' + JSON.stringify(source) + ')' : 'none');
     const title = compact ? [info.title || formatState(hass,config.entity),info.detail].filter(Boolean).join(' · ') : info.title;
     metricItems = [{entity:config.entity,state:title,secondary:compact ? '' : info.detail,tap_action:config.value_tap_action,slot:1}];
@@ -501,6 +520,13 @@ export function renderPanel(root, config, hass) {
   const name = config.show_name !== false ? config.name ?? hass.states[config.entity]?.attributes.friendly_name : '';
   const subtitle = !media && variant === 'classic' && config.variant !== 'room_header' ? config.subtitle : undefined;
   header(v,config.title || (variant === 'classic' ? name : ''),false,subtitle);
+  if (media && config.media_layout === 'amplifier' && config.media_short_name && v.name.textContent) {
+    v.shortName ??= elt('div','name short-name',v.headingText);
+    text(v.shortName,config.media_short_name);
+  } else if (v.shortName) {
+    v.shortName.remove();
+    v.shortName = null;
+  }
   updateNative(v,media); progress(v,media);
   v.footer.hidden = v.commands.hidden && v.native.hidden;
 }
