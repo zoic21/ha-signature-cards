@@ -48,3 +48,38 @@ export function mountGraduatedRuler(card, {intervals = 10, majorEvery = 5, label
     },
   };
 }
+
+// A state update can arrive mid-gesture. Keep each slider’s draft independent.
+export function bindRuler(input, paint, commit) {
+  let editing = false, changed = false, reported;
+  const reset = () => {
+    if (!editing) return;
+    editing = false;
+    changed = false;
+    paint(reported);
+  };
+  input.addEventListener("pointerdown", () => { editing = true; changed = false; });
+  input.addEventListener("pointercancel", reset);
+  input.addEventListener("blur", reset);
+  input.addEventListener("pointerup", () => { editing = false; });
+  input.addEventListener("input", () => {
+    if (input.disabled) return;
+    editing = true;
+    changed = true;
+    paint(input.valueAsNumber, true);
+  });
+  input.addEventListener("change", () => {
+    editing = false;
+    // A vertical scroll can trigger a final native change after pointercancel.
+    if (input.disabled || !changed) return;
+    changed = false;
+    if (commit(input.valueAsNumber) === false) paint(reported);
+  });
+  return (value, disabled, label) => {
+    reported = value;
+    input.disabled = disabled;
+    input.setAttribute("aria-label", label);
+    if (disabled) editing = changed = false;
+    if (!editing) paint(value);
+  };
+}

@@ -14,7 +14,7 @@ export const equipmentLabels = {
 const choice = (value,fr,en) => [value,fr,en];
 const opt = (...values) => values.map(v=>Array.isArray(v)?choice(...v):choice(v,v,v));
 export const equipmentChoices = {
-  media_layout: opt(['classic','Classique','Classic'],['aligned','Aligné','Aligned'],['expanded','Étendu','Expanded']),
+  media_layout: opt(['classic','Classique','Classic'],['aligned','Aligné','Aligned'],['adaptive','Adaptatif','Adaptive'],['expanded','Étendu','Expanded']),
   brightness_style: opt(['solid','Barre pleine','Filled bar'],['graduated','Réglette graduée','Graduated ruler']),
   mode: opt(['light','Lumière','Light'],['brightness','Luminosité','Brightness'],['scene','Scène','Scene'],['scene_grid','Grille de scènes à pastilles','Scene swatch grid'],['animation','Animation','Animation']),
 };
@@ -22,7 +22,7 @@ export function equipmentFields(kind, config) {
   switch(kind) {
     case 'room': return ['room_control_columns'];
     case 'panel':
-      if (config.entity?.startsWith('media_player.')) return config.media_layout === 'aligned' ? ['media_layout','media_progress'] : ['media_layout'];
+      if (config.entity?.startsWith('media_player.')) return ['aligned','adaptive'].includes(config.media_layout) ? ['media_layout','media_progress'] : ['media_layout'];
       return [['variant',opt(['classic','Classique','Classic'],['strip','Bandeau','Strip'],
         ['room_header','En-tête de pièce','Room header'])],'information'];
     case 'header': return [['variant',opt(['page','Page','Page'],['section','Section','Section'])]];
