@@ -25,6 +25,13 @@ test('an unrelated form edit retains advanced settings, actions, and unknown con
   assert.equal(editField({alert_manager:false},'alert_badge',true).alert_manager,undefined);
 });
 
+test('graduations can be switched on and off without changing the configured range', () => {
+  const range = {entity:'input_text.energy',min:5,max:80,step:5,end_value:'Full',color:'{{ accent }}'};
+  const graduated = editField(range,'graduated',true);
+  assert.deepEqual(graduated,{...range,graduated:true});
+  assert.deepEqual(editField(graduated,'graduated',false),range);
+});
+
 test('visibility presets write real dashboard conditions and leave unrelated options intact', () => {
   const item = {entity:'switch.test',control:'power',visibility:[{condition:'numeric_state',above:2}]};
   const renamed = editField(item,'name','Device');

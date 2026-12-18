@@ -1,6 +1,24 @@
 import {node, text} from './card-dom.js';
 import {numericValue, resolveAccent} from './appearance.js';
 import {runAction} from './common.js';
+import {mountGraduatedRuler} from './graduated-ruler.js';
+
+// Keep the native step for commands, even when the scale is too dense to draw every stop.
+function rangeRuler(wrap, {min, max, step = 1, end_value}) {
+  const limit = end_value == null ? max : max + step;
+  const steps = (limit - min) / step;
+  const intervals = Number.isInteger(steps) && steps > 0 && steps <= 40 ? steps : 20;
+  const spacing = (limit - min) / intervals;
+  const every = Math.max(1, Math.round(intervals / 4));
+  // Align the main marks on round values even if the first stop is not zero.
+  const offset = Math.round(min / spacing);
+  return mountGraduatedRuler(wrap, {intervals, labels(index) {
+    if (index === 0) return min;
+    if (index === intervals) return end_value ?? max;
+    if ((index + offset) % every) return null;
+    return Number((min + index * spacing).toPrecision(12));
+  }});
+}
 
 // Writes go through the same HA action and PIN handling as other controls.
 // The entity's reported state is authoritative, including off-step values.
@@ -8,7 +26,9 @@ export function mountRange(card, config, host) {
   const {entity, min, max, step = 1, end_value, unit = ''} = config;
   const wrap = node('div','range',card);
   const output = node('output','range-value',wrap);
-  const input = node('input','range-input',wrap);
+  const ruler = config.graduated === true ? rangeRuler(wrap,config) : null;
+  wrap.classList.toggle('graduated',!!ruler);
+  const input = ruler?.input ?? node('input','range-input',wrap);
   const error = node('span','range-error',wrap);
   error.hidden = true;
   error.setAttribute('role','alert');
@@ -19,9 +39,12 @@ export function mountRange(card, config, host) {
   let hass, pending, editing = false, timer;
   function paint(value) {
     const label = value == null ? '—' : value === end_value ? end_value : [value,unit].filter(v => v !== '').join(' ');
-    wrap.style.setProperty('--range-fill',((Number(input.value)-min)/(Number(input.max)-min)*100)+'%');
     text(output,label);
-    input.setAttribute('aria-valuetext',label);
+    if (ruler) ruler.paint(input.valueAsNumber,label,true);
+    else {
+      wrap.style.setProperty('--range-fill',((Number(input.value)-min)/(Number(input.max)-min)*100)+'%');
+      input.setAttribute('aria-valuetext',label);
+    }
   }
   const domain = entity.split('.')[0];
   const matches = (chosen, reported) => domain === 'input_text'

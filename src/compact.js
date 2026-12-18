@@ -7,6 +7,7 @@ import { stateParts, readSecondary, subButtonReading } from './value.js';
 import { controlKind, mountControls } from './compact-controls.js';
 import { mountRange } from './range.js';
 import { compactStyles } from './compact-styles.js';
+import { graduatedSliderStyles } from './graduated-tile-styles.js';
 import { matchesVisibility } from './visibility.js';
 
 const views = new WeakMap();
@@ -179,7 +180,8 @@ function layoutChanged(before, after) {
 }
 
 function mount(root, config, rawConfig) {
-  const style = node('style'); style.textContent = compactStyles;
+  const style = node('style');
+  style.textContent = compactStyles + (config.range?.graduated === true ? graduatedSliderStyles : '');
   const card = node('ha-card');
   const metricsMode = config.compact_mode === 'metrics';
   card.classList.toggle('compact-metrics',metricsMode);

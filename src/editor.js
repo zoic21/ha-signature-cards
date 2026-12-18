@@ -159,7 +159,7 @@ export function editField(config, key, value) {
     case 'title_size': assign(next,key,value === 'large' ? value : undefined); break;
     case 'value_alignment': assign(next,key,value === 'right' ? value : undefined); break;
     case 'icon_position': assign(next,key,value === 'bottom_right' ? value : undefined); break;
-    case 'compact_header': assign(next,key,value === true ? true : undefined); break;
+    case 'graduated': case 'compact_header': assign(next,key,value === true ? true : undefined); break;
     case 'subtitle_position': assign(next,key,value === 'inline' ? value : undefined); break;
     case 'controls': assign(next,key,value === 'auto' ? undefined : value === 'none' ? false : value); break;
     case 'square_mode': assign(next, 'controls', value === 'measure' ? 'measure' : undefined); break;
