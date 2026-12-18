@@ -33,14 +33,15 @@ export const adaptiveMediaStyles = () => graduatedSliderStyles + `
 .media-volume output {font-size:var(--signature-caption-font-size,12px);text-align:end;min-width:35px;margin-inline-end:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media (forced-colors:none) { .media-volume .ruler:disabled {opacity:0} }
 
-/* Idle players share the same right edge and transport targets. */
-.panel.media.adaptive.media-idle {--art:52px;padding-block:9px;column-gap:6px}
-.media-idle .body {grid-area:1/1;min-height:52px;grid-template-columns:auto minmax(0,1fr);gap:1px 9px}
+/* Match the Compact row and its 36px icon column without moving the transport buttons. */
+.panel.media.adaptive.media-idle {--art:44px;min-height:56px;padding-block:5px;padding-inline-start:9px;column-gap:6px}
+.media-idle .body {grid-area:1/1;min-height:44px;grid-template-columns:36px minmax(0,1fr);gap:0 10px}
 .media-idle .body:not(.has-art) {grid-template-columns:minmax(0,1fr)}
 .media-idle .body.has-art :is(.header,.metrics) {grid-column:2}
 .media-idle .art {grid-column:1}
-.media-idle .header {container-type:inline-size}
-.media-idle .name {font-size:var(--signature-value-unit-font-size,16px);line-height:1.25;letter-spacing:-.42px;color:var(--ink)}
+.media-idle .header {container-type:inline-size;align-self:end}
+.panel.media-idle .metrics {align-self:start}
+.media-idle .name {font-size:var(--signature-name-font-size,14px);line-height:1.35;letter-spacing:-.2px;color:var(--ink)}
 @container(max-width:102px) {
   .media-idle .name {font-size:clamp(12px,15cqw,14px)}
 }
@@ -52,20 +53,18 @@ export const adaptiveMediaStyles = () => graduatedSliderStyles + `
 .panel.media.adaptive.media-idle:has(.media-volume:not([hidden])) {padding-bottom:4px}
 @container(max-width:365px) {
   .panel.media.adaptive {--art:50px;--key:34px;--space:3px;padding-inline:9px}
-  .panel.media.adaptive.media-idle {--art:46px}
-  .media-idle .body {column-gap:7px}
   .media-idle .metric .number {font-size:12px}
   .adaptive:not(.media-idle) .media-volume output {display:none}
 }
 @container(max-width:332px) {
   .panel.media.adaptive {--key:32px}
-  .panel.media.adaptive.media-idle {--art:40px;column-gap:4px}
-  .media-idle .body {column-gap:6px}
+  .panel.media.adaptive.media-idle {column-gap:4px}
   .media-idle .metric .number {font-size:11.5px;letter-spacing:-.32px}
   .media-volume>ha-icon,.media-volume button:first-child {width:27px}
 }
 @container(max-width:295px) {
   .panel.media.adaptive {--key:30px;--space:2px;padding-inline:7px}
-  .panel.media.adaptive.media-idle {--art:35px}
+  .panel.media.adaptive.media-idle {--art:35px;padding-inline-start:7px}
+  .media-idle .body.has-art {grid-template-columns:35px minmax(0,1fr);column-gap:6px}
 }
 `;

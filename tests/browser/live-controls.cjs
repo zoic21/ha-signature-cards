@@ -1686,7 +1686,7 @@ test('adaptive media keeps playback and pause aligned, with a collapsible volume
     return {height:box(root.querySelector('ha-card')).height,
       keys:buttons.map(b=>[box(b).x,box(b).width,getComputedStyle(b).backgroundColor])};
   });
-  for (const width of [296,320,390,500]) {
+  for (const width of [280,296,320,350,390,500]) {
     await page.locator('main').evaluate((el,w)=>el.style.width=w+'px',width);
     await page.evaluate(()=>window.report('playing'));
     const active=await layout();
@@ -1699,8 +1699,17 @@ test('adaptive media keeps playback and pause aligned, with a collapsible volume
     await page.evaluate(()=>window.report('paused'));
     assert.deepEqual(await layout(),active);
     assert.equal(await keys.getByRole('button',{name:'Lecture'}).count(),1);
+    await page.evaluate(()=>window.report('buffering'));
+    assert.deepEqual(await layout(),active);
     await page.evaluate(()=>window.report('idle',{source:'Podcasts'}));
-    assert.deepEqual(await layout(),{...active,height:72});
+    assert.deepEqual(await layout(),{...active,height:56});
+    const idle = await card.evaluate(el => {
+      const box = selector => el.shadowRoot.querySelector(selector).getBoundingClientRect();
+      const name = box('.name'), state = box('.number'), panel = box('ha-card');
+      return {offset:name.left-panel.left, gap:state.top-name.bottom, bottom:panel.bottom-state.bottom};
+    });
+    if (width >= 296) assert.equal(idle.offset,56);
+    assert.ok(idle.gap >= 0 && idle.bottom >= 5);
     assert.equal(await card.locator('.art img').getAttribute('src'),'https://example.invalid/speaker.png');
     assert.equal(await volume.count(),0);
     assert.equal(await card.locator('.progress').isVisible(),false);
@@ -1708,12 +1717,13 @@ test('adaptive media keeps playback and pause aligned, with a collapsible volume
   }
   await card.locator('.volume-toggle').click();
   assert.ok(await volume.isVisible());
+  assert.ok((await layout()).height > 56);
   assert.equal(await page.evaluate(()=>window.commands.length),0);
   await volume.press('ArrowRight');
   await page.evaluate(()=>window.report('idle',{volume_level:.39}));
   assert.equal(await volume.inputValue(),'39');
   await volume.press('Escape');
-  assert.equal((await layout()).height,72);
+  assert.equal((await layout()).height,56);
   await keys.getByRole('button',{name:'Lecture'}).click();
   await page.evaluate(()=>window.report('playing'));
   await keys.getByRole('button',{name:'Pause'}).click();
