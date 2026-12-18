@@ -11,6 +11,7 @@ import {matchesVisibility} from './visibility.js';
 import {stateParts, readSecondary, subButtonReading} from './value.js';
 import {dayStart, getDailyChanges, statisticResult, statisticSpec} from './panel-statistics.js';
 import {tileStyles} from './tiles-style.js';
+import {adaptiveMediaStyles} from './adaptive-media-styles.js';
 
 const views = new WeakMap();
 const emphasis = /\*\*(.+?)\*\*/g;
@@ -81,7 +82,9 @@ export function mediaReading(hass, config) {
   const active = ['playing','paused','buffering'].includes(state?.state)
     || (state?.state === 'on' && a.media_title && a.media_title !== a.source);
   const title = config.state ?? (active && (a.media_title || a.app_name) || formatState(hass,config.entity));
-  const extras = [active && (a.media_artist || a.media_series_title), a.source, readSecondary(hass, config.secondary, config.entity).text];
+  const extras = [active && (a.media_artist || a.media_series_title),
+    active && config.media_layout === 'adaptive' && a.media_album_name,
+    a.source, readSecondary(hass, config.secondary, config.entity).text];
   const seen = new Set([String(title).trim().toLowerCase()]);
   const detail = extras.flatMap(value => value ? String(value).split('·') : []).map(s => s.trim()).filter(s => {
     const key = s.toLowerCase();
@@ -103,7 +106,7 @@ function createView(root) {
   const badges = elt('div','badges',header), alert = elt('div','alert',body);
   const footer = elt('div','footer',card), commands = elt('div','commands',footer), native = elt('div','native',footer);
   const progress = elt('div','progress',card), elapsed = elt('span','elapsed',progress), bar = elt('progress','',progress), total = elt('span','total',progress);
-  const v = {root,card,surface,body,header,glyph,headingText,name,subtitle,titleDetail,metrics,detail,artwork,artInner,artButton,badges,alert,
+  const v = {root,style,card,surface,body,header,glyph,headingText,name,subtitle,titleDetail,metrics,detail,artwork,artInner,artButton,badges,alert,
     footer,commands,native,progress,elapsed,bar,total,rows:new Map(),subs:new Map()};
   root.replaceChildren(style,card); views.set(root,v); return v;
 }
@@ -384,18 +387,24 @@ function updateButtons(v, buttons, where) {
 }
 function updateNative(v, media) {
   const c = v.config;
-  const key = media ? JSON.stringify([c.entity,c.hide]) : '';
+  const adaptive = media && c.media_layout === 'adaptive';
+  const key = media ? JSON.stringify([c.entity,c.hide,adaptive]) : '';
+  const options = {entity:c.entity,controls:'media',hide:c.hide,adaptiveMedia:adaptive,mediaActive:v.mediaActive};
   if (v.controlKey !== key) {
     v.nativeControls?.dispose(); v.nativeControls = null;
     v.native.replaceChildren(); v.controlKey = key;
-    if (media) v.nativeControls = mountControls(v.native,{entity:c.entity,controls:'media',hide:c.hide},v.root.host);
+    if (adaptive && !v.hasMediaStyles) {
+      v.style.textContent += adaptiveMediaStyles();
+      v.hasMediaStyles = true;
+    }
+    if (media) v.nativeControls = mountControls(v.native,options,v.root.host);
   }
-  v.nativeControls?.update(v.hass);
+  v.nativeControls?.update(v.hass,options);
   if (!media) v.native.hidden = true;
 }
 function progress(v, media) {
   const c = v.config;
-  const canPlay = media && c.media_layout === 'aligned' && c.media_progress === true && v.mediaActive;
+  const canPlay = media && ['aligned','adaptive'].includes(c.media_layout) && c.media_progress === true && v.mediaActive;
   const playback = canPlay ? mediaPosition(v.hass.states[c.entity]) : null;
   const pos = playback?.duration != null ? playback : null;
   const value = !media ? numericValue(c.progress?.value) : null;
@@ -456,19 +465,22 @@ export function renderPanel(root, config, hass) {
   let artOptions = config;
   let metricItems;
   if (media) {
-    const mode = ['expanded','aligned'].includes(config.media_layout) ? config.media_layout : 'classic';
+    const mode = ['expanded','aligned','adaptive'].includes(config.media_layout) ? config.media_layout : 'classic';
     v.card.classList.add(mode);
     const info = mediaReading(hass,config);
     v.mediaActive = info.active;
+    const compact = mode === 'adaptive' && !info.active;
+    v.card.classList.toggle('media-idle',compact);
     const picture = hass.states[config.entity]?.attributes.entity_picture;
     const usePicture = mode === 'classic' || info.active;
     if (!usePicture) artOptions = {...config,icon:'mdi:speaker',illustration:{...(typeof config.illustration === 'object' ? config.illustration : {image:config.illustration || config.image}),media_artwork:false}};
     else if (mode === 'expanded') artOptions = {...config,illustration:{...(typeof config.illustration === 'object' ? config.illustration : {image:config.illustration || config.image}),media_artwork:true}};
     const source = usePicture && artOptions.illustration?.media_artwork === true && typeof picture === 'string' && /^(?:\/(?!\/)|https?:\/\/)/i.test(picture)
       && !/[\x00-\x1f\x7f]/.test(picture) ? picture : '';
-    v.card.classList.toggle('art-tint',!!source);
+    v.card.classList.toggle('art-tint',!!source && mode !== 'adaptive');
     v.card.style.setProperty('--media-image',source ? 'url(' + JSON.stringify(source) + ')' : 'none');
-    metricItems = [{entity:config.entity,state:info.title,secondary:info.detail,tap_action:config.value_tap_action,slot:1}];
+    const title = compact ? [info.title || formatState(hass,config.entity),info.detail].filter(Boolean).join(' · ') : info.title;
+    metricItems = [{entity:config.entity,state:title,secondary:compact ? '' : info.detail,tap_action:config.value_tap_action,slot:1}];
   } else metricItems = panelMetrics(config,hass);
   const wanted = !!(artOptions.illustration || artOptions.image);
   scaledArt(v,artOptions,variant !== 'strip' && wanted);

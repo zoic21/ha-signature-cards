@@ -34,7 +34,12 @@ test('panel preserves original column numbers while hiding disabled metrics and 
 test('media metadata deduplicates titles, artist and detail while detecting unavailable stale artwork', () => {
   const context = {...hass,states:{'media_player.tv':{state:'playing',attributes:{media_title:'Concert',media_artist:'Concert',source:'TV'}}}};
   const config = {entity:'media_player.tv',secondary:'TV · Salon'};
+  context.states['media_player.tv'].attributes.media_album_name = 'En public';
   assert.deepEqual(mediaReading(context,config),{active:true,title:'Concert',detail:'TV · Salon'});
+  const adaptive = {...config,media_layout:'adaptive',secondary:'En public · TV · Salon'};
+  assert.deepEqual(mediaReading(context,adaptive),{active:true,title:'Concert',detail:'En public · TV · Salon'});
+  context.states['media_player.tv'].state = 'idle';
+  assert.equal(mediaReading(context,{...config,media_layout:'adaptive'}).detail,'TV · Salon');
   context.states['media_player.tv'].state = 'off';
   assert.equal(mediaReading(context,config).active,false);
 });

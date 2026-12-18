@@ -351,13 +351,15 @@ Choisissez **Sur la même ligne** (`subtitle_position: inline`) pour afficher ce
 
 Pour plusieurs mesures, configurez l’entité principale et jusqu’à deux entrées supplémentaires dans `information`. Chaque entrée accepte par exemple `entity`, `name`, `unit` ou `tap_action`. Chaque mesure utilise la précision d’affichage de son entité dans Home Assistant. Pour un cumul Recorder avec plusieurs sources ou une conversion, la carte affiche au plus deux décimales. `show_state: false` masque la mesure principale. Le style par défaut est **Classique** (`classic`). Sélectionnez **Bandeau** (`strip`) pour la présentation en bandeau. Une mesure peut aussi lire les variations cumulées du jour via `statistics.statistic_ids` et soustraire des compteurs via `subtract_statistic_ids`. Utilisez des compteurs que Recorder suit dans une même unité.
 
-Avec un `media_player`, choisissez `media_layout: classic`, `aligned` ou `expanded`. La disposition alignée peut ajouter la position et la durée transmises par l’appareil avec `media_progress: true`. La pochette suit `entity_picture` si la source en fournit une. Les commandes dépendent des capacités déclarées par le lecteur.
+Avec un `media_player`, choisissez `media_layout: classic`, `aligned`, `adaptive` ou `expanded`. Les dispositions **Aligné** et **Adaptatif** affichent la progression avec `media_progress: true` lorsque le lecteur transmet la position et la durée. La pochette suit `entity_picture` si la source en fournit une. Les commandes dépendent des capacités déclarées par le lecteur et des options `hide`.
+
+En mode **Adaptatif**, le lecteur conserve le titre, la pochette et les commandes de volume pendant la lecture et la pause. Au repos, il reprend l’illustration de l’appareil et regroupe le nom, l’état et les commandes sur une ligne. Touchez le haut-parleur pour afficher ou masquer le réglage du volume. La touche Échap le referme aussi. Si l’appareil ne permet que le réglage par pas, les boutons − et + remplacent la réglette.
 
 ```yaml
 type: custom:signature-panel
 entity: media_player.lab_stream
 name: Apple TV Salon
-media_layout: aligned
+media_layout: adaptive
 media_progress: true
 illustration:
   media_artwork: true

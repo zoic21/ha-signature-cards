@@ -84,6 +84,7 @@ test('equipment forms show controls used by the selected presentation', async ()
   assert.deepEqual(variants.map(([value]) => value),['classic','strip','room_header']);
   assert.deepEqual(keys('panel',{entity:'media_player.tv'}),['media_layout']);
   assert.deepEqual(keys('panel',{entity:'media_player.tv',media_layout:'aligned'}),['media_layout','media_progress']);
+  assert.deepEqual(keys('panel',{entity:'media_player.tv',media_layout:'adaptive'}),['media_layout','media_progress']);
 });
 
 test('only classic measurement panels offer the adaptive title size', async () => {

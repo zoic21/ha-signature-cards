@@ -12,7 +12,7 @@ import { applyAlertTint } from "./alerts.js";
 import { renderCompact, disposeCompact } from "./compact.js";
 import { compactStyles } from "./compact-styles.js";
 import { applyIconContrast, lightRgb, resolveAccent, supportsLightColor } from "./appearance.js";
-import { mountGraduatedRuler } from "./graduated-ruler.js";
+import { bindRuler, mountGraduatedRuler } from "./graduated-ruler.js";
 import { graduatedSliderStyles } from "./graduated-tile-styles.js";
 const views = new WeakMap();
 const more = { action: "more-info" };
@@ -296,41 +296,12 @@ function sceneGrid(view, host, config, hass) {
     }, hass);
   });
 }
-// A bridge update can arrive mid-gesture. Keep each slider's draft independent.
 function bindLightSlider(view, host, input, paint, makeAction) {
-  let editing = false, changed = false, reported;
-  const reset = () => {
-    if (!editing) return;
-    editing = false;
-    changed = false;
-    paint(reported);
-  };
-  input.addEventListener("pointerdown", () => { editing = true; changed = false; });
-  input.addEventListener("pointercancel", reset);
-  input.addEventListener("blur", reset);
-  input.addEventListener("pointerup", () => { editing = false; });
-  input.addEventListener("input", () => {
-    if (input.disabled) return;
-    editing = true;
-    changed = true;
-    paint(input.valueAsNumber, true);
-  });
-  input.addEventListener("change", () => {
-    editing = false;
-    // A vertical scroll can trigger a final native change after pointercancel.
-    if (input.disabled || !changed) return;
-    changed = false;
+  return bindRuler(input, paint, value => {
     const id = view.config.entity;
-    const action = makeAction(id, input.valueAsNumber);
-    if (!action || runAction(view.hass, host, id, action, input) === false) paint(reported);
+    const action = makeAction(id, value);
+    return action ? runAction(view.hass, host, id, action, input) : false;
   });
-  return (value, disabled, label) => {
-    reported = value;
-    input.disabled = disabled;
-    input.setAttribute("aria-label", label);
-    if (disabled) editing = changed = false;
-    if (!editing) paint(value);
-  };
 }
 
 export function hasHueSlider(config, entity) {

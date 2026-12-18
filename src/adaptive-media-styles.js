@@ -1,0 +1,71 @@
+import {graduatedSliderStyles} from './graduated-tile-styles.js';
+
+export const adaptiveMediaStyles = () => graduatedSliderStyles + `
+.panel.media.adaptive {
+  --art:56px;--key:36px;--space:5px;--tone:var(--accent);
+  grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto;
+  min-height:0;padding:9px 11px 3px;gap:0 8px;align-items:center;
+}
+.adaptive .body {
+  grid-area:1/1/2/-1;min-height:56px;grid-template-rows:auto auto;gap:2px 11px;align-content:center;
+}
+.adaptive .name {font-size:var(--signature-caption-font-size,12px);color:var(--muted);line-height:16px;letter-spacing:-.08px}
+.adaptive .art {grid-row:1/3;border-radius:11px}
+.adaptive .art-inner {display:grid;place-items:center;--mdc-icon-size:32px}
+.adaptive .metric .number {font-size:var(--signature-value-unit-font-size,16px);line-height:1.25;letter-spacing:-.42px}
+.adaptive .metric .detail {line-height:max(16px,1.2em);letter-spacing:-.16px;margin-top:2px}
+.adaptive .progress {grid-area:2/1/3/-1;gap:9px;min-height:16px;padding-top:4px;line-height:12px;font-variant-numeric:tabular-nums}
+.adaptive .footer,.adaptive .native {display:contents}
+.adaptive .commands {grid-area:4/1/5/-1;flex-wrap:wrap}
+.media-keys,.media-volume {display:flex;align-items:center;gap:var(--space);min-width:0;min-height:40px}
+.media-keys {grid-area:3/2;justify-content:end}
+.media-keys button {width:var(--key);height:var(--key);border-radius:calc(var(--key) / 3);color:var(--muted);--mdc-icon-size:20px}
+.media-keys .playback,.media-keys .volume-toggle[aria-expanded=true] {
+  --mdc-icon-size:22px;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface))
+}
+.media-volume {grid-area:3/1;color:var(--muted);--mdc-icon-size:20px;gap:4px}
+.media-volume>ha-icon,.media-volume button:first-child {width:32px;min-width:0;margin-inline-start:-4px;flex:none;display:grid;place-items:center;background:transparent}
+.media-volume.graduated .scale {margin:0;flex:1;min-width:0;--knob:24px;height:40px}
+.media-volume.graduated .mark {height:8px}
+.media-volume.graduated .mark[data-major] {height:14px}
+.media-volume.graduated .knob {box-shadow:0 2px 5px rgb(0 0 0 / .17)}
+.media-volume .scale input.ruler {width:100%;min-width:0}
+.media-volume output {font-size:var(--signature-caption-font-size,12px);text-align:end;min-width:35px;margin-inline-end:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media (forced-colors:none) { .media-volume .ruler:disabled {opacity:0} }
+
+/* Idle players share the same right edge and transport targets. */
+.panel.media.adaptive.media-idle {--art:52px;padding-block:9px;column-gap:6px}
+.media-idle .body {grid-area:1/1;min-height:52px;grid-template-columns:auto minmax(0,1fr);gap:1px 9px}
+.media-idle .body:not(.has-art) {grid-template-columns:minmax(0,1fr)}
+.media-idle .body.has-art :is(.header,.metrics) {grid-column:2}
+.media-idle .art {grid-column:1}
+.media-idle .header {container-type:inline-size}
+.media-idle .name {font-size:var(--signature-value-unit-font-size,16px);line-height:1.25;letter-spacing:-.42px;color:var(--ink)}
+@container(max-width:102px) {
+  .media-idle .name {font-size:clamp(12px,15cqw,14px)}
+}
+.media-idle .metric .number {font-size:var(--signature-secondary-font-size,13px);line-height:1.25;letter-spacing:-.16px;color:var(--muted);font-weight:400}
+.media-idle .media-keys {grid-area:1/2}
+.media-idle .media-volume {grid-area:2/1/3/-1;margin-top:4px;gap:7px}
+.media-idle .media-volume .scale {--knob:26px}
+.media-idle .media-volume output {margin:0}
+.panel.media.adaptive.media-idle:has(.media-volume:not([hidden])) {padding-bottom:4px}
+@container(max-width:365px) {
+  .panel.media.adaptive {--art:50px;--key:34px;--space:3px;padding-inline:9px}
+  .panel.media.adaptive.media-idle {--art:46px}
+  .media-idle .body {column-gap:7px}
+  .media-idle .metric .number {font-size:12px}
+  .adaptive:not(.media-idle) .media-volume output {display:none}
+}
+@container(max-width:332px) {
+  .panel.media.adaptive {--key:32px}
+  .panel.media.adaptive.media-idle {--art:40px;column-gap:4px}
+  .media-idle .body {column-gap:6px}
+  .media-idle .metric .number {font-size:11.5px;letter-spacing:-.32px}
+  .media-volume>ha-icon,.media-volume button:first-child {width:27px}
+}
+@container(max-width:295px) {
+  .panel.media.adaptive {--key:30px;--space:2px;padding-inline:7px}
+  .panel.media.adaptive.media-idle {--art:35px}
+}
+`;

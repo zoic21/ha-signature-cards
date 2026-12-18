@@ -1662,3 +1662,108 @@ test('an unavailable Compact switch keeps more-info available and recovers when 
   await page.clock.fastForward(600);
   assert.deepEqual(await page.evaluate(() => window.commands.map(action => action.action)),['more-info','toggle']);
 });
+
+test('adaptive media keeps playback and pause aligned, with a collapsible volume at rest', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  await page.route('https://example.invalid/**', route => route.fulfill({
+    contentType:'image/svg+xml', body:'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"/>'
+  }));
+  const card = page.locator('signature-panel');
+  const volume = card.getByRole('slider');
+  const keys = card.locator('.media-keys');
+  await page.evaluate(() => {
+    const entity = 'media_player.lounge';
+    window.mount({type:'custom:signature-panel',name:'Émilie',entity,media_layout:'adaptive',media_progress:true,
+      illustration:{image:'https://example.invalid/speaker.png',media_artwork:true},hide:{power_button:true}});
+    window.report = (state,extra={}) => window.state(entity,state,{supported_features:1|4|8|16|32|128|256|16384,
+      media_title:'Midnight Coda',media_artist:'Ola Gjeilo',media_album_name:'Winter Songs',media_duration:222,
+      media_position:84,volume_level:.38,entity_picture:'https://example.invalid/cover.png',...extra});
+    window.report('playing');
+  });
+  const layout = () => card.evaluate(el => {
+    const root=el.shadowRoot, box=node=>node.getBoundingClientRect();
+    const buttons = [...root.querySelectorAll('.media-keys .control')].filter(el=>!el.hidden);
+    return {height:box(root.querySelector('ha-card')).height,
+      keys:buttons.map(b=>[box(b).x,box(b).width,getComputedStyle(b).backgroundColor])};
+  });
+  for (const width of [296,320,390,500]) {
+    await page.locator('main').evaluate((el,w)=>el.style.width=w+'px',width);
+    await page.evaluate(()=>window.report('playing'));
+    const active=await layout();
+    assert.equal(active.height,126);
+    assert.equal(active.keys.length,3);
+    assert.equal(await card.locator('.elapsed').textContent(),'1:24');
+    assert.equal(await card.locator('.metric .detail').textContent(),'Ola Gjeilo · Winter Songs');
+    assert.equal(await volume.inputValue(),'38');
+    assert.equal(await card.locator('.art img').getAttribute('src'),'https://example.invalid/cover.png');
+    await page.evaluate(()=>window.report('paused'));
+    assert.deepEqual(await layout(),active);
+    assert.equal(await keys.getByRole('button',{name:'Lecture'}).count(),1);
+    await page.evaluate(()=>window.report('idle',{source:'Podcasts'}));
+    assert.deepEqual(await layout(),{...active,height:72});
+    assert.equal(await card.locator('.art img').getAttribute('src'),'https://example.invalid/speaker.png');
+    assert.equal(await volume.count(),0);
+    assert.equal(await card.locator('.progress').isVisible(),false);
+    assert.equal(await card.locator('.number').textContent(),'idle · Podcasts');
+  }
+  await card.locator('.volume-toggle').click();
+  assert.ok(await volume.isVisible());
+  assert.equal(await page.evaluate(()=>window.commands.length),0);
+  await volume.press('ArrowRight');
+  await page.evaluate(()=>window.report('idle',{volume_level:.39}));
+  assert.equal(await volume.inputValue(),'39');
+  await volume.press('Escape');
+  assert.equal((await layout()).height,72);
+  await keys.getByRole('button',{name:'Lecture'}).click();
+  await page.evaluate(()=>window.report('playing'));
+  await keys.getByRole('button',{name:'Pause'}).click();
+  await card.getByRole('button',{name:'Couper le son'}).click();
+  await keys.getByRole('button',{name:'Suivant'}).click();
+  await keys.getByRole('button',{name:'Précédent'}).click();
+  const commands = await page.evaluate(()=>window.commands);
+  assert.deepEqual(commands.map(a=>a.perform_action),['volume_set','media_play','media_pause','volume_mute','media_next_track','media_previous_track'].map(s=>'media_player.'+s));
+  assert.equal(commands[0].data.volume_level,.39);
+  assert.equal(commands[3].data.is_volume_muted,true);
+  assert.ok(commands.every(action=>action.target.entity_id==='media_player.lounge'));
+});
+
+test('adaptive media respects device features, hidden controls and interrupted volume gestures', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  await page.evaluate(()=>{
+    const entity='media_player.lounge';
+    window.configure = (features,state='playing',hide={})=>{
+      window.mount({type:'custom:signature-panel',entity,media_layout:'adaptive',media_progress:true,hide});
+      window.state(entity,state,{supported_features:features,volume_level:.4});
+    };
+    window.configure(1|4|16|32);
+  });
+  const player=page.locator('signature-panel');
+  const input=player.getByRole('slider');
+  assert.ok(await input.isVisible());
+  assert.ok(!await player.locator('.progress').isVisible());
+  await input.evaluate(node=>{
+    node.dispatchEvent(new PointerEvent('pointerdown'));
+    node.value='65'; node.dispatchEvent(new Event('input'));
+    window.state('media_player.lounge','playing',{supported_features:1|4|16|32,volume_level:.42});
+  });
+  assert.equal(await input.inputValue(),'65');
+  await input.evaluate(node=>{
+    node.dispatchEvent(new PointerEvent('pointercancel'));
+    node.dispatchEvent(new Event('change'));
+  });
+  assert.equal(await input.inputValue(),'42');
+  assert.deepEqual(await page.evaluate(()=>window.commands),[]);
+  await page.evaluate(()=>window.configure(128|4|8,'off',{volume_button:true}));
+  assert.equal(await player.locator('.native button:visible').count(),1);
+  await player.getByRole('button',{name:'Marche / arrêt'}).click();
+  await page.evaluate(()=>window.configure(1024|8|4096));
+  await player.getByRole('button',{name:'Baisser le volume'}).click();
+  await player.getByRole('button',{name:'Monter le volume'}).click();
+  await player.getByRole('button',{name:'Arrêter'}).click();
+  assert.equal(await input.count(),0);
+  assert.deepEqual(await page.evaluate(()=>window.commands.map(a=>a.perform_action)),
+    ['turn_on','volume_down','volume_up','media_stop'].map(s=>'media_player.'+s));
+  await page.evaluate(()=>window.configure(16384|4,'unavailable'));
+  assert.ok(await player.locator('.playback').isDisabled());
+  assert.ok(await player.locator('.volume-toggle').isDisabled());
+});

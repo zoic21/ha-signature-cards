@@ -1,4 +1,5 @@
 import {formatMeasurement, numberFormatter} from './number-format.js';
+import {mountAdaptiveMedia} from './adaptive-media.js';
 import {isMediaPlaying} from './media-time.js';
 import {entitySelect} from './entity-select.js';
 import { createIcon, runAction } from './common.js';
@@ -78,9 +79,9 @@ export function mountControls(parent, config, host) {
   const refreshers = [];
   let hass, entity, unavailable, pending, slots;
   const details = () => runAction(hass, host, entityId, { action: 'more-info' });
-  const call = (service, data = {}) => runAction(hass, host, entityId, {
+  const call = (service, data = {}, origin) => runAction(hass, host, entityId, {
     action: 'perform-action', perform_action: `${domain}.${service}`, target: { entity_id: entityId }, data,
-  });
+  }, origin);
   const refresh = (next, options = config) => {
     config = options;
     hass = next; entity = hass.states?.[entityId];
@@ -152,9 +153,9 @@ export function mountControls(parent, config, host) {
     const playing = () => isMediaPlaying(entity?.state);
     const off = () => ['off','standby'].includes(entity?.state);
     const power = () => off() ? 'turn_on' : 'turn_off';
-    tool('mdi:power','Marche / arrêt','Power',() => call(power()),null,() => !config.hide?.power_button && hasFeature(entity,off() ? 128 : 256));
-    tool('mdi:skip-previous','Précédent','Previous',() => call('media_previous_track'),() => !off(),() => !config.hide?.previous_button && hasFeature(entity,16));
-    tool('mdi:skip-next','Suivant','Next',() => call('media_next_track'),() => !off(),() => !config.hide?.next_button && hasFeature(entity,32));
+    const powerButton = tool('mdi:power','Marche / arrêt','Power',() => call(power()),null,() => !config.hide?.power_button && hasFeature(entity,off() ? 128 : 256));
+    const previous = tool('mdi:skip-previous','Précédent','Previous',() => call('media_previous_track'),() => !off(),() => !config.hide?.previous_button && hasFeature(entity,16));
+    const next = tool('mdi:skip-next','Suivant','Next',() => call('media_next_track'),() => !off(),() => !config.hide?.next_button && hasFeature(entity,32));
     const playbackService = () => playing() ? (hasFeature(entity,1) ? 'media_pause' : 'media_stop') : 'media_play';
     const play = tool('mdi:play','Lecture','Play',() => call(playbackService()),() => !off(),() => !config.hide?.play_pause_button && hasFeature(entity,playing() ? 1 | 4096 : 16384));
     refreshers.push(() => {
@@ -172,21 +173,31 @@ export function mountControls(parent, config, host) {
       if (muted) named(mute,label(hass,'Rétablir le son','Unmute'));
     });
     const stepVolume = () => !config.hide?.volume_button && hasFeature(entity,1024) && !hasFeature(entity,4);
-    tool('mdi:volume-minus','Baisser le volume','Volume down',() => call('volume_down'),() => !off(),stepVolume);
-    tool('mdi:volume-plus','Monter le volume','Volume up',() => call('volume_up'),() => !off(),stepVolume);
-    const volume = document.createElement('input');
-    volume.type = 'range'; volume.min = '0'; volume.max = '100'; volume.step = '1'; parent.append(volume);
-    volume.addEventListener('change',() => {
-      const sent = call('volume_set', {volume_level:Number(volume.value)/100});
-      if (sent === false) volume.value = String(Math.round((numericValue(entity?.attributes.volume_level) ?? 0)*100));
-    });
-    refreshers.push(() => {
-      const level = numericValue(entity?.attributes?.volume_level);
-      volume.hidden = config.hide?.volume_button === true || !hasFeature(entity,4);
-      volume.disabled = unavailable || off() || level === null;
-      if (!volume.matches(':active')) volume.value = String(Math.round((level ?? 0)*100));
-      named(volume,'Volume'); volume.setAttribute('aria-valuetext',`${volume.value} %`);
-    });
+    const down = tool('mdi:volume-minus','Baisser le volume','Volume down',() => call('volume_down'),() => !off(),stepVolume);
+    const up = tool('mdi:volume-plus','Monter le volume','Volume up',() => call('volume_up'),() => !off(),stepVolume);
+    if (config.adaptiveMedia) {
+      const adaptive = mountAdaptiveMedia(parent,{powerButton,previous,play,next,mute,down,up},call);
+      refreshers.push(() => adaptive.update({
+        active:config.mediaActive, disabled:unavailable || off(),
+        slider:!config.hide?.volume_button && hasFeature(entity,4),
+        level:numericValue(entity?.attributes?.volume_level),
+        translate:(fr,en) => label(hass,fr,en)
+      }));
+    } else {
+      const volume = document.createElement('input');
+      volume.type = 'range'; volume.min = '0'; volume.max = '100'; volume.step = '1'; parent.append(volume);
+      volume.addEventListener('change',() => {
+        const sent = call('volume_set', {volume_level:Number(volume.value)/100});
+        if (sent === false) volume.value = String(Math.round((numericValue(entity?.attributes.volume_level) ?? 0)*100));
+      });
+      refreshers.push(() => {
+        const level = numericValue(entity?.attributes?.volume_level);
+        volume.hidden = config.hide?.volume_button === true || !hasFeature(entity,4);
+        volume.disabled = unavailable || off() || level === null;
+        if (!volume.matches(':active')) volume.value = String(Math.round((level ?? 0)*100));
+        named(volume,'Volume'); volume.setAttribute('aria-valuetext',`${volume.value} %`);
+      });
+    }
   } else if (kind === 'select') {
     const select = entitySelect(host);
     parent.append(select.el);
