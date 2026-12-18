@@ -1860,3 +1860,89 @@ test('Compact dial and two active selectors share the full row with a secondary 
   assert.deepEqual(await page.evaluate(()=>window.commands.map(c=>[c.target.entity_id,c.data.option])),
     [['select.mode','Fast'],['input_select.priority','1']]);
 });
+
+test('TV keeps the station and transport in one row even with a duration', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  await page.route('https://example.invalid/**', route => route.fulfill({
+    contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36"/>'
+  }));
+  await page.evaluate(() => {
+    const entity='media_player.lounge';
+    window.mount({type:'custom:signature-panel',name:'Télévision',entity,media_layout:'tv',media_progress:true,
+      illustration:{image:'https://example.invalid/tv.png',media_artwork:true},secondary:'TV'});
+    window.report = state => window.state(entity,state,{supported_features:1|4|8|16|32|128|256|16384,
+      media_title:'BFM TV',source:'TV',media_duration:80,media_position:40,entity_picture:'https://example.invalid/channel.png'});
+    window.report('on');
+  });
+  const panel=page.locator('signature-panel');
+  for (const width of [280,320,390,500]) {
+    await page.locator('main').evaluate((el,w)=>el.style.width=w+'px',width);
+    for (const state of ['on','playing','paused','off']) {
+      await page.evaluate(s=>window.report(s),state);
+      const off=state==='off';
+      assert.equal(await panel.locator('.number').textContent(),off?'off':'BFM TV');
+      assert.equal(await panel.locator('.art img').getAttribute('src'),'https://example.invalid/'+(off?'tv':'channel')+'.png');
+      assert.equal(await panel.locator('ha-card').evaluate(el=>el.offsetHeight),56);
+      assert.equal(await panel.locator('.media-keys button:visible').count(),4);
+      assert.equal(await panel.locator('.media-volume:visible,.progress:visible').count(),0);
+    }
+  }
+  await panel.getByRole('button',{name:'Marche / arrêt'}).click();
+  await page.evaluate(()=>window.report('playing'));
+  await panel.getByRole('button',{name:'Pause'}).click();
+  await panel.getByRole('button',{name:'Suivant'}).click();
+  assert.deepEqual(await page.evaluate(()=>window.commands.map(a=>a.perform_action)),
+    ['media_player.turn_on','media_player.media_pause','media_player.media_next_track']);
+});
+
+test('amplifier keeps volume visible without playback, respects features and drops stale source on power off', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  await page.route('https://example.invalid/**', route => route.fulfill({
+    contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36"/>'
+  }));
+  await page.evaluate(() => {
+    const entity='media_player.lounge';
+    window.amp = hide=>window.mount({type:'custom:signature-panel',name:'Amplificateur',entity,media_layout:'amplifier',
+      media_short_name:'Ampli',media_progress:true,hide,illustration:{image:'https://example.invalid/amp.png',media_artwork:true}});
+    window.report = (state,features=4|8,volume_level=.32)=>window.state(entity,state,{
+      supported_features:features|1|16|32|128|256|16384,source:'TV Audio',volume_level,
+      entity_picture:'https://example.invalid/album.png',media_position:4,media_duration:30});
+    window.amp();
+  });
+  const panel=page.locator('signature-panel'),level=panel.getByRole('slider');
+  for (const width of [280,320,399,400,500]) {
+    await page.locator('main').evaluate((el,w)=>el.style.width=w+'px',width);
+    assert.equal(await panel.locator('.name:visible').textContent(),width<400?'Ampli':'Amplificateur');
+    for (const state of ['on','idle','playing','paused','standby','off','unknown','unavailable']) {
+      await page.evaluate(s=>window.report(s),state);
+      const on=['on','idle','playing','paused'].includes(state);
+      assert.equal(await level.isVisible(),on);
+      assert.equal(await panel.locator('.number').textContent(),on?'TV Audio':state);
+      assert.equal(await panel.locator('.media-keys button:visible').count(),1);
+      assert.equal(await panel.locator('.art img').getAttribute('src'),'https://example.invalid/amp.png');
+      assert.equal(await panel.locator('.progress').isVisible(),false);
+      assert.equal(await panel.locator('ha-card').evaluate(el=>el.offsetHeight),56);
+      if (on) {
+        const {x,y,width:w}=await level.boundingBox();
+        const key=await panel.locator('.media-keys').boundingBox();
+        assert.ok(w>60 && x+w<=key.x && Math.abs(y-key.y)<2);
+        assert.equal(await level.inputValue(),'32');
+      }
+    }
+  }
+  await page.evaluate(()=>window.report('idle'));
+  await level.press('ArrowRight');
+  await panel.getByRole('button',{name:'Couper le son'}).click();
+  await panel.getByRole('button',{name:'Marche / arrêt'}).click();
+  await page.evaluate(()=>window.report('on',1024|8));
+  await panel.getByRole('button',{name:'Monter le volume'}).click();
+  assert.equal(await level.count(),0);
+  await page.evaluate(()=>window.report('on',4,null));
+  assert.ok(await level.isDisabled());
+  await page.evaluate(()=>{window.amp({volume_button:true});window.report('on')});
+  assert.equal(await level.count(),0);
+  const actions=await page.evaluate(()=>window.commands);
+  assert.deepEqual(actions.map(a=>a.perform_action),['volume_set','volume_mute','turn_off','volume_up'].map(s=>'media_player.'+s));
+  assert.equal(actions[0].data.volume_level,.33);
+  assert.ok(actions.every(a=>a.target.entity_id==='media_player.lounge'));
+});

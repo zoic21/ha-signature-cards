@@ -44,6 +44,25 @@ test('media metadata deduplicates titles, artist and detail while detecting unav
   assert.equal(mediaReading(context,config).active,false);
 });
 
+test('one-row media separates the TV channel from the receiver source and clears stale metadata', () => {
+  const entity = 'media_player.lounge';
+  const read = (media_layout,state,attributes,extra={}) => mediaReading({states:{[entity]:{state,attributes}}},
+    {entity,media_layout,...extra});
+  const live = {media_title:'BFM TV',source:'TV',app_name:'Direct',media_artist:'Info'};
+  assert.deepEqual(read('tv','on',live,{secondary:'TV'}),{active:true,title:'BFM TV',detail:''});
+  assert.equal(read('tv','playing',{media_channel:'7',source:'TV'}).title,'7');
+  assert.equal(read('tv','on',{source:'HDMI 1'}).title,'HDMI 1');
+  assert.equal(read('tv','on',{}, {secondary:'Console'}).title,'Console');
+  assert.equal(read('amplifier','idle',{source:'TV Audio'}).active,true);
+  assert.equal(read('amplifier','playing',live).title,'TV');
+  assert.equal(read('amplifier','on',live,{state:'Entrée optique'}).title,'Entrée optique');
+  for (const mode of ['tv','amplifier']) {
+    for (const state of ['off','standby','unknown','unavailable']) {
+      assert.deepEqual(read(mode,state,live,{state:'TV Audio'}),{active:false,title:state,detail:''});
+    }
+  }
+});
+
 test('playback advances only while playing and never exceeds duration', () => {
   const attrs = {media_position:35, media_duration:120, media_position_updated_at:'2026-01-03T11:00:00Z'};
   const now=Date.parse('2026-01-03T11:00:20Z');

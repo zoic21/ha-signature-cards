@@ -77,7 +77,7 @@ test('secondary entity and text can be picked, edited or cleared without losing 
 });
 
 test('equipment forms show controls used by the selected presentation', async () => {
-  const { equipmentFields } = await import('../src/equipment-fields.js');
+  const { equipmentFields, equipmentChoices } = await import('../src/equipment-fields.js');
   const keys = (kind, config) => equipmentFields(kind, config).map(field=>Array.isArray(field) ? field[0] : field);
   assert.deepEqual(keys('panel',{entity:'sensor.temperature'}),['variant','information']);
   const [[, variants]] = equipmentFields('panel',{entity:'sensor.temperature'});
@@ -85,6 +85,10 @@ test('equipment forms show controls used by the selected presentation', async ()
   assert.deepEqual(keys('panel',{entity:'media_player.tv'}),['media_layout']);
   assert.deepEqual(keys('panel',{entity:'media_player.tv',media_layout:'aligned'}),['media_layout','media_progress']);
   assert.deepEqual(keys('panel',{entity:'media_player.tv',media_layout:'adaptive'}),['media_layout','media_progress']);
+  for (const media_layout of ['tv','amplifier']) {
+    assert.ok(equipmentChoices.media_layout.some(([value]) => value === media_layout));
+    assert.deepEqual(keys('panel',{entity:'media_player.tv',media_layout}),media_layout==='tv'?['media_layout']:['media_layout','media_short_name']);
+  }
 });
 
 test('only classic measurement panels offer the adaptive title size', async () => {
