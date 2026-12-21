@@ -158,6 +158,20 @@ Les badges sont activés par défaut pour les règles personnalisées. La carte 
 
 Le badge d’une tuile peut donc venir de son secondaire, d’un sous-bouton ou d’une entité explicitement nommée dans `target.entity_id` d’une action. Dans Activités, chaque équipement porte son propre badge. Une action ciblant une zone entière ou un appareil ne permet pas de déduire toutes ses entités. Ajoutez une entité à `alert_manager.entities` si vous souhaitez la suivre explicitement.
 
+Le badge reprend par défaut l’icône et la couleur du [type d’alerte dans Alert Manager](https://github.com/zoic21/ha_alert_manager/blob/main/frontend-src/utils/constants.js). Une mise à jour disponible affiche `mdi:update` en bleu, une batterie faible affiche `mdi:battery-low` en ambre. Une alerte en attente garde l’horloge orange. Les réglages `icons` et `colors` remplacent ces valeurs indépendamment. Si vous activez `color_card`, la teinte suit aussi la couleur de l’alerte.
+
+Pour surveiller les mises à jour d’une extension, ajoutez son entité de mise à jour à la carte.
+
+```yaml
+alert_manager:
+  entities:
+    update.example:
+      packs:
+        update_available: {}
+```
+
+L’exemple suivant personnalise les icônes et les couleurs pour toute la carte.
+
 ```yaml
 alert_manager:
   ignore_pending: false

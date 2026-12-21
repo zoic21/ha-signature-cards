@@ -39,12 +39,51 @@ test('default badge is limited to custom rules and monitors secondary/sub-button
   const ha = hass([pack(), custom(second)], [custom()]);
   const config = { ...base, sub_buttons: [{ entity: second }] };
   assert.deepEqual(selectAlert(ha, config), { id: custom(second).id, entity: second, state: 'active',
-    color: 'var(--red-color, #f44336)', icon: 'mdi:exclamation', truncated: false });
+    color: 'var(--red-color, var(--error-color, #f44336))', icon: 'mdi:format-list-checks', truncated: false });
   assert.equal(selectAlert(ha, config, [entity]).state, 'pending');
   assert.equal(selectAlert(ha, { ...config, alert_manager: false }), null);
   assert.equal(selectAlert(ha, { ...config, alert_manager: { ignore_pending: true } }, [entity]), null);
   assert.equal(selectAlert(hass([pack()]), base), null);
   assert.equal(selectAlert({ states: {} }, base), null);
+});
+
+test('active badges use the Alert Manager icon and theme color for the selected pack', () => {
+  const red = 'var(--red-color, var(--error-color, #f44336))';
+  for (const [type, icon, color] of [
+    ['unavailable', 'mdi:help-network-outline', red],
+    ['connectivity', 'mdi:lan-disconnect', 'var(--orange-color, #ff9800)'],
+    ['unifi', 'mdi:router-wireless', 'var(--teal-color, #009688)'],
+    ['battery', 'mdi:battery-low', 'var(--amber-color, #ffc107)'],
+    ['execution_errors', 'mdi:script-text-outline', 'var(--purple-color, #9c27b0)'],
+    ['flapping', 'mdi:pulse', 'var(--pink-color, #e91e63)'],
+    ['update_available', 'mdi:update', 'var(--blue-color, #2196f3)'],
+    ['coherence', 'mdi:check-network-outline', red],
+    ['unknown_pack', 'mdi:alert-circle', red],
+    ['constructor', 'mdi:alert-circle', red],
+  ]) {
+    const config = { ...base, alert_manager: { packs: { [type]: {} } } };
+    const alert = selectAlert(hass([pack(entity, type)]), config);
+    assert.equal(alert.icon, icon, type);
+    assert.equal(alert.color, color, type);
+  }
+});
+
+test('an external update entity uses the pending clock, then blue update, with independent overrides', () => {
+  const update = 'update.device_builder';
+  const row = pack(update, 'update_available');
+  const config = (options = {}) => ({ alert_manager: {
+    entities: { [update]: { packs: { update_available: options } } },
+  } });
+  const waiting = selectAlert(hass([], [row]), config());
+  assert.equal(waiting.icon, 'mdi:clock-outline');
+  assert.equal(waiting.color, 'var(--orange-color, #ff9800)');
+  const ha = hass([row]);
+  const colored = selectAlert(ha, config({ colors: { active: 'green' } }));
+  assert.equal(colored.color, 'var(--green-color, #4caf50)');
+  assert.equal(colored.icon, 'mdi:update');
+  const customIcon = selectAlert(ha, config({ icons: { active: 'mdi:download' } }));
+  assert.equal(customIcon.icon, 'mdi:download');
+  assert.equal(customIcon.color, 'var(--blue-color, #2196f3)');
 });
 
 test('same severity keeps configured entity order and uses a stable alert-ID tie break', () => {
@@ -132,7 +171,7 @@ test('badge accessibility, tint, neutral option and resolution have independent 
   assert.equal(badge.attributes.role, 'img');
   assert.equal(badge.attributes['aria-label'], 'Alerte active');
   assert.equal(badge.attributes['data-am-state'], 'active');
-  assert.equal(badge.children[0].attributes.icon, 'mdi:exclamation');
+  assert.equal(badge.children[0].attributes.icon, 'mdi:format-list-checks');
   assert.match(badge.style.color, /neutral/);
   const element = createElement();
   element.style.backgroundColor = 'green';
