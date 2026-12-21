@@ -4,8 +4,21 @@ import { resolveAccent } from './appearance.js';
 const entityPattern = /^[a-z0-9_]+\.[a-z0-9_]+$/;
 const entityFields = /^(entity|entity_id|entities|entity_ids|primary|secondary|value_secondary|items|sub_buttons|statistic_ids|subtract_statistic_ids|part_statistic_ids)$|_entity$/;
 const defaultSensors = { active: 'sensor.alert_manager_main_active', pending: 'sensor.alert_manager_main_pending' };
-const defaultIcons = { active: 'mdi:exclamation', pending: 'mdi:clock-outline' };
-const defaultColors = { active: 'var(--red-color, #f44336)', pending: 'var(--orange-color, #ff9800)' };
+// Compact sensors expose the type through the ID, without the icon or color.
+// Match ha_alert_manager/frontend-src/utils/constants.js (alertAppearance and alertThemeColor).
+const activeAppearance = {
+  unavailable: { icon: 'mdi:help-network-outline', color: 'red' },
+  connectivity: { icon: 'mdi:lan-disconnect', color: 'orange' },
+  unifi: { icon: 'mdi:router-wireless', color: 'teal' },
+  battery: { icon: 'mdi:battery-low', color: 'amber' },
+  execution_errors: { icon: 'mdi:script-text-outline', color: 'purple' },
+  flapping: { icon: 'mdi:pulse', color: 'pink' },
+  update_available: { icon: 'mdi:update', color: 'blue' },
+  coherence: { icon: 'mdi:check-network-outline', color: 'red' },
+  rule: { icon: 'mdi:format-list-checks', color: 'red' },
+  alert: { icon: 'mdi:alert-circle', color: 'red' },
+};
+const pendingAppearance = { icon: 'mdi:clock-outline', color: 'orange' };
 const surface = 'var(--signature-card-background, var(--ha-card-background, var(--card-background-color, #fff)))';
 const entityCache = new WeakMap();
 const connectionCache = new WeakMap();
@@ -147,8 +160,11 @@ function matchEntity(records, entity, options, state) {
     if (!best || record.id < best.record.id) best = { record, policies };
   }
   if (!best) return null;
-  let color = defaultColors[state];
-  let icon = defaultIcons[state];
+  const appearance = state === 'pending'
+    ? pendingAppearance
+    : own(activeAppearance, best.record.pack ?? 'rule') ?? activeAppearance.alert;
+  let icon = appearance.icon;
+  let color = appearance.color === 'red' ? 'var(--red-color, var(--error-color, #f44336))' : resolveAccent(appearance.color);
   for (const policy of best.policies.reverse()) {
     color = resolveAccent(policy?.colors?.[state], color);
     const candidate = policy?.icons?.[state];
