@@ -497,3 +497,63 @@ test('standalone profiles preserve extra keys and reject stale edits, bad JSON a
   const [call] = await page.evaluate(()=>window.historyCalls);
   assert.deepEqual(JSON.parse(call.value),{extra:42,home:20.5,idle:21,night:17,away:16,humidite:19});
 });
+
+test('vacation is per room, optional, reversible and fits the existing 100-character helper',{skip:!source},async t=>{
+  const original = {home:20.5,idle:20.5,night:19.5,away:18.5,humidite:21.5};
+  const page = await profilesDashboard(t,'thermostat',JSON.stringify(original));
+  await page.evaluate(raw=>window.setProfiles(raw,100),JSON.stringify(original));
+  const toggle = page.getByRole('checkbox',{name:'Vacances'});
+  const degrees = page.locator('[data-tone=vacances] input');
+  const hours = page.locator('[data-tone=avance_h] input');
+  await page.locator('.profiles').tap();
+  assert.ok(!await toggle.isChecked());
+  assert.ok(await page.locator('.save').isDisabled());
+  await toggle.check();
+  assert.equal(await degrees.inputValue(),'17');
+  assert.equal(await hours.inputValue(),'2');
+  await page.locator('[data-tone=avance_h] .increase').tap();
+  assert.equal(await hours.inputValue(),'2.5');
+  assert.match(await page.locator('.vacation .caption').innerText(),/2 h 30/);
+  for (const bad of ['', '-1','24.5','2.3']) {
+    await hours.fill(bad);
+    assert.ok(await page.locator('.save').isDisabled());
+  }
+  await hours.fill('23.5');
+  await degrees.fill('16.1');
+  assert.ok(await page.locator('.save').isDisabled());
+  await degrees.fill('16.5');
+  await page.locator('.save').tap();
+  await page.locator('.profiles').waitFor();
+  const calls = await page.evaluate(()=>window.historyCalls);
+  assert.deepEqual(calls,[{domain:'input_text',service:'set_value',entity_id:'input_text.room',
+    value:JSON.stringify({...original,vacances:16.5,avance_h:23.5})}]);
+  assert.ok(calls[0].value.length<=100);
+  await page.locator('.profiles').tap();
+  assert.ok(await toggle.isChecked());
+  assert.equal(await hours.inputValue(),'23.5');
+  assert.equal(await degrees.inputValue(),'16.5');
+  assert.ok(await page.locator('.save').isDisabled());
+  await hours.fill('0');
+  await page.locator('.save').tap();
+  await page.locator('.profiles').tap();
+  assert.equal(await hours.inputValue(),'0');
+  assert.match(await page.locator('.vacation .caption').innerText(),/Aucune anticipation/);
+  await toggle.uncheck();
+  await page.locator('.save').tap();
+  await page.locator('.profiles').waitFor();
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(window.historyCalls.at(-1).value)),original);
+});
+
+test('vacation settings in a standalone schedule preserve other keys and do not edit slots',{skip:!source},async t=>{
+  const page = await profilesDashboard(t,'schedule','{"extra":42,"vacances":16,"avance_h":4}');
+  await page.locator('.profiles').click();
+  assert.equal(await page.locator('[data-tone=avance_h] input').inputValue(),'4');
+  await page.locator('[data-tone=avance_h] .decrease').click();
+  await page.locator('.save').click();
+  await page.locator('.profiles').waitFor();
+  const calls = await page.evaluate(()=>window.historyCalls);
+  assert.equal(calls.length,1);
+  assert.deepEqual(JSON.parse(calls[0].value),{extra:42,vacances:16,avance_h:3.5,home:20.5,idle:18,night:17,away:16,humidite:19});
+  await page.locator('.slot').first().click();
+  assert.equal(await page.locator('.choice[data-tone=vacances]').count(),0);
+});

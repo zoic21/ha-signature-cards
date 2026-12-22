@@ -122,6 +122,18 @@ Dans **Contenu → Planning**, le champ facultatif **Profils de chauffage** asso
 - Dans un planning modifiable, touchez **Profils** près du bouton de copie. Réglez les cinq températures puis touchez **Enregistrer**. Le premier enregistrement remplit un assistant vide. La carte envoie uniquement `input_text.set_value`. Les autres clés JSON sont conservées. Si le texte est illisible ou si l’entité est indisponible, la carte bloque l’écriture.
 - Une modification s’applique à tous les créneaux utilisant ce profil dans la pièce. L’automatisation décide de la consigne à envoyer. Les créneaux **Fixe** gardent leur valeur.
 
+### Vacances et anticipation par pièce
+
+Dans **Planning → Profils**, activez **Vacances** pour la pièce concernée. Choisissez la température (10 à 25 °C) et l’anticipation (0 à 24 h par pas de 30 min). À la première activation, la carte propose 17 °C au maximum, sans dépasser le profil Absent, et 2 h. Avec **0 h**, la pièce garde la consigne Vacances jusqu’au retour prévu.
+
+La carte enregistre deux clés facultatives dans le même assistant Texte. Les sept valeurs ci-dessous tiennent dans 100 caractères.
+
+```json
+{"home":21,"idle":19,"night":17,"away":18,"humidite":19,"vacances":17,"avance_h":2.5}
+```
+
+Le blueprint de chauffage doit prendre en charge ces deux clés et connaître la date et l’heure du retour. Dans cet exemple, en mode Absent, la pièce passe à 17 °C puis reprend son planning 2 h 30 avant le retour. Les créneaux de la semaine restent inchangés. Pour revenir au fonctionnement précédent, désactivez **Vacances** et enregistrez. Les autres profils sont conservés.
+
 ### Édition des créneaux
 
 Un administrateur peut modifier les assistants créés dans l’interface de Home Assistant depuis une vue en consultation. Les plannings YAML, les aperçus et les comptes non administrateurs restent en lecture seule.

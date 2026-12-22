@@ -70,6 +70,10 @@ strong,.name,legend { font-size:var(--name-size); font-weight:var(--emphasis) }
 .profile-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:9px; min-height:48px; padding-inline-start:5px }
 .profile-row > ha-icon { color:color-mix(in srgb,var(--tone) 75%,var(--ink)); --mdc-icon-size:20px }
 .profile-row .adjust input { font-weight:var(--emphasis) }
+.vacation { border-top:1px solid var(--line); padding-top:5px; --tone:var(--signature-wind-rose-color,#4db6ac) }
+.vacation .check { flex-direction:row-reverse; justify-content:space-between; padding-inline:5px; font-size:var(--name-size); font-weight:var(--emphasis) }
+.vacation-settings { display:grid; gap:8px; padding-block:4px }
+.vacation-settings .caption { padding-inline:5px }
 .slot { display:grid; width:100%; grid-template-columns:9px minmax(99px,auto) 1fr auto; align-items:center; gap:9px; min-height:40px; padding:5px 9px; text-align:start; border-radius:calc(var(--radius) - 3px) }
 .dot { height:9px; width:9px; border-radius:50% }
 .profile { justify-self:end; text-align:end; font-weight:var(--signature-font-weight-medium,500) }
@@ -117,10 +121,10 @@ legend { padding:6px 0 12px }
 .adjust input::-webkit-inner-spin-button,.adjust input::-webkit-outer-spin-button { appearance:none }
 .check { min-height:36px; cursor:pointer }
 .check input { width:17px; height:17px; flex:none; accent-color:var(--primary-color,#2196f3) }
-.slot-editor .check input { appearance:none; width:34px; height:20px; padding:3px; border-radius:20px; background:color-mix(in srgb,var(--quiet) 45%,var(--surface)) }
-.slot-editor .check input:checked { background:var(--signature-wind-rose-color,#4db6ac) }
-.slot-editor .check input::before { content:''; display:block; width:14px; height:14px; background:var(--surface); border-radius:50% }
-.slot-editor .check input:checked::before { margin-inline-start:auto }
+:is(.slot-editor,.vacation) .check input { appearance:none; width:34px; height:20px; padding:3px; border-radius:20px; background:color-mix(in srgb,var(--quiet) 45%,var(--surface)) }
+:is(.slot-editor,.vacation) .check input:checked { background:var(--signature-wind-rose-color,#4db6ac) }
+:is(.slot-editor,.vacation) .check input::before { content:''; display:block; width:14px; height:14px; background:var(--surface); border-radius:50% }
+:is(.slot-editor,.vacation) .check input:checked::before { margin-inline-start:auto }
 .pending-action { color:var(--quiet) }
 .validation { color:var(--primary-text-color,var(--ink)); font-weight:var(--emphasis) }
 .confirm:empty,.validation:empty,.slot-actions:empty { display:none }

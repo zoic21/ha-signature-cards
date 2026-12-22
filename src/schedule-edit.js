@@ -61,9 +61,10 @@ function duration(time,t) {
   return Math.floor(time/3600)+' h'+(minutes ? ' '+String(minutes).padStart(2,'0') : '');
 }
 
-const icons = {home:'home-outline',idle:'leaf',night:'weather-night',away:'door-open',humidite:'water-outline',fixed:'thermometer'};
+const icons = {home:'home-outline',idle:'leaf',night:'weather-night',away:'door-open',humidite:'water-outline',
+  fixed:'thermometer',vacances:'beach',avance_h:'clock-start'};
 
-function temperatureInput(parent,label,initial,bounds,t,update,strict = false) {
+function numberInput(parent,label,initial,bounds,t,update,strict = false) {
   const suffix = strict ? ' · '+label : '';
   const controls = node('div','adjust',parent);
   const minus = button(controls,'decrease',t('Diminuer','Decrease')+suffix,() => adjust(-1),'minus');
@@ -136,7 +137,7 @@ function profilePicker(parent,{row,t,reading,temp,bounds},update) {
   const label = t('Température fixe','Fixed temperature');
   text(node('span','caption',stepper),label);
   const defaultValue = [reading(initial),bounds.current,reading('home')].find(v=>Number.isFinite(v) && v>=bounds.min && v<=bounds.max);
-  const readFixed = temperatureInput(stepper,label,typeof old === 'number' ? old : defaultValue,bounds,t,update);
+  const readFixed = numberInput(stepper,label,typeof old === 'number' ? old : defaultValue,bounds,t,update);
   const originalName = known ? t(...profiles[old]) : initial === 'fixed' ? temp(old) : old;
   return {originalName,read() {
     for (const btn of choices) btn.setAttribute('aria-pressed',String(btn.dataset.tone === selected));
@@ -296,15 +297,33 @@ export function editProfiles(parent,{data,attributes,reading,t,actions,cancel,su
   const fields = node('fieldset','profile-editor',panel);
   text(node('legend',null,fields),t('Températures des profils','Profile temperatures'));
   text(node('span','caption',fields),t('Pour tous les créneaux de cette pièce.','For every slot in this room.'));
-  const inputs = Object.entries(profiles).map(([key,names]) => {
-    const label = t(...names);
-    const row = node('div','profile-row',fields);
+  const degrees = {min:10,max:25,step:0.5,unit:'°C'};
+  function field(group,key,label,initial,bounds=degrees) {
+    const row = node('div','profile-row',group);
     row.dataset.tone = key;
     row.append(createIcon('mdi:'+icons[key]));
     text(node('strong',null,row),label);
-    const read = temperatureInput(row,label,reading(key),{min:10,max:25,step:0.5,unit:'°C'},t,update,true);
-    return [key,read];
-  });
+    return numberInput(row,label,initial,bounds,t,update,true);
+  }
+  const inputs = Object.entries(profiles).map(([key,names]) => [key,field(fields,key,t(...names),reading(key))]);
+  // Vacation is automatic. It does not become a target in the weekly schedule.
+  const setpoint = reading('vacances');
+  const enabled = Number.isFinite(setpoint);
+  const vacation = node('div','vacation',fields);
+  const toggle = check(vacation,t('Vacances','Vacation'),enabled);
+  const settings = node('div','vacation-settings');
+  const temperature = field(settings,'vacances',t('Température','Temperature'),
+    setpoint ?? Math.min(17,reading('away') ?? 17));
+  const advance = field(settings,'avance_h',t('Anticipation','Lead time'),
+    Number.isFinite(data.avance_h) ? data.avance_h : enabled ? 0 : 2,{min:0,max:24,step:0.5,unit:'h'});
+  const hint = node('span','caption',settings);
+  toggle.onchange = () => {
+    if (toggle.checked) {
+      vacation.append(settings);
+      settings.scrollIntoView({block:'nearest'});
+    } else settings.remove();
+  };
+  if (enabled) vacation.append(settings);
   const message = node('div','validation',actions ?? fields);
   message.setAttribute('role','status');
   const footer = node('div','edit-footer',actions ?? fields);
@@ -315,14 +334,28 @@ export function editProfiles(parent,{data,attributes,reading,t,actions,cancel,su
   });
   function update() {
     const values = inputs.map(([key,read]) => [key,read()]);
-    const value = JSON.stringify({...data,...Object.fromEntries(values)});
+    const next = {...data,...Object.fromEntries(values)};
+    if (toggle.checked) {
+      next.vacances = temperature();
+      next.avance_h = advance();
+      const lead = next.avance_h === 24 ? '24 h' : duration(next.avance_h*3600,t);
+      text(hint,next.avance_h > 0
+        ? t('Reprise du planning '+lead+' avant le retour.','Schedule resumes '+lead+' before your return.')
+        : t('Aucune anticipation.','No early restart.'));
+    } else if (enabled) {
+      delete next.vacances;
+      delete next.avance_h;
+    }
+    const value = JSON.stringify(next);
     const size = [...value].length;
-    const error = values.some(([,n]) => !Number.isFinite(n))
-      ? t('Saisis cinq températures de 10 à 25 °C par pas de 0,5 °C.','Enter five temperatures from 10 to 25 °C in 0.5 °C steps.')
-      : size > (attributes?.max ?? 255) || size < (attributes?.min ?? 0)
-        ? t('Vérifie la longueur autorisée par l’assistant Texte.','Check the text helper length limits.') : '';
+    const error = values.some(([,n]) => !Number.isFinite(n)) || (toggle.checked && !Number.isFinite(next.vacances))
+      ? t('Saisis des températures de 10 à 25 °C par pas de 0,5 °C.','Enter temperatures from 10 to 25 °C in 0.5 °C steps.')
+      : toggle.checked && !Number.isFinite(next.avance_h)
+        ? t('Choisis de 0 à 24 h par pas de 30 min.','Choose 0 to 24 h in 30-minute steps.')
+        : size > (attributes?.max ?? 255) || size < (attributes?.min ?? 0)
+          ? t('Vérifie la longueur autorisée par l’assistant Texte.','Check the text helper length limits.') : '';
     text(message,error);
-    save.disabled = !!error || values.every(([key,n]) => data[key] === n);
+    save.disabled = !!error || value === JSON.stringify(data);
     return value;
   }
   fields.oninput = fields.onchange = update;
