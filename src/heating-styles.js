@@ -25,6 +25,7 @@ ${dialogStyles}
 .identity { min-width:0; gap:9px; font-weight:var(--emphasis); font-size:var(--name-size) }
 .disc { width:32px; height:32px; flex:none; background:var(--control); color:var(--quiet); border-radius:11px; justify-content:center; --mdc-icon-size:18px }
 .measured { font-size:15px }
+.measured .humidity { display:block; margin-top:2px; font-size:var(--signature-legend-font-size,11px); color:var(--quiet); white-space:nowrap }
 .target { display:flex; align-items:center; gap:2px; justify-content:center; font-size:16px; font-weight:var(--emphasis); position:relative }
 .flame { display:flex; color:var(--warm); --mdc-icon-size:16px }
 .reason { display:grid; min-width:0; gap:3px; justify-items:start }

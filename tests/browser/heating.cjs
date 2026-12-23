@@ -72,6 +72,44 @@ test('every part of a setpoint row opens the native thermostat, independently of
   assert.equal(await page.locator('.editor,.apply,dialog,.resume').count(),0);
 });
 
+test('Mesure shows only measured relative humidity below the temperature and follows live updates',{skip:!source},async t => {
+  const page = await dashboard(t,false);
+  const cell = page.locator('[data-key=room0] .measured');
+  const humidity = cell.locator('.humidity');
+  const update = (value,state='heat') => page.evaluate(([value,state])=>{
+    const climate = card.hass.states['climate.office'];
+    const attributes = {...climate.attributes,current_humidity:value,humidity:70};
+    card.hass = {...card.hass,states:{...card.hass.states,'climate.office':{state,attributes}}};
+  },[value,state]);
+  assert.equal(await page.locator('.current.headings .number').first().innerText(),'Mesure');
+  assert.equal(await cell.innerText(),'19,1°');
+  await update(57);
+  assert.match(await cell.innerText(),/^19,1°\n57\s%$/);
+  for (const width of [980,320]) {
+    await page.setViewportSize({width,height:720});
+    assert.ok(await humidity.evaluate(el=>{
+      const style = getComputedStyle(el), parent = getComputedStyle(el.parentElement);
+      return style.display==='block' && parseFloat(style.fontSize)<parseFloat(parent.fontSize)
+        && style.color!==parent.color && el.scrollWidth<=el.clientWidth;
+    }));
+  }
+  await humidity.tap();
+  assert.deepEqual(await page.evaluate(()=>calls.at(-1).config),{entity:'climate.office',tap_action:{action:'more-info'}});
+  await update('52.5');
+  assert.match(await humidity.innerText(),/^52,5\s%$/);
+  for (const value of [0,100]) {
+    await update(value);
+    assert.equal(await humidity.innerText(),value+' %');
+  }
+  for (const value of [null,'','unknown','unavailable',-1,101]) {
+    await update(value);
+    assert.equal(await cell.innerText(),'19,1°');
+  }
+  await update(60,'unavailable');
+  assert.equal(await cell.innerText(),'—');
+  assert.equal(await page.evaluate(()=>calls.filter(c=>c.service==='get_schedule').length),1);
+});
+
 test('manual resume stays separate from the thermostat and does not open more-info',{skip:!source},async t => {
   const page = await dashboard(t,false);
   await page.setViewportSize({width:320,height:660});

@@ -1,5 +1,6 @@
 import {node,text} from './card-dom.js';
 import {createIcon,runAction} from './common.js';
+import {numericValue} from './appearance.js';
 import {numberFormatter} from './number-format.js';
 import {canEdit,clock,currentAndNext,localTime,scheduledProfiles,profileTemperature,readProfiles} from './schedule-data.js';
 import {drawSegment,markTime,names,timeAxis,tone} from './schedule.js';
@@ -128,7 +129,7 @@ function mount(root,config,rawConfig,hass) {
   function setpoints(rooms,now,tones) {
     const head = node('div','row current headings',body);
     add(head,'',t('Pièce','Room'));
-    add(head,'number',t('Mesurée','Actual'));
+    add(head,'number',t('Mesure','Measured'));
     add(head,'number',t('Consigne','Target'));
     add(head,'reason',t('Origine','Source'));
     head.append(scale.axis);
@@ -140,7 +141,11 @@ function mount(root,config,rawConfig,hass) {
       row.disabled = locked() || !r.climate;
       if (!row.disabled) row.setAttribute('aria-haspopup','dialog');
       identity(row,r);
-      add(row,'number measured',deg(r.attrs.current_temperature));
+      const measured = add(row,'number measured',deg(r.attrs.current_temperature));
+      const humidity = numericValue(r.attrs.current_humidity);
+      if (humidity != null && humidity >= 0 && humidity <= 100) {
+        add(measured,'humidity',format(humidity)+' %').title = t('Humidité relative','Relative humidity');
+      }
       const target = add(row,'number target',r.climate?.state === 'off' ? t('Arrêt','Off') : deg(r.attrs.temperature));
       if (r.heating) {
         const flame = node('span','flame',target);
