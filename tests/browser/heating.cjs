@@ -78,6 +78,36 @@ test('non-admin setpoints and resume use native actions independently of plannin
   assert.equal(await page.locator('.apply').count(),0);
 });
 
+test('named rules follow the real setpoint in both badges, including changes at the same temperature',{skip:!source},async t => {
+  const page = await dashboard(t,false);
+  const update = data => page.evaluate(data => {
+    const order = {order:'heat;20.5',source:'rule',profile:'fixed',rule:'Séchage du linge',...data};
+    card.hass={...card.hass,states:{...card.hass.states,'input_text.order':{state:JSON.stringify(order)}}};
+  },data);
+  await update({});
+  const badge = page.locator('[data-key=room0] .badge');
+  assert.equal(await badge.innerText(),'Séchage du linge');
+  assert.equal(await badge.getAttribute('data-tone'),'fixed');
+  await page.locator('[data-key=tab1]').click();
+  await page.locator('button.program').first().click();
+  const origin = page.locator('dialog .title .origin');
+  assert.equal(await origin.innerText(),'Séchage du linge');
+  assert.equal(await origin.getAttribute('data-tone'),'fixed');
+  await update({rule:'Télétravail',profile:'home'});
+  assert.equal(await origin.innerText(),'Télétravail');
+  assert.equal(await origin.getAttribute('data-tone'),'home');
+  assert.match(await page.locator('dialog .summary').innerText(),/Éco · 18,5/);
+  await update({pending:true});
+  assert.equal(await origin.innerText(),'En attente · Séchage du linge');
+  await update({manual:true});
+  assert.equal(await origin.innerText(),'Réglage manuel');
+  await page.locator('dialog .close').click();
+  await page.locator('[data-key=tab2]').click();
+  assert.doesNotMatch(await page.locator('.matrix.headings').innerText(),/Humidité/);
+  assert.equal(await page.locator('.profile-picker option').count(),6);
+  assert.equal(await page.locator('.profile-picker option[value=humidite]').count(),0);
+});
+
 test('day comparison opens the selected day and the shared editors preserve unrelated data',{skip:!source},async t => {
   const page = await dashboard(t);
   await page.locator('[data-key=tab1]').click();
@@ -107,6 +137,7 @@ test('day comparison opens the selected day and the shared editors preserve unre
   assert.equal(write.data.entity_id,'input_text.profiles');
   assert.equal(JSON.parse(write.data.value).idle,19);
   assert.equal(JSON.parse(write.data.value).vacances,16);
+  assert.equal(JSON.parse(write.data.value).humidite,19);
 });
 
 test('all views fit narrow screens, read-only schedules cannot be edited',{skip:!source},async t => {

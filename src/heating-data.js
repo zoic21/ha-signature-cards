@@ -1,10 +1,10 @@
-import {days,fetchSchedule,intervals,profiles,readProfiles,readWeek} from './schedule-data.js';
+import {days,fetchSchedule,intervals,profiles,readProfiles,readWeek,scheduledProfiles} from './schedule-data.js';
 
 export const available = state => !!state && !['unknown','unavailable'].includes(state.state);
 
 export const sources = {
   manual:['Manuel','Manual'], pending:['En attente','Pending'], window:['Fenêtre ouverte','Window open'],
-  override:['Forçage','Override'], humidity:profiles.humidite, vacation:['Vacances','Vacation'],
+  override:['Forçage','Override'], rule:['Règle','Rule'], humidity:scheduledProfiles.humidite, vacation:['Vacances','Vacation'],
   away:profiles.away, night:profiles.night, anticipation:['Retour anticipé','Preheating'], schedule:['Planning','Schedule'],
 };
 
@@ -19,14 +19,16 @@ export function origin(item,states) {
   const data = readProfiles(states[item.order_entity]?.state);
   if (!data || typeof data.order !== 'string') return {};
   if (data.manual === true) return {source:'manual'};
-  if (data.resume === true || data.pending === true) return {source:'pending'};
+  if (data.resume === true) return {source:'pending'};
+  const rule = data.source === 'rule' && typeof data.rule === 'string' ? data.rule.trim() : '';
+  if (data.pending === true) return rule ? {source:'pending',name:rule} : {source:'pending'};
   const temp = climate.attributes?.temperature;
   const signature = climate.state === 'off' ? 'off' : Number.isFinite(temp) ? climate.state+';'+temp : '';
   if (!signature || !data.order) return {};
   if (data.order !== signature) return {source:'manual'};
   const {source,profile,entity} = data;
   const name = source === 'override' && typeof entity === 'string' && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(entity)
-    ? states[entity]?.attributes?.friendly_name : undefined;
+    ? states[entity]?.attributes?.friendly_name : rule || undefined;
   return {source,profile,name};
 }
 
@@ -39,11 +41,13 @@ export function originBadge(item,states,lang) {
   if (typeof source !== 'string' || !Object.hasOwn(sources,source)) return;
   const label = sources[source][lang];
   let tone = sourceTones[source];
+  if (source === 'pending' && name) return {caption:label+' · '+name,tone};
   if (source === 'manual') return {caption:lang ? 'Manual setting' : 'Réglage manuel',tone};
   if (source === 'away' || source === 'night') return {caption:lang ? label+' mode' : 'Mode '+label,tone};
-  if (['schedule','anticipation','override'].includes(source)) {
-    if (profile === 'fixed' || (typeof profile === 'string' && Object.hasOwn(profiles,profile))) tone = profile;
-    const target = name || (tone === 'fixed' ? (lang ? 'Fixed' : 'Fixe') : profiles[tone]?.[lang]);
+  if (['schedule','anticipation','override','rule'].includes(source)) {
+    if (profile === 'fixed' || (typeof profile === 'string' && Object.hasOwn(scheduledProfiles,profile))) tone = profile;
+    if (source === 'rule') return {caption:name || label,tone};
+    const target = name || (tone === 'fixed' ? (lang ? 'Fixed' : 'Fixe') : scheduledProfiles[tone]?.[lang]);
     if (target) return {caption:label+' · '+target,tone};
   }
   return {caption:label,tone};

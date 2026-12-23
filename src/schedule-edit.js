@@ -61,7 +61,7 @@ function duration(time,t) {
   return Math.floor(time/3600)+' h'+(minutes ? ' '+String(minutes).padStart(2,'0') : '');
 }
 
-const icons = {home:'home-outline',idle:'leaf',night:'weather-night',away:'door-open',humidite:'water-outline',
+const icons = {home:'home-outline',idle:'leaf',night:'weather-night',away:'door-open',
   fixed:'thermometer',vacances:'beach',avance_h:'clock-start'};
 
 function numberInput(parent,label,initial,bounds,t,update,strict = false) {
@@ -131,14 +131,16 @@ function profilePicker(parent,{row,t,reading,temp,bounds},update) {
   updateProfileLabels(grid,reading,temp);
   const fixed = choice('fixed',t('Fixe','Fixed'));
   const amount = node('strong',null,fixed);
-  if (initial === 'custom') choice('custom',String(old));
+  const customName = old === 'humidite' ? t('Conserver l’ancien créneau','Keep existing slot') : String(old);
+  if (initial === 'custom') choice('custom',customName);
 
   const stepper = node('div','fixed-value',parent);
   const label = t('Température fixe','Fixed temperature');
   text(node('span','caption',stepper),label);
   const defaultValue = [reading(initial),bounds.current,reading('home')].find(v=>Number.isFinite(v) && v>=bounds.min && v<=bounds.max);
   const readFixed = numberInput(stepper,label,typeof old === 'number' ? old : defaultValue,bounds,t,update);
-  const originalName = known ? t(...profiles[old]) : initial === 'fixed' ? temp(old) : old;
+  const originalName = known ? t(...profiles[old]) : initial === 'fixed' ? temp(old)
+    : old === 'humidite' ? t('le profil existant','existing profile') : old;
   return {originalName,read() {
     for (const btn of choices) btn.setAttribute('aria-pressed',String(btn.dataset.tone === selected));
     stepper.hidden = selected !== 'fixed';

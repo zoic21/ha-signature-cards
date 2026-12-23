@@ -27,9 +27,9 @@ ${dialogStyles}
 .measured { font-size:15px }
 .target { display:flex; align-items:center; gap:2px; justify-content:center; font-size:16px; font-weight:var(--emphasis); position:relative }
 .flame { display:flex; color:var(--warm); --mdc-icon-size:16px }
-.reason { display:grid; gap:3px; justify-items:start }
+.reason { display:grid; min-width:0; gap:3px; justify-items:start }
 .reason .caption { font-size:var(--signature-legend-font-size,11px); padding-inline-start:5px }
-.badge { padding:5px 8px; border-radius:10px; font-size:var(--small); font-weight:var(--emphasis); color:color-mix(in srgb,var(--tone,var(--quiet)) 50%,var(--ink)); background:color-mix(in srgb,var(--tone,var(--quiet)) 17%,var(--surface)) }
+.badge { max-width:100%; overflow-wrap:anywhere; padding:5px 8px; border-radius:10px; font-size:var(--small); font-weight:var(--emphasis); color:color-mix(in srgb,var(--tone,var(--quiet)) 50%,var(--ink)); background:color-mix(in srgb,var(--tone,var(--quiet)) 17%,var(--surface)) }
 .badge[data-source=manual] { --tone:var(--pink-color,#c874a9) }
 .badge[data-source=override],.badge[data-tone=home] { color:var(--warm) }
 .axis { display:flex; justify-content:space-between; direction:ltr; font-size:var(--signature-legend-font-size,11px) }
@@ -50,7 +50,7 @@ option { color:var(--ink); background:var(--surface) }
 .program .track { height:28px }
 .program .marker { bottom:auto; height:7px }
 .program .marker::after { content:""; position:absolute; top:27px; width:2px; height:7px; background:var(--ink); box-shadow:0 0 0 1px var(--surface); border-radius:2px }
-.matrix { grid-template-columns:minmax(166px,2.4fr) repeat(7,minmax(0,1fr)) 16px; gap:4px }
+.matrix { grid-template-columns:minmax(166px,2.4fr) repeat(6,minmax(0,1fr)) 16px; gap:4px }
 .matrix:not(.headings) .number { font-size:var(--name-size); font-weight:var(--signature-font-weight-medium,500) }
 .profile-picker { display:none }
 .editor { gap:12px; flex-wrap:wrap; padding:12px; background:var(--control); border-bottom:1px solid var(--line) }
@@ -65,7 +65,7 @@ output { text-align:center; min-width:62px; font-size:15px; font-weight:var(--em
   .heating { padding:12px }
   .row { padding-inline:4px; gap:6px }
   .current { grid-template-columns:minmax(144px,1fr) 62px 76px minmax(95px,.75fr) minmax(120px,1.25fr) 14px }
-  .matrix { gap:2px; grid-template-columns:154px repeat(7,minmax(0,1fr)) 14px }
+  .matrix { gap:2px; grid-template-columns:154px repeat(6,minmax(0,1fr)) 14px }
   .identity { font-size:13px; gap:6px }
   .disc { width:28px; height:28px; --mdc-icon-size:16px }
   .tab { padding:0 8px }

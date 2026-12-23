@@ -1,8 +1,11 @@
 export const days = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'];
 export const profiles = {
   home:['Confort','Comfort'], idle:['Éco','Eco'], night:['Nuit','Night'],
-  away:['Absent','Away'], humidite:['Humidité','Humidity'],
+  away:['Absent','Away'],
 };
+// An older week can still reference this target. Don't offer it for new slots
+// or recreate the key when saving the four editable temperatures.
+export const scheduledProfiles = {...profiles,humidite:['Humidité','Humidity']};
 export const profileField = key => key === 'humidite' ? 'temperature_humide' : 'temperature_' + key;
 export const profileFields = Object.keys(profiles).map(profileField);
 export const dayLength = 86400;
