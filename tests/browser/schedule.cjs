@@ -479,7 +479,9 @@ test('the real source follows order updates on mobile without changing the selec
     [{order:'heat;20.5',manual:true},'Réglage manuel','manual'],
     [{order:'heat;20.5',source:'night',profile:'night'},'Mode Nuit','night'],
     [{order:'heat;20.5',source:'override',profile:'home'},'Forçage · Confort','home'],
+    [{order:'heat;18',source:'schedule',profile:'night',pending:true},'Planning · Nuit','night'],
     [{order:'heat;20.5',pending:true},'En attente',''],
+    [{order:'heat;20.5',resume:true},'En attente',''],
     [{order:'heat;20.5'},'Origine indisponible',''],
   ]) {
     await page.evaluate(data=>{
@@ -487,6 +489,7 @@ test('the real source follows order updates on mobile without changing the selec
     },order);
     assert.equal(await header.innerText(),reason);
     assert.equal(await header.getAttribute('data-tone'),tone);
+    assert.equal(await header.locator('.confirmation').count(),order.pending ? 1 : 0);
     assert.notEqual(await header.evaluate(el=>getComputedStyle(el).backgroundColor),eco.background);
     assert.match(await page.locator('signature-schedule .current').innerText(),/Éco · 20,5/);
     assert.equal(await page.locator('.bar strong').innerText(),'Jeudi');

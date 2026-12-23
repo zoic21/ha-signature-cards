@@ -78,9 +78,11 @@ Une automatisation peut indiquer le nom de la règle appliquée dans le champ `r
 {"order":"heat;19","manual":false,"pending":false,"source":"rule","profile":"fixed","rule":"Séchage du linge"}
 ```
 
-La pastille de la pièce et celle du planning affichent alors **Séchage du linge**, avec la couleur du profil appliqué ou celle d’une température fixe. Pendant la confirmation, elles indiquent **En attente · Séchage du linge** si le nom est disponible. Si le nom manque ou est vide, la pastille d’un ordre confirmé affiche **Règle**. Le planning prévu reste visible.
+La pastille de la pièce et celle du planning affichent alors **Séchage du linge**, avec la couleur du profil demandé ou celle d’une température fixe. Si le nom manque ou est vide, la pastille affiche **Règle**. Le planning prévu reste visible.
 
-La source peut être `schedule`, `rule`, `override`, `humidity`, `window`, `away`, `night`, `vacation`, `anticipation` ou `manual`. Un forçage peut préciser l’entité à nommer. `manual` et la désactivation de l’automatisation indiquent le mode manuel. Une confirmation ou une reprise en attente affiche **En attente**. Un ordre confirmé qui diverge de l’appareil indique une reprise manuelle. Si une ancienne mémoire ne précise pas l’origine d’une consigne conforme, la colonne affiche un tiret. Les cartes Thermostat et Planning existantes restent utilisables séparément.
+Pendant la confirmation (`pending: true`), une petite horloge apparaît à droite du profil demandé ou du nom de la règle. La colonne **Consigne** continue d’afficher la valeur renvoyée par le thermostat. L’horloge disparaît dès que l’automatisation confirme l’ordre. Si l’ordre ne précise ni profil ni origine exploitable, la carte affiche **En attente** avec l’horloge. Une reprise automatique différée (`resume: true`) affiche **En attente** sans horloge.
+
+La source peut être `schedule`, `rule`, `override`, `humidity`, `window`, `away`, `night`, `vacation`, `anticipation` ou `manual`. Un forçage peut préciser l’entité à nommer. `manual` et la désactivation de l’automatisation indiquent le mode manuel. Un ordre confirmé qui diverge de l’appareil indique une reprise manuelle. Si une ancienne mémoire ne précise pas l’origine d’une consigne conforme, la colonne affiche un tiret. Les cartes Thermostat et Planning existantes restent utilisables séparément.
 
 ### Thermostat
 
@@ -158,7 +160,7 @@ Le profil **Humidité** a été retiré du tableau, des éditeurs et des choix d
 
 ### Origine de la consigne
 
-Sous le nom de la pièce, la pastille indique la raison de la consigne et reprend la couleur du profil appliqué. **Planning · Nuit** indique que le créneau a choisi le profil Nuit. **Mode Nuit** indique que le mode de la maison l’a imposé. **Prévu maintenant** reste le programme de la semaine, y compris pendant un réglage manuel, un forçage ou les vacances. La pastille est neutre pendant une confirmation ou si l’origine est inconnue.
+Sous le nom de la pièce, la pastille indique la raison de la consigne et reprend la couleur du profil demandé. **Planning · Nuit** indique que le créneau a choisi le profil Nuit. **Mode Nuit** indique que le mode de la maison l’a imposé. Une petite horloge accompagne le libellé pendant la confirmation de l’ordre. **Prévu maintenant** reste le programme de la semaine, y compris pendant un réglage manuel, un forçage ou les vacances.
 
 Dans **Contenu → Planning** du thermostat, choisissez **Dernier ordre** (`order_entity`), le même assistant Texte que dans **Signature Chauffage**. La carte le consulte en lecture seule. Gardez-le distinct de `profiles_entity`. La fenêtre reprend aussi l’entité du mode automatique du thermostat, si elle est renseignée. Depuis **Signature Chauffage**, la fenêtre utilise directement les réglages de la pièce.
 

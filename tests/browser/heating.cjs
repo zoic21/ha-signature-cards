@@ -200,6 +200,41 @@ test('the card PIN also protects the native thermostat dialog',{skip:!source},as
   ]);
 });
 
+test('the requested profile keeps its color and only the clock disappears on confirmation',{skip:!source},async t => {
+  const page = await dashboard(t);
+  const row = page.locator('[data-key=room0]');
+  const badge = row.locator('.badge');
+  const clock = badge.getByRole('img',{name:'En attente de confirmation du thermostat'});
+  const update = (pending,temperature) => page.evaluate(({pending,temperature})=>{
+    const h = card.hass;
+    const climate = h.states['climate.office'];
+    const order = {order:'heat;19',source:'schedule',profile:'night',pending};
+    card.hass = {...h,states:{...h.states,'input_text.order':{state:JSON.stringify(order)},
+      'climate.office':{...climate,attributes:{...climate.attributes,temperature}}}};
+  },{pending,temperature});
+  const color = () => badge.evaluate(el=>getComputedStyle(el).backgroundColor);
+  await update(true,20.5);
+  assert.equal(await badge.innerText(),'Nuit');
+  assert.equal(await badge.getAttribute('data-tone'),'night');
+  assert.equal(await row.locator('.target').innerText(),'20,5°');
+  assert.equal(await page.locator('.resume').count(),0);
+  assert.equal(await clock.locator('ha-icon').evaluate(el=>el.icon),'mdi:clock-outline');
+  const pendingColor = await color();
+  await page.setViewportSize({width:320,height:680});
+  await update(true,19);
+  assert.equal(await clock.count(),1);
+  const target = await row.locator('.target').boundingBox();
+  const chip = await badge.boundingBox();
+  const icon = await clock.boundingBox();
+  assert.ok(icon.width > 0 && icon.x > chip.x && icon.x + icon.width <= chip.x + chip.width);
+  await update(false,19);
+  assert.equal(await badge.innerText(),'Nuit');
+  assert.equal(await color(),pendingColor);
+  assert.equal(await badge.locator('.confirmation').count(),0);
+  assert.equal((await row.locator('.target').boundingBox()).x,target.x);
+  assert.equal(await page.evaluate(()=>calls.length),1);
+});
+
 test('named rules follow the real setpoint in both badges, including changes at the same temperature',{skip:!source},async t => {
   const page = await dashboard(t,false);
   const update = data => page.evaluate(data => {
@@ -210,19 +245,28 @@ test('named rules follow the real setpoint in both badges, including changes at 
   const badge = page.locator('[data-key=room0] .badge');
   assert.equal(await badge.innerText(),'Séchage du linge');
   assert.equal(await badge.getAttribute('data-tone'),'fixed');
+  await update({pending:true});
+  assert.equal(await badge.innerText(),'Séchage du linge');
+  assert.equal(await badge.locator('.confirmation').count(),1);
   await page.locator('[data-key=tab1]').click();
   await page.locator('button.program').first().click();
   const origin = page.locator('dialog .title .origin');
   assert.equal(await origin.innerText(),'Séchage du linge');
   assert.equal(await origin.getAttribute('data-tone'),'fixed');
+  assert.equal(await origin.locator('.confirmation').count(),1);
+  await update({pending:false});
+  assert.equal(await origin.innerText(),'Séchage du linge');
+  assert.equal(await origin.locator('.confirmation').count(),0);
   await update({rule:'Télétravail',profile:'home'});
   assert.equal(await origin.innerText(),'Télétravail');
   assert.equal(await origin.getAttribute('data-tone'),'home');
   assert.match(await page.locator('dialog .summary').innerText(),/Éco · 18,5/);
   await update({pending:true});
-  assert.equal(await origin.innerText(),'En attente · Séchage du linge');
+  assert.equal(await origin.innerText(),'Séchage du linge');
+  assert.equal(await origin.locator('.confirmation').count(),1);
   await update({manual:true});
   assert.equal(await origin.innerText(),'Réglage manuel');
+  assert.equal(await origin.locator('.confirmation').count(),0);
   await page.locator('dialog .close').click();
   await page.locator('[data-key=tab2]').click();
   assert.doesNotMatch(await page.locator('.matrix.headings').innerText(),/Humidité/);
