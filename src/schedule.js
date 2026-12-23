@@ -84,6 +84,18 @@ function iconButton(parent,cls,icon,caption,click) {
   return btn;
 }
 
+export function scheduleError(parent,t,retry) {
+  const error = node('div','read-error',parent);
+  error.hidden = true;
+  const message = node('span',null,error);
+  message.setAttribute('role','status');
+  text(message,t('Lecture du planning impossible.','Could not load the schedule.'));
+  const button = node('button','retry',error);
+  text(button,t('Réessayer','Retry'));
+  button.onclick = retry;
+  return error;
+}
+
 function mount(root,config,rawConfig,hass) {
   const host = root.host;
   const id = config.entity;
@@ -106,6 +118,7 @@ function mount(root,config,rawConfig,hass) {
   };
 
   let data, week, selected, editing, pending, disposed, loading, timer, error, now, painted;
+  let reloadAfterEdit = false;
   const profilesOnly = !!host.scheduleFocus?.profiles;
   const initialDay = host.scheduleFocus?.day;
   const style = node('style');
@@ -121,8 +134,6 @@ function mount(root,config,rawConfig,hass) {
   const subtitle = node('div','caption',title);
   subtitle.setAttribute('role','status');
   const setpoint = node('div','setpoint',header);
-  const refresh = iconButton(header,'refresh','refresh',t('Actualiser','Refresh'),load);
-  refresh.hidden = profilesOnly;
   if (host.closeSchedule) iconButton(header,'close','close',t('Fermer','Close'),host.closeSchedule);
   const body = host.closeSchedule ? node('div','modal-body',card) : card;
   const summary = node('div','summary',body);
@@ -130,6 +141,7 @@ function mount(root,config,rawConfig,hass) {
   const upcoming = node('div','next',summary);
   const notice = node('div','notice',body);
   notice.setAttribute('role','status');
+  const failure = scheduleError(body,t,() => load(true));
   const chart = node('div','week',body);
   const scale = timeAxis();
   chart.append(scale.axis);
@@ -287,10 +299,10 @@ function mount(root,config,rawConfig,hass) {
     summary.hidden = !show;
     detail.hidden = !show && !profilesAvailable() && editing !== 'profiles';
     if (actions) actions.hidden = detail.hidden;
-    refresh.disabled = loading || !!editing;
+    failure.hidden = !error || !!editing || !available(entity);
     text(notice,!id ? t('Choisis une entité de planning.','Select a schedule entity.')
       : !available(entity) ? t('Planning indisponible','Schedule unavailable')
-      : error ? t('Lecture impossible. Réessaie avec Actualiser.','Cannot read the schedule. Try refreshing.')
+      : error ? ''
       : !data ? t('Chargement…','Loading…')
       : config.profiles_entity && !temperatures ? t('Profils indisponibles. Valeurs de secours affichées.',
         'Profiles unavailable. Showing fallback values.') : '');
@@ -317,18 +329,26 @@ function mount(root,config,rawConfig,hass) {
     showDay(show ? week[selected] : undefined);
   }
 
-  async function load() {
-    if (profilesOnly || disposed || editing || loading || !available(hass.states?.[id])) return;
+  async function load(syncOverview = false) {
+    if (profilesOnly || disposed || loading || !available(hass.states?.[id])) return;
+    if (editing) {
+      reloadAfterEdit = true;
+      return;
+    }
     const slot = host.scheduleFocus?.slot;
-    if (slot) delete host.scheduleFocus.slot;
     loading = true;
     error = false;
+    reloadAfterEdit = false;
     paint();
     try { setData(await fetchSchedule(hass,id)); }
     catch { setData(undefined); error = true; }
     finally {
       loading = false;
-      if (!disposed) paint(slot);
+      if (!disposed) {
+        if (slot && !error) delete host.scheduleFocus.slot;
+        if (syncOverview && !error) host.onWeekChange?.(week);
+        paint(slot);
+      }
     }
   }
 
@@ -336,6 +356,11 @@ function mount(root,config,rawConfig,hass) {
     if (profilesOnly) return host.closeSchedule();
     editing = false;
     painted = undefined;
+    if (reloadAfterEdit) {
+      setData(undefined);
+      paint();
+      return load(true);
+    }
     paint();
   }
 
@@ -377,7 +402,6 @@ function mount(root,config,rawConfig,hass) {
     editing = row ? 'slot' : 'copy';
     painted = undefined;
     chart.toggleAttribute('data-editing',!!row);
-    refresh.disabled = true;
     detail.replaceChildren();
     const attr = hass.states?.[config.climate_entity]?.attributes;
     const bounds = {unit,min:attr?.min_temp ?? (unit === '°F' ? 45 : 10), max:attr?.max_temp ?? (unit === '°F' ? 95 : 35),
@@ -397,12 +421,15 @@ function mount(root,config,rawConfig,hass) {
           const saved = await saveSchedule(hass,id,data.source,draft,valid);
           if (!valid()) return;
           if (saved.conflict) {
-            text(message,t('Planning modifié ailleurs. Annule puis actualise avant de réessayer.',
-              'Schedule changed elsewhere. Cancel and refresh before retrying.'));
+            reloadAfterEdit = true;
+            host.onWeekConflict?.();
+            text(message,t('Planning modifié ailleurs. Annule pour charger la dernière version.',
+              'Schedule changed elsewhere. Cancel to load the latest version.'));
             return;
           }
           setData(saved);
-          host.onWeekSaved?.(week);
+          reloadAfterEdit = false;
+          host.onWeekChange?.(week);
           editing = false;
           paint();
         } catch {

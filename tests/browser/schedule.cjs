@@ -391,7 +391,57 @@ test('stale or invalid drafts do not overwrite a remote change',{skip:!source},a
   await page.evaluate(()=>window.plan.name='Modified elsewhere');
   await page.locator('.save').click();
   await page.locator('.validation').filter({hasText:'modifié ailleurs'}).waitFor();
+  assert.equal(await end.inputValue(),'16');
+  await page.evaluate(()=>{ plan.monday[0].data.target='home'; });
+  await page.locator('.cancel').click();
+  await page.locator('.slot[data-tone=home]').nth(1).waitFor();
+  assert.equal(await page.evaluate(()=>historyCalls.filter(m=>m.type==='schedule/list').length),3);
   assert.equal(await page.evaluate(()=>window.historyCalls.some(m=>m.type==='schedule/update')),false);
+});
+
+test('a failed room read offers Retry only until a successful read, also in a thermostat dialog',{skip:!source},async t=>{
+  const page = await dashboard(t,false);
+  for (const kind of ['schedule','thermostat']) {
+    await page.evaluate(kind=>{
+      window.historyCalls.length = 0;
+      window.base.callWS = async msg => {
+        historyCalls.push(msg);
+        if (historyCalls.length===1) throw Error('Offline');
+        return {response:{'schedule.office':structuredClone(plan)}};
+      };
+      window.show(kind,{schedule_entity:'schedule.office'});
+    },kind);
+    if (kind==='thermostat') await page.locator('.open-schedule').tap();
+    const retry = page.getByRole('button',{name:'Réessayer'});
+    await retry.waitFor();
+    assert.equal(await page.locator('signature-schedule .header .refresh').count(),0);
+    await retry.tap();
+    await page.locator('.slot').first().waitFor();
+    assert.ok(await retry.isHidden());
+    assert.deepEqual(await page.evaluate(()=>historyCalls.map(c=>c.service)),['get_schedule','get_schedule']);
+    if (kind==='thermostat') await page.locator('.close').tap();
+  }
+});
+
+test('a schedule change during editing is picked up on cancel without replacing the draft',{skip:!source},async t=>{
+  const page = await dashboard(t);
+  await page.evaluate(()=>window.show('schedule'));
+  await page.locator('.slot').first().click();
+  await page.locator('.choice[data-tone=night]').tap();
+  await page.evaluate(()=>{
+    plan.monday[0].data.target='home';
+    const entity = {...base.states['schedule.office']};
+    card.hass = {...base,states:{...base.states,'schedule.office':entity}};
+  });
+  assert.equal(await page.locator('.choice[aria-pressed=true]').getAttribute('data-tone'),'night');
+  const reads = () => page.evaluate(()=>historyCalls.filter(m=>m.type==='schedule/list').length);
+  assert.equal(await reads(),1);
+  await page.locator('.cancel').click();
+  await page.locator('.slot[data-tone=home]').nth(1).waitFor();
+  assert.equal(await reads(),2);
+  await page.locator('.slot').first().click();
+  await page.locator('.cancel').click();
+  assert.equal(await reads(),2);
 });
 
 test('read-only week stays usable without admin privileges',{skip:!source},async t=>{

@@ -33,6 +33,9 @@ strong,.name,legend { font-size:var(--name-size); font-weight:var(--emphasis) }
 .icon { --mdc-icon-size:22px; background:var(--control); color:var(--ink) }
 .icon-button { color:var(--quiet); --mdc-icon-size:18px }
 .close { background:var(--control) }
+.read-error { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; padding:10px 0; color:var(--quiet) }
+.retry { background:var(--control); color:var(--ink); padding:0 12px; min-height:40px; border-radius:var(--radius); font-weight:var(--emphasis) }
+@media (pointer:coarse) { .retry { min-height:var(--signature-control-touch-height,44px) } }
 .axis {
   display:flex; position:relative; align-items:center; height:22px; direction:ltr;
   white-space:nowrap; font-size:var(--signature-legend-font-size,11px);

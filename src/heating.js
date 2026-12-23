@@ -3,7 +3,7 @@ import {createIcon,runAction} from './common.js';
 import {numericValue} from './appearance.js';
 import {numberFormatter} from './number-format.js';
 import {canEdit,currentAndNext,localTime,profileIcons,scheduledProfiles,profileTemperature,readProfiles} from './schedule-data.js';
-import {drawSegment,markTime,names,timeAxis,tone} from './schedule.js';
+import {drawSegment,markTime,names,scheduleError,timeAxis,tone} from './schedule.js';
 import {openSchedule} from './schedule-dialog.js';
 import {available,leadTime,loadWeeks,origin,profileKeys,sources} from './heating-data.js';
 import {heatingStyles} from './heating-styles.js';
@@ -46,18 +46,18 @@ function mount(root,config,rawConfig,hass) {
   const title = node('div','title',header);
   const name = node('div','name',title);
   const status = node('div','caption',title);
-  const refresh = button(header,'icon-button','refresh',t('Actualiser','Refresh'),() => load());
-  refresh.append(createIcon('mdi:refresh'));
   const nav = node('div','tabs',header);
   const buttons = tabs.map((caption,index) => {
     const b = button(nav,'tab','tab'+index,caption,() => {
+      const enteringSchedules = index === 1 && tab !== index;
       tab = index;
-      paint();
+      if (enteringSchedules && !busy) load(); else paint();
     });
     b.append(createIcon('mdi:'+glyphs[index]));
     add(b,'',caption);
     return b;
   });
+  const failure = scheduleError(card,t,() => load(true));
   const body = node('div','body',card);
   const scale = timeAxis();
   const state = id => hass.states?.[id];
@@ -81,14 +81,24 @@ function mount(root,config,rawConfig,hass) {
   function showEditor(r,day,profiles=false,slot) {
     if (dialog || (profiles ? locked() || !r.hasProfiles : !available(state(r.item.schedule_entity)))) return;
     const id = r.item.schedule_entity;
+    let conflicted = false;
     dialog = openSchedule(root,{...r.item,pin:config.pin},hass,r.name,r.name+' · '+tabs[profiles ? 2 : 1],{
       focus:{day,profiles,slot},
-      onSaved:week => {
+      onConflict:() => { conflicted = true; },
+      onWeekChange:week => {
         if (disposed) return;
+        conflicted = false;
         weeks.set(id,week);
         if (busy) load(); else paint();
       },
-      onClose:() => { dialog = undefined; },
+      onClose:() => {
+        dialog = undefined;
+        // Closing the dialog can discard a conflicting draft without pressing Cancel.
+        if (conflicted && !disposed && !busy) {
+          weeks.delete(id);
+          load(true);
+        }
+      },
     });
   }
 
@@ -259,7 +269,8 @@ function mount(root,config,rawConfig,hass) {
       `${count} pièce${count > 1 ? 's' : ''} en chauffe sur ${rooms.length}`,
       `${count} of ${rooms.length} ${rooms.length === 1 ? 'room' : 'rooms'} heating`,
     ) : '');
-    refresh.disabled = busy;
+    const visibleRooms = tab === 1 && rooms[selectedRoom] ? [rooms[selectedRoom]] : rooms;
+    failure.hidden = busy || tab === 2 || !visibleRooms.some(r => !r.week && available(state(r.item.schedule_entity)));
     buttons.forEach((b,i) => b.setAttribute('aria-pressed',String(tab === i)));
     body.replaceChildren();
     if (!rooms.length) return text(node('div','empty',body),t('Ajoutez une pièce dans Contenu.','Add a room under Content.'));
@@ -277,16 +288,17 @@ function mount(root,config,rawConfig,hass) {
       Array.from(body.querySelectorAll('[data-key]')).find(el => el.dataset.key === active)?.focus({preventScroll:true});
   }
 
-  async function load() {
+  async function load(retryMissing = false) {
     const ticket = ++request;
-    const ids = [...new Set(config.items.map(r => r.schedule_entity).filter(id => available(state(id))))];
+    const ids = [...new Set(config.items.map(r => r.schedule_entity)
+      .filter(id => available(state(id)) && (!retryMissing || !weeks.has(id))))];
     busy = ids.length > 0;
-    if (!busy) weeks.clear();
+    if (!busy && !retryMissing) weeks.clear();
     paint();
     if (!busy) return;
     const next = await loadWeeks(hass,ids);
     if (disposed || ticket !== request) return;
-    weeks = next;
+    weeks = retryMissing ? new Map([...weeks,...next]) : next;
     busy = false;
     paint();
   }

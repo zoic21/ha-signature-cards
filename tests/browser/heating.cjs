@@ -295,6 +295,119 @@ test('day comparison opens the selected day and the shared editors preserve unre
   assert.equal(JSON.parse(write.data.value).humidite,19);
 });
 
+test('opening Plannings reloads once without resetting the chosen day or room',{skip:!source},async t => {
+  const page = await dashboard(t);
+  const reads = () => page.evaluate(() => calls.filter(c => c.service==='get_schedule').length);
+  const open = page.locator('[data-key=tab1]');
+  assert.equal(await page.locator('[data-key=refresh],.retry:visible').count(),0);
+  assert.equal(await reads(),1);
+  await open.click();
+  await page.locator('[data-key=day2]').click();
+  await open.click();
+  await page.locator('[data-key=tab0]').click();
+  await page.locator('[data-key=tab2]').click();
+  assert.equal(await reads(),2);
+  await page.evaluate(() => {
+    plan.wednesday = [{from:'00:00',to:'24:00',data:{target:'night'}}];
+  });
+  await open.click();
+  await page.locator('button.program [data-tone=night]').waitFor();
+  assert.equal(await page.locator('.days [aria-pressed=true]').innerText(),'Mer');
+  await page.locator('.room-picker').selectOption('0');
+  await page.locator('[data-key=tab0]').click();
+  await open.click();
+  assert.equal(await page.locator('.room-picker').inputValue(),'0');
+  assert.equal(await reads(),4);
+});
+
+test('a partial overview failure preserves working rooms and retries only missing schedules',{skip:!source},async t => {
+  const page = await dashboard(t,false);
+  await page.evaluate(() => {
+    const h = card.hass;
+    card.setConfig({type:'custom:signature-heating',items:[
+      {entity:'climate.office',schedule_entity:'schedule.office'},
+      {entity:'climate.second',schedule_entity:'schedule.second'},
+      {entity:'climate.other'},
+    ]});
+    card.hass = {...h,states:{...h.states,'schedule.second':{state:'on',attributes:{}}},
+      async callWS(msg) {
+        if (msg.target.entity_id.length!==1) return h.callWS(msg);
+        window.retried = msg.target.entity_id;
+        return {response:{'schedule.second':structuredClone(plan)}};
+      }};
+  });
+  const retry = page.getByRole('button',{name:'Réessayer'});
+  await retry.waitFor();
+  assert.equal(await page.locator('.current .segment').count(),1);
+  await page.locator('[data-key=tab2]').click();
+  assert.ok(await retry.isHidden());
+  await page.locator('[data-key=tab1]').click();
+  await page.setViewportSize({width:320,height:680});
+  await retry.tap();
+  await retry.waitFor({state:'hidden'});
+  assert.deepEqual(await page.evaluate(()=>window.retried),['schedule.second']);
+  assert.equal(await page.locator('button.program .segment').count(),2);
+  assert.equal(await page.locator('.program .track').last().innerText(),'—');
+});
+
+test('cancelling a conflict reloads the room and updates the overview without a write',{skip:!source},async t => {
+  const page = await dashboard(t);
+  await page.locator('[data-key=tab1]').click();
+  const row = page.locator('button.program').first();
+  await row.locator('.segment').click();
+  const dialog = page.locator('dialog');
+  await dialog.locator('.choice[data-tone=night]').tap();
+  await page.evaluate(()=>{ plan.tuesday[0].data.target='home'; });
+  await dialog.locator('.save').click();
+  await dialog.getByText(/modifié ailleurs/).waitFor();
+  assert.equal(await dialog.locator('.choice[aria-pressed=true]').getAttribute('data-tone'),'night');
+  assert.equal(await row.locator('.segment').getAttribute('data-tone'),'idle');
+  await dialog.locator('.cancel').click();
+  await dialog.locator('.slot[data-tone=home]').waitFor();
+  assert.equal(await dialog.locator('.bar strong').innerText(),'Mardi');
+  await dialog.locator('.close').click();
+  assert.equal(await row.locator('.segment').getAttribute('data-tone'),'home');
+  assert.equal(await page.evaluate(()=>calls.some(c=>c.type==='schedule/update')),false);
+});
+
+test('closing a conflicting draft with Escape reloads the room in the overview',{skip:!source},async t => {
+  const page = await dashboard(t);
+  await page.locator('[data-key=tab1]').click();
+  const row = page.locator('button.program').first();
+  await row.locator('.segment').click();
+  await page.locator('dialog .choice[data-tone=night]').tap();
+  await page.evaluate(()=>{ plan.tuesday[0].data.target='home'; });
+  await page.locator('dialog .save').click();
+  await page.getByText(/modifié ailleurs/).waitFor();
+  await page.keyboard.press('Escape');
+  await row.locator('.segment[data-tone=home]').waitFor();
+  assert.equal(await page.locator('dialog').count(),0);
+  assert.equal(await page.evaluate(()=>calls.some(c=>c.type==='schedule/update')),false);
+});
+
+test('a failed direct slot read keeps the intended interval for Retry',{skip:!source},async t => {
+  const page = await dashboard(t);
+  await page.locator('[data-key=tab1]').click();
+  await page.evaluate(()=>{
+    const send = card.hass.callWS;
+    card.hass.callWS = async msg => {
+      if (msg.type==='schedule/list') throw Error('Offline');
+      if (msg.type==='call_service') {
+        card.hass.callWS = send;
+        throw Error('Offline');
+      }
+      return send(msg);
+    };
+  });
+  await page.locator('button.program .segment').click();
+  const dialog = page.locator('dialog');
+  await dialog.getByRole('button',{name:'Réessayer'}).tap();
+  await dialog.locator('.slot-editor').waitFor();
+  assert.equal(await dialog.locator('.slot-heading strong').innerText(),'Mardi');
+  assert.equal(await dialog.locator('.choice[aria-pressed=true]').getAttribute('data-tone'),'idle');
+  assert.equal(await dialog.locator('.retry:visible').count(),0);
+});
+
 test('planning temperatures follow the slot background, including theme changes',{skip:!source},async t => {
   const page = await dashboard(t);
   await page.evaluate(() => {
@@ -306,7 +419,6 @@ test('planning temperatures follow the slot background, including theme changes'
       {from:'20:00',to:'24:00',data:{target:'night'}},
     ];
   });
-  await page.locator('[data-key=refresh]').click();
   await page.locator('[data-key=tab1]').click();
   const labels = page.locator('button.program .temperature');
   // CSS may return rgb(), lch() or another color space. Compare rendered sRGB.
@@ -338,7 +450,6 @@ test('one tap edits the exact slot, including repeated profiles and a short gap 
       {from:'20:30',to:'24:00',data:{target:'night'}},
     ];
   });
-  await page.locator('[data-key=refresh]').tap();
   await page.locator('[data-key=tab1]').tap();
   await page.locator('[data-key=day2]').tap();
   const row = page.locator('button.program').first();
@@ -352,8 +463,7 @@ test('one tap edits the exact slot, including repeated profiles and a short gap 
   assert.equal(await dialog.locator('.slot,.marker,.now:visible').count(),0);
   await dialog.locator('.cancel').click();
   assert.equal(await dialog.locator('.bar strong').innerText(),'Mercredi');
-  await dialog.locator('.refresh').click();
-  await dialog.locator('.refresh:enabled').waitFor();
+  assert.equal(await dialog.locator('.refresh,.retry:visible').count(),0);
   assert.equal(await dialog.locator('button.slot').count(),4);
   await dialog.locator('.close').click();
   await page.setViewportSize({width:320,height:660});
