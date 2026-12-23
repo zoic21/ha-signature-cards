@@ -51,7 +51,8 @@ function mount(root,config,rawConfig,hass) {
   };
 
   let data, week, selected, editing, pending, disposed, loading, timer, error, now, painted;
-  let initial = host.scheduleFocus;
+  const profilesOnly = !!host.scheduleFocus?.profiles;
+  const initialDay = host.scheduleFocus?.day;
   const style = node('style');
   text(style,scheduleStyles);
   const card = node('ha-card','schedule');
@@ -65,6 +66,7 @@ function mount(root,config,rawConfig,hass) {
   const subtitle = node('div','caption',title);
   const setpoint = node('div','setpoint',header);
   const refresh = iconButton(header,'refresh','refresh',t('Actualiser','Refresh'),load);
+  refresh.hidden = profilesOnly;
   if (host.closeSchedule) iconButton(header,'close','close',t('Fermer','Close'),host.closeSchedule);
   const body = host.closeSchedule ? node('div','modal-body',card) : card;
   const summary = node('div','summary',body);
@@ -128,9 +130,11 @@ function mount(root,config,rawConfig,hass) {
     }
   }
 
-  function editable() {
-    return data?.source && canEdit(hass,id) && !host.preview && !host.editMode;
-  }
+  const interactive = () => !host.preview && !host.editMode;
+  const slotsEditable = () => interactive() && !!data?.source && canEdit(hass,id);
+  // Profiles are values of a separate helper. HA checks the user's control
+  // permission on input_text.set_value independently of schedule administration.
+  const profilesAvailable = () => interactive() && unit === '°C' && !!config.profiles_entity && !!profileState;
 
   function showDay(rows) {
     if (actions?.childElementCount) {
@@ -138,27 +142,33 @@ function mount(root,config,rawConfig,hass) {
       body.scrollTop = 0;
     }
     detail.replaceChildren();
+    if (detail.hidden) return;
+    const editSlots = slotsEditable(), showProfiles = profilesAvailable();
     const bar = node('div','bar',detail);
-    text(node('strong',null,bar),dayNames[selected]);
-    if (editable()) {
+    if (rows) {
+      const heading = node('div',null,bar);
+      text(node('strong',null,heading),dayNames[selected]);
+      if (!editSlots) text(node('span','caption',heading),t('Créneaux en lecture seule','Read-only time slots'));
+    }
+    if (editSlots || showProfiles) {
       const tools = node('div','day-tools',bar);
-      if (config.profiles_entity && unit === '°C') {
+      if (showProfiles) {
         const label = t('Profils','Profiles');
         const settings = iconButton(tools,'profiles','tune-variant',label,() => editProfilesPanel());
         text(node('span',null,settings),label);
         settings.disabled = !temperatures;
       }
-      if (rows.some(row => row.block)) iconButton(tools,'copy','content-copy',t('Copier la journée','Copy day'),() => edit());
-    } else text(node('span','caption',bar),t('Lecture seule','Read only'));
-    for (const row of rows) {
+      if (editSlots && rows?.some(row => row.block)) iconButton(tools,'copy','content-copy',t('Copier la journée','Copy day'),() => edit());
+    }
+    for (const row of rows ?? []) {
       const {start,end,block} = row;
-      const item = node(editable() ? 'button' : 'div','slot',detail);
+      const item = node(editSlots ? 'button' : 'div','slot',detail);
       item.dataset.tone = tone(block);
       if (now.day === selected && start<=now.time && end>now.time) item.setAttribute('aria-current','time');
       node('span','dot',item);
       text(node('span','hours',item),clock(start)+' – '+clock(end));
       text(node('span','profile',item),describe(block));
-      if (editable()) {
+      if (editSlots) {
         item.append(createIcon(block ? 'mdi:pencil-outline' : 'mdi:plus'));
         item.onclick = () => edit(row);
       }
@@ -173,7 +183,7 @@ function mount(root,config,rawConfig,hass) {
     icon.icon = config.icon || 'mdi:calendar-clock';
     if (typeof hass.themes?.darkMode === 'boolean') card.style.colorScheme = hass.themes.darkMode ? 'dark' : 'light';
     text(name,config.name || entity?.attributes?.friendly_name || id || t('Planning','Schedule'));
-    text(subtitle,t('Planning hebdomadaire','Weekly schedule'));
+    text(subtitle,profilesOnly ? t('Profils de chauffage','Heating profiles') : t('Planning hebdomadaire','Weekly schedule'));
     setpoint.hidden = !config.climate_entity;
     if (!setpoint.hidden) {
       const target = climate?.attributes?.temperature;
@@ -188,11 +198,18 @@ function mount(root,config,rawConfig,hass) {
       temperatures = unit === '°C' ? readProfiles(helper?.state) : null;
       if (editing === 'slot') updateProfileLabels(detail,reading,temp);
     }
+    if (profilesOnly) {
+      chart.hidden = summary.hidden = true;
+      if (!editing && profilesAvailable() && temperatures) editProfilesPanel();
+      text(notice,editing ? '' : t('Profils indisponibles','Profiles unavailable'));
+      return;
+    }
     const show = available(entity) && !!data;
     chart.toggleAttribute('data-editing',editing === 'slot');
     chart.hidden = !show || editing === 'profiles';
-    detail.hidden = summary.hidden = !show;
-    if (actions) actions.hidden = !show;
+    summary.hidden = !show;
+    detail.hidden = !show && !profilesAvailable() && editing !== 'profiles';
+    if (actions) actions.hidden = detail.hidden;
     refresh.disabled = loading || !!editing;
     text(notice,!id ? t('Choisis une entité de planning.','Select a schedule entity.')
       : !available(entity) ? t('Planning indisponible','Schedule unavailable')
@@ -200,29 +217,20 @@ function mount(root,config,rawConfig,hass) {
       : !data ? t('Chargement…','Loading…')
       : config.profiles_entity && !temperatures ? t('Profils indisponibles. Valeurs de secours affichées.',
         'Profiles unavailable. Showing fallback values.') : '');
-    if (!show) return;
-    if (selected == null || followToday) selected = now.day;
-    if (initial && !loading) {
-      const focus = initial;
-      initial = undefined;
-      if (days[focus.day]) selected = focus.day;
-      if (focus.profiles && editable() && config.profiles_entity && temperatures) {
-        editProfilesPanel();
-        return;
-      }
-    }
+    if (selected == null) selected = days[initialDay] ? initialDay : now.day;
+    else if (followToday) selected = now.day;
     // Keep the focused slot and the draft intact on thermostat-only updates.
-    const key = [data,config,selected,now.day,Math.floor(now.time/60),!!editable(),entity,helper];
+    const key = [data,config,selected,now.day,Math.floor(now.time/60),slotsEditable(),profilesAvailable(),entity,helper];
     if (painted && key.every((field,i) => field === painted[i])) return;
     painted = key;
-    paintSummary(week);
+    if (show) paintSummary(week);
     if (editing) return;
-    drawWeek(week);
-    showDay(week[selected]);
+    if (show) drawWeek(week);
+    showDay(show ? week[selected] : undefined);
   }
 
   async function load() {
-    if (disposed || editing || loading || !available(hass.states?.[id])) return;
+    if (profilesOnly || disposed || editing || loading || !available(hass.states?.[id])) return;
     loading = true;
     error = false;
     paint();
@@ -235,22 +243,23 @@ function mount(root,config,rawConfig,hass) {
   }
 
   function cancelEdit() {
+    if (profilesOnly) return host.closeSchedule();
     editing = false;
     painted = undefined;
     paint();
   }
 
   function editProfilesPanel() {
-    if (!editable() || pending || loading || !temperatures) return;
+    if (!profilesAvailable() || pending || !temperatures) return;
     const entity_id = config.profiles_entity;
     const {state,attributes} = profileState;
     editing = 'profiles';
     detail.replaceChildren();
-    paint();
+    if (!profilesOnly) paint();
     const panel = editProfiles(detail,{data:temperatures,attributes,reading,t,actions,cancel:cancelEdit,
       submit:(value,button,fields,message) => guardPin(host,button,async () => {
-        if (pending || disposed || !editable() || !button.isConnected) return;
-        if (config.profiles_entity !== entity_id || hass.states?.[entity_id]?.state !== state) {
+        if (pending || disposed || !interactive() || !button.isConnected) return;
+        if (!profilesAvailable() || config.profiles_entity !== entity_id || hass.states?.[entity_id]?.state !== state) {
           text(message,t('Profils modifiés ailleurs. Annule puis rouvre les profils.',
             'Profiles changed elsewhere. Cancel and reopen profiles.'));
           return;
@@ -274,7 +283,7 @@ function mount(root,config,rawConfig,hass) {
   }
 
   function edit(row) {
-    if (!editable() || pending || loading) return;
+    if (!slotsEditable() || pending || loading) return;
     editing = row ? 'slot' : 'copy';
     painted = undefined;
     chart.toggleAttribute('data-editing',!!row);
@@ -287,13 +296,13 @@ function mount(root,config,rawConfig,hass) {
       preview:draft => drawWeek(days.map(key => intervals(draft[key]))),
       cancel:cancelEdit,
       submit:(draft,button,fields,message) => guardPin(host,button,async () => {
-        if (pending || disposed || !editable() || !button.isConnected) return;
+        if (pending || disposed || !slotsEditable() || !button.isConnected) return;
         const setPending = value => {
           pending = fields.disabled = value;
           if (actions) actions.disabled = value;
         };
         setPending(true);
-        const valid = () => !disposed && editable() && available(hass.states?.[id]) && button.isConnected;
+        const valid = () => !disposed && slotsEditable() && available(hass.states?.[id]) && button.isConnected;
         try {
           const saved = await saveSchedule(hass,id,data.source,draft,valid);
           if (!valid()) return;
@@ -336,7 +345,11 @@ function mount(root,config,rawConfig,hass) {
       const previous = hass.states?.[id];
       hass = next;
       config = resolved;
-      if (editing && !editable()) { editing = false; painted = undefined; }
+      if (editing && (editing === 'profiles' ? !interactive() : !slotsEditable())) {
+        editing = false;
+        painted = undefined;
+        if (profilesOnly) return host.closeSchedule();
+      }
       paint();
       if (previous !== hass.states?.[id]) load();
     },

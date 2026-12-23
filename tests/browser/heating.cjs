@@ -52,8 +52,8 @@ async function dashboard(t,admin=true) {
   return page;
 }
 
-test('setpoint, actual heating and cause are independent of planning and use native actions',{skip:!source},async t => {
-  const page = await dashboard(t);
+test('non-admin setpoints and resume use native actions independently of planning',{skip:!source},async t => {
+  const page = await dashboard(t,false);
   const row = page.locator('[data-key=room0]');
   assert.match(await row.innerText(),/Lampe de travail/);
   assert.match(await row.innerText(),/Prévu · 18,5°/);
@@ -116,14 +116,42 @@ test('all views fit narrow screens, read-only schedules cannot be edited',{skip:
       assert.equal(await page.locator('ha-card').evaluate(el => el.scrollWidth <= el.clientWidth),true,width+' tab '+tab);
     }
   }
-  await page.locator('[data-key=profiles0]').click();
-  await page.getByText('Lecture seule').waitFor();
-  assert.equal(await page.locator('.save,button.slot,.profile-editor').count(),0);
+  await page.locator('[data-key=tab1]').click();
+  await page.locator('button.program').first().click();
+  await page.getByText('Créneaux en lecture seule').waitFor();
+  assert.equal(await page.locator('.save,button.slot,.copy,.profile-editor').count(),0);
+  assert.ok(await page.locator('.profiles').isEnabled());
   await page.locator('dialog .close').click();
   await page.evaluate(() => {card.preview=true;});
+  await page.locator('[data-key=tab2]').click();
+  assert.ok(await page.locator('[data-key=profiles0]').isDisabled());
   await page.locator('[data-key=tab0]').click();
   await page.locator('[data-key=room0]').click();
   assert.equal(await page.locator('.apply').count(),0);
+});
+
+test('non-admin profiles use only the room helper even if the schedule is unavailable',{skip:!source},async t => {
+  const page = await dashboard(t,false);
+  await page.evaluate(() => {
+    card.hass = {...card.hass,states:{...card.hass.states,'schedule.office':{state:'unavailable'}}};
+    calls.length = 0;
+  });
+  await page.locator('[data-key=tab2]').click();
+  assert.ok(await page.locator('[data-key=profiles1]').isDisabled());
+  await page.locator('[data-key=profiles0]').click();
+  await page.locator('.profile-editor [data-tone=idle] .increase').click();
+  await page.locator('.profile-editor [data-tone=avance_h] .increase').click();
+  await page.evaluate(() => {
+    card.hass = {...card.hass,states:{...card.hass.states,'climate.office':{state:'off',attributes:{}}}};
+  });
+  await page.locator('.save').click();
+  await page.locator('dialog').waitFor({state:'detached'});
+  const writes = await page.evaluate(() => calls);
+  assert.equal(writes.length,1);
+  assert.equal(writes[0].domain,'input_text');
+  assert.equal(writes[0].service,'set_value');
+  assert.equal(writes[0].data.entity_id,'input_text.profiles');
+  assert.deepEqual(JSON.parse(writes[0].data.value),{home:20.5,idle:19,night:17,away:16,humidite:19,vacances:16,avance_h:2.5});
 });
 
 test('the room editor filters helpers and keeps the optional order separate',{skip:!source},async t => {

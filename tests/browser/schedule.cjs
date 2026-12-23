@@ -348,7 +348,7 @@ test('read-only week stays usable without admin privileges',{skip:!source},async
   await page.evaluate(()=>window.show('schedule',{profiles_entity:'input_text.room'}));
   assert.equal(await page.locator('.profiles').count(),0);
   await page.locator('.day').nth(3).click();
-  assert.match(await page.locator('.bar').innerText(),/Lecture seule/);
+  assert.match(await page.locator('.bar').innerText(),/Créneaux en lecture seule/);
   assert.equal(await page.locator('button.slot,.copy').count(),0);
   assert.deepEqual(await page.evaluate(()=>window.historyCalls.map(c=>c.service)),['get_schedule']);
 });
@@ -418,9 +418,9 @@ test('dashboard previews cannot change native helpers, including through the the
   assert.ok(await page.evaluate(()=>window.historyCalls.every(m=>m.type!=='schedule/update')));
 });
 
-async function profilesDashboard(t,kind,raw) {
-  const page = await dashboard(t);
-  await page.evaluate(({kind,raw})=>{
+async function profilesDashboard(t,kind,raw,{admin=true,pin}={}) {
+  const page = await dashboard(t,admin);
+  await page.evaluate(({kind,raw,pin})=>{
     const helper = 'input_text.room';
     window.setProfiles = (state,max=255) => {
       const states = {...window.base.states,[helper]:{state,attributes:{max}}};
@@ -432,14 +432,51 @@ async function profilesDashboard(t,kind,raw) {
       window.historyCalls.push({domain,service,...data});
       window.setProfiles(data.value);
     };
-    window.show(kind,{...(kind==='thermostat'?{schedule_entity:'schedule.office'}:{}),
+    window.show(kind,{pin,...(kind==='thermostat'?{schedule_entity:'schedule.office'}:{}),
       profiles_entity:helper,temperature_night:17,temperature_away:16,temperature_humide:19});
-  },{kind,raw});
+  },{kind,raw,pin});
   if (kind==='thermostat') await page.locator('.open-schedule').click();
   await page.locator('.profiles').waitFor();
   await page.evaluate(()=>window.historyCalls.length=0);
   return page;
 }
+
+test('non-admin thermostat saves profiles with PIN and leaves the week read-only',{skip:!source},async t=>{
+  const page = await profilesDashboard(t,'thermostat','{"extra":42,"idle":18}',{admin:false,pin:{code:'1234'}});
+  await page.locator('.profiles').tap();
+  await page.locator('.profile-editor [data-tone=idle] .increase').tap();
+  await page.locator('.save').tap();
+  const input = page.getByRole('dialog',{name:'Code requis'}).locator('input');
+  await input.waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.historyCalls),[]);
+  await input.pressSequentially('1234');
+  await input.press('Enter');
+  await page.locator('.profiles').waitFor();
+  assert.match(await page.locator('signature-schedule .current').innerText(),/Éco · 18,5/);
+  assert.equal(await page.locator('button.slot,.copy').count(),0);
+  const calls = await page.evaluate(()=>window.historyCalls);
+  assert.deepEqual(calls,[{domain:'input_text',service:'set_value',entity_id:'input_text.room',
+    value:JSON.stringify({extra:42,idle:18.5,home:20.5,night:17,away:16,humidite:19})}]);
+});
+
+test('non-admin profiles keep the draft on permission errors and stop in edit mode',{skip:!source},async t=>{
+  const page = await profilesDashboard(t,'schedule','{"idle":18}',{admin:false});
+  await page.evaluate(()=>{
+    window.base.callService = async (domain,service)=>{
+      window.historyCalls.push({domain,service});
+      throw Error('Unauthorized');
+    };
+  });
+  await page.locator('.profiles').click();
+  await page.locator('.profile-editor [data-tone=idle] .increase').click();
+  await page.locator('.save').click();
+  assert.match(await page.locator('.validation').innerText(),/droits/);
+  assert.equal(await page.locator('[data-tone=idle] input').inputValue(),'18.5');
+  await page.evaluate(()=>{window.card.editMode=true;});
+  await page.locator('.save').waitFor({state:'detached'});
+  assert.equal(await page.locator('.profiles,button.slot,.copy').count(),0);
+  assert.deepEqual(await page.evaluate(()=>window.historyCalls),[{domain:'input_text',service:'set_value'}]);
+});
 
 test('profile editing seeds a new helper, keeps the frame and sends only one JSON write',{skip:!source},async t=>{
   const page = await profilesDashboard(t,'thermostat','unknown');

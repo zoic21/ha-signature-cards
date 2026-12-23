@@ -80,11 +80,11 @@ function mount(root,config,rawConfig,hass) {
     const {source,profile,name} = origin(item,hass.states);
     const rule = source === 'schedule' && Object.hasOwn(labels,profile) ? label(profile)
       : Object.hasOwn(sources,source) ? sources[source][lang] : '—';
-    return {item,climate,attrs,week,value,heating,source,profile,rule,origin:name || rule,name:roomName(item)};
+    return {item,climate,attrs,week,value,hasProfiles:!!data,heating,source,profile,rule,origin:name || rule,name:roomName(item)};
   }
 
   function showEditor(r,day,profiles=false) {
-    if (dialog || !available(state(r.item.schedule_entity))) return;
+    if (dialog || (profiles ? locked() || !r.hasProfiles : !available(state(r.item.schedule_entity)))) return;
     const id = r.item.schedule_entity;
     dialog = openSchedule(root,{...r.item,pin:config.pin},hass,r.name,r.name+' · '+tabs[profiles ? 2 : 1],{
       focus:{day,profiles},
@@ -280,7 +280,7 @@ function mount(root,config,rawConfig,hass) {
     for (const k of profileKeys) add(head,cls(k),label(k));
     rooms.forEach((r,i) => {
       const row = button(body,'row matrix','profiles'+i,null,() => showEditor(r,now.day,true));
-      row.disabled = !(unit === '°C' && r.item.profiles_entity && available(state(r.item.schedule_entity)));
+      row.disabled = locked() || !r.hasProfiles;
       if (!row.disabled) row.setAttribute('aria-haspopup','dialog');
       identity(row,r);
       for (const k of profileKeys) {
