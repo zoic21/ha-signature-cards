@@ -7,10 +7,11 @@ import {drawOrigin,drawSegment,markTime,names,scheduleError,timeAxis,tone} from 
 import {openSchedule} from './schedule-dialog.js';
 import {available,leadTime,loadWeeks,orderProfiles,origin,profileKeys,sources} from './heating-data.js';
 import {heatingStyles} from './heating-styles.js';
+import {mountHeatingHistory} from './heating-history.js';
 
 const views = new WeakMap();
 const labels = {...orderProfiles,avance_h:['Avance','Lead time'],gap:['Hors plage','Outside schedule'],custom:['Autre','Other']};
-const glyphs = ['tune-variant','calendar-week','thermometer'];
+const glyphs = ['tune-variant','calendar-week','thermometer','chart-line'];
 const language = hass => (hass.locale?.language || hass.language || 'en').startsWith('fr') ? 0 : 1;
 
 function add(parent,cls,value) {
@@ -32,7 +33,9 @@ function mount(root,config,rawConfig,hass) {
   const format = numberFormatter(hass,2).format;
   const deg = n => Number.isFinite(n) ? format(n)+'°' : '—';
   const label = n => Object.hasOwn(labels,n) ? labels[n][lang] : '—';
-  const tabs = [t('Consignes','Setpoints'),t('Plannings','Schedules'),t('Profils','Profiles')];
+  const tabs = [t('Consignes','Setpoints'),t('Plannings','Schedules'),t('Profils','Profiles'),t('Historique','History')];
+  const historyPrefs = {hours:24,index:-1,humidity:true,measured:true,target:true};
+  let history;
   let tab = 0, selectedDay, selectedRoom = -1, selectedProfile = 'home', dialog;
   let weeks = new Map(), request = 0, busy = false, disposed = false, timer;
   const style = node('style');
@@ -269,8 +272,18 @@ function mount(root,config,rawConfig,hass) {
       `${count} of ${rooms.length} ${rooms.length === 1 ? 'room' : 'rooms'} heating`,
     ) : '');
     const visibleRooms = tab === 1 && rooms[selectedRoom] ? [rooms[selectedRoom]] : rooms;
-    failure.hidden = busy || tab === 2 || !visibleRooms.some(r => !r.week && available(state(r.item.schedule_entity)));
+    failure.hidden = busy || tab >= 2 || !visibleRooms.some(r => !r.week && available(state(r.item.schedule_entity)));
     buttons.forEach((b,i) => b.setAttribute('aria-pressed',String(tab === i)));
+    if (tab === 3 && rooms.length) {
+      if (!history) {
+        body.replaceChildren();
+        history = mountHeatingHistory(body,historyPrefs,{t,unit,zone,format,identity,button,add});
+      }
+      history.update(hass,rooms);
+      return;
+    }
+    history?.dispose();
+    history = undefined;
     body.replaceChildren();
     if (!rooms.length) return text(node('div','empty',body),t('Ajoutez une pièce dans Contenu.','Add a room under Content.'));
     const tones = new Set();
@@ -306,7 +319,12 @@ function mount(root,config,rawConfig,hass) {
     if (!document.hidden) paint();
     timer = setTimeout(tick,60000-Date.now()%60000+25);
   }
-  function visible() { if (!document.hidden) load(); }
+  function visible() {
+    if (!document.hidden) {
+      history?.reload();
+      load();
+    }
+  }
   document.addEventListener('visibilitychange',visible);
   load();
   timer = setTimeout(tick,60000-Date.now()%60000+25);
@@ -322,6 +340,7 @@ function mount(root,config,rawConfig,hass) {
     },
     dispose() {
       disposed = true;
+      history?.dispose();
       scale.dispose();
       dialog?.close();
       clearTimeout(timer);

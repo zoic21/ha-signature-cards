@@ -4,7 +4,7 @@ export const cards = {
   compact: ['Compact', 'Compact', 'État et commandes sur une ligne.', 'State and controls on one line.'],
   thermostat: ['Thermostat', 'Thermostat', 'Consigne graduée et température de la pièce.', 'Graduated setpoint and room temperature.'],
   schedule: ['Planning', 'Schedule', 'Semaine de chauffage et détail des créneaux par jour.', 'Weekly heating schedule with daily time slots.'],
-  heating: ['Chauffage', 'Heating', 'Comparer et régler les consignes, plannings et profils par pièce.', 'Compare and edit setpoints, schedules and profiles by room.'],
+  heating: ['Chauffage', 'Heating', 'Consignes, plannings, profils et historique par pièce.', 'Setpoints, schedules, profiles and history by room.'],
   cover: ['Volet', 'Cover', 'Position graduée et commandes d’ouverture du volet.', 'Graduated position and cover controls.'],
   gauge: ['Jauge', 'Gauge', 'Mesure en lecture seule sur un cadran gradué.', 'Read-only measurement on a graduated dial.'],
   details: ['Détails', 'Details', 'Mesures et états en sections, avec des détails repliables.', 'Readings and states in sections, with collapsible details.'],
