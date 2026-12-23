@@ -21,6 +21,60 @@ export const tone = block => {
 const available = state => !!state && !['unknown','unavailable'].includes(state.state);
 const language = hass => (hass.locale?.language || hass.language || 'en').startsWith('fr') ? 0 : 1;
 
+// Keep the clock inside the scale, even at midnight. Only hide ticks it actually covers.
+export function timeAxis() {
+  const axis = node('span','axis');
+  const ticks = [0,6,12,18,24].map(hour => {
+    const tick = node('span','hour',axis);
+    tick.style.left = toWidth(hour*3600);
+    text(tick,hour+' h');
+    return tick;
+  });
+  const badge = node('time','now',axis);
+  badge.setAttribute('aria-current','time');
+  const observer = new ResizeObserver(() => {
+    const {left,right} = badge.getBoundingClientRect();
+    for (const tick of ticks) {
+      const box = tick.getBoundingClientRect();
+      tick.style.visibility = !badge.hidden && box.left < right+5 && box.right > left-5 ? 'hidden' : '';
+    }
+  });
+  return {
+    axis,
+    update(time) {
+      badge.hidden = time == null;
+      if (!badge.hidden) {
+        axis.style.setProperty('--now',toWidth(time));
+        text(badge,clock(time).slice(0,5));
+      }
+      observer.disconnect();
+      observer.observe(axis);
+    },
+    dispose() { observer.disconnect(); },
+  };
+}
+
+export function markTime(track,time) {
+  node('span','marker',track).style.left = toWidth(time);
+}
+
+// This is a pointer shortcut. The day button still gives access to every slot
+// from the keyboard, including intervals too narrow to hit on the scale.
+export function drawSegment(track,row,key,description,open) {
+  const part = node('span','segment',track);
+  part.style.width = toWidth(row.end-row.start);
+  part.dataset.tone = key;
+  part.title = clock(row.start)+' – '+clock(row.end)+' · '+description;
+  if (open) {
+    part.classList.add('editable');
+    part.onclick = event => {
+      event.stopPropagation();
+      open(row);
+    };
+  }
+  return part;
+}
+
 function iconButton(parent,cls,icon,caption,click) {
   const btn = node('button','icon-button '+cls,parent);
   btn.append(createIcon('mdi:'+icon));
@@ -77,8 +131,8 @@ function mount(root,config,rawConfig,hass) {
   const notice = node('div','notice',body);
   notice.setAttribute('role','status');
   const chart = node('div','week',body);
-  const axis = node('div','axis',chart);
-  for (const hour of [0,6,12,18,24]) text(node('span',null,axis),hour+' h');
+  const scale = timeAxis();
+  chart.append(scale.axis);
   const tracks = days.map((key,i) => {
     const button = node('button','day',chart);
     button.setAttribute('aria-label',dayNames[i]);
@@ -98,21 +152,29 @@ function mount(root,config,rawConfig,hass) {
     week = next && days.map(key => intervals(next.week[key]));
   }
 
+  function drawTime() {
+    const todayVisible = editing !== 'slot' || selected === now.day;
+    scale.update(todayVisible ? now.time : null);
+    chart.querySelector('.marker')?.remove();
+    if (todayVisible) markTime(tracks[now.day].track,now.time);
+  }
+
   function drawWeek(week) {
+    const direct = !editing && slotsEditable();
     week.forEach((rows,i) => {
       const {button,track} = tracks[i];
       button.setAttribute('aria-pressed',String(i===selected));
       button.disabled = !!editing;
       button.toggleAttribute('data-today',i===now.day);
       track.replaceChildren();
-      for (const {start,end,block} of rows) {
-        const part = node('span','segment',track);
-        part.style.width = toWidth(end-start);
-        part.dataset.tone = tone(block);
-        part.title = clock(start)+' – '+clock(end)+' · '+describe(block);
-      }
-      if (i===now.day) node('span','marker',track).style.left = toWidth(now.time);
+      const open = direct ? row => {
+        if (editing || loading || !slotsEditable()) return;
+        selected = i;
+        edit(row);
+      } : null;
+      for (const row of rows) drawSegment(track,row,tone(row.block),describe(row.block),open);
     });
+    drawTime();
   }
 
   function paintSummary(week) {
@@ -177,7 +239,7 @@ function mount(root,config,rawConfig,hass) {
     }
   }
 
-  function paint() {
+  function paint(slot) {
     const followToday = !editing && selected === now?.day;
     now = localTime(zone);
     const entity = hass.states?.[id];
@@ -232,20 +294,33 @@ function mount(root,config,rawConfig,hass) {
       : !data ? t('Chargement…','Loading…')
       : config.profiles_entity && !temperatures ? t('Profils indisponibles. Valeurs de secours affichées.',
         'Profiles unavailable. Showing fallback values.') : '');
-    if (selected == null) selected = days[initialDay] ? initialDay : now.day;
+    if (selected == null || slot) selected = days[initialDay] ? initialDay : now.day;
     else if (followToday) selected = now.day;
     // Keep the focused slot and the draft intact on thermostat-only updates.
     const key = [data,config,selected,now.day,Math.floor(now.time/60),slotsEditable(),profilesAvailable(),entity,helper];
     if (painted && key.every((field,i) => field === painted[i])) return;
     painted = key;
     if (show) paintSummary(week);
-    if (editing) return;
+    if (editing) {
+      if (!chart.hidden) drawTime();
+      return;
+    }
+    if (slot && show && slotsEditable()) {
+      // The overview may be stale. Use the freshly loaded row, never its old array index.
+      const match = week[selected].find(row => row.start === slot.start && row.end === slot.end &&
+        !!row.block === !!slot.block && row.block?.data?.target === slot.block?.data?.target);
+      if (match) return edit(match);
+      text(notice,t('Planning modifié depuis l’affichage. Choisis un créneau.',
+        'The schedule has changed. Choose a time slot.'));
+    }
     if (show) drawWeek(week);
     showDay(show ? week[selected] : undefined);
   }
 
   async function load() {
     if (profilesOnly || disposed || editing || loading || !available(hass.states?.[id])) return;
+    const slot = host.scheduleFocus?.slot;
+    if (slot) delete host.scheduleFocus.slot;
     loading = true;
     error = false;
     paint();
@@ -253,7 +328,7 @@ function mount(root,config,rawConfig,hass) {
     catch { setData(undefined); error = true; }
     finally {
       loading = false;
-      if (!disposed) paint();
+      if (!disposed) paint(slot);
     }
   }
 
@@ -370,6 +445,7 @@ function mount(root,config,rawConfig,hass) {
     },
     dispose() {
       disposed = true;
+      scale.dispose();
       clearTimeout(timer);
       document.removeEventListener('visibilitychange',visible);
     },

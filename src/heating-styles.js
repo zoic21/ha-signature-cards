@@ -32,7 +32,6 @@ ${dialogStyles}
 .badge { max-width:100%; overflow-wrap:anywhere; padding:5px 8px; border-radius:10px; font-size:var(--small); font-weight:var(--emphasis); color:color-mix(in srgb,var(--tone,var(--quiet)) 50%,var(--ink)); background:color-mix(in srgb,var(--tone,var(--quiet)) 17%,var(--surface)) }
 .badge[data-source=manual] { --tone:var(--pink-color,#c874a9) }
 .badge[data-source=override],.badge[data-tone=home] { color:var(--warm) }
-.axis { display:flex; justify-content:space-between; direction:ltr; font-size:var(--signature-legend-font-size,11px) }
 .track { height:16px; align-items:stretch }
 .segment { min-width:0; flex:none; overflow:hidden; display:grid; place-items:center; font-size:12px; color:var(--signature-schedule-label-color,#192430); font-weight:var(--emphasis); white-space:nowrap }
 .legend { justify-content:flex-end; padding:14px 6px 0; gap:7px 15px; flex-wrap:wrap; color:var(--quiet); font-size:var(--small) }
@@ -48,8 +47,7 @@ option { color:var(--ink); background:var(--surface) }
 .days [aria-pressed=true],.apply { color:var(--ink); background:color-mix(in srgb,var(--blue) 17%,var(--surface)); font-weight:var(--emphasis) }
 .program { grid-template-columns:minmax(150px,22%) 1fr 16px }
 .program .track { height:28px }
-.program .marker { bottom:auto; height:7px }
-.program .marker::after { content:""; position:absolute; top:27px; width:2px; height:7px; background:var(--ink); box-shadow:0 0 0 1px var(--surface); border-radius:2px }
+.program .temperature { position:relative; z-index:1; padding-inline:3px; border-radius:4px; background:inherit }
 .matrix { grid-template-columns:minmax(166px,2.4fr) repeat(6,minmax(0,1fr)) 16px; gap:4px }
 .matrix:not(.headings) .number { font-size:var(--name-size); font-weight:var(--signature-font-weight-medium,500) }
 .profile-picker { display:none }
@@ -81,7 +79,8 @@ output { text-align:center; min-width:62px; font-size:15px; font-weight:var(--em
   .profile-picker { display:block; margin-top:12px; width:100% }
   .program { grid-template-columns:135px 1fr 14px }
   .program .disc { display:none }
-  .program .segment { font-size:0 }
+  .program .segment { overflow:visible }
+  .program .temperature { display:none }
   .legend { justify-content:flex-start }
 }
 @container (max-width:470px) {
@@ -100,7 +99,6 @@ output { text-align:center; min-width:62px; font-size:15px; font-weight:var(--em
   .flame { --mdc-icon-size:13px }
   .program { grid-template-columns:1fr 16px; gap:7px; padding-block:10px }
   .program .track { grid-area:2/1/3/3; height:19px }
-  .program .marker::after { top:18px }
   .program.headings .axis { grid-area:1/1/2/3 }
   .program.headings > span:first-child { display:none }
   .editor { padding:10px 6px }

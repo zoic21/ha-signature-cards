@@ -2,8 +2,8 @@ import {node,text} from './card-dom.js';
 import {createIcon,runAction} from './common.js';
 import {climateTarget} from './compact-controls.js';
 import {numberFormatter} from './number-format.js';
-import {clock,currentAndNext,dayLength,localTime,scheduledProfiles,profileTemperature,readProfiles} from './schedule-data.js';
-import {names,tone} from './schedule.js';
+import {canEdit,clock,currentAndNext,localTime,scheduledProfiles,profileTemperature,readProfiles} from './schedule-data.js';
+import {drawSegment,markTime,names,timeAxis,tone} from './schedule.js';
 import {openSchedule} from './schedule-dialog.js';
 import {available,leadTime,loadWeeks,origin,profileKeys,sources} from './heating-data.js';
 import {heatingStyles} from './heating-styles.js';
@@ -12,7 +12,6 @@ const views = new WeakMap();
 const labels = {...scheduledProfiles,vacances:sources.vacation,avance_h:['Avance','Lead time'],
   fixed:['Fixe','Fixed'],gap:['Hors plage','Outside schedule'],custom:['Autre','Other']};
 const glyphs = ['tune-variant','calendar-week','thermometer'];
-const percent = n => (n/dayLength*100)+'%';
 const language = hass => (hass.locale?.language || hass.language || 'en').startsWith('fr') ? 0 : 1;
 
 function add(parent,cls,value) {
@@ -61,6 +60,7 @@ function mount(root,config,rawConfig,hass) {
     return b;
   });
   const body = node('div','body',card);
+  const scale = timeAxis();
   const state = id => hass.states?.[id];
   const roomName = item => item.name || state(item.entity)?.attributes?.friendly_name || item.entity;
   const locked = () => host.preview || host.editMode;
@@ -79,11 +79,11 @@ function mount(root,config,rawConfig,hass) {
     return {item,climate,attrs,week,value,hasProfiles:!!data,heating,source,profile,rule,origin:cause,name:roomName(item)};
   }
 
-  function showEditor(r,day,profiles=false) {
+  function showEditor(r,day,profiles=false,slot) {
     if (dialog || (profiles ? locked() || !r.hasProfiles : !available(state(r.item.schedule_entity)))) return;
     const id = r.item.schedule_entity;
     dialog = openSchedule(root,{...r.item,pin:config.pin},hass,r.name,r.name+' · '+tabs[profiles ? 2 : 1],{
-      focus:{day,profiles},
+      focus:{day,profiles,slot},
       onSaved:week => {
         if (disposed) return;
         weeks.set(id,week);
@@ -99,11 +99,6 @@ function mount(root,config,rawConfig,hass) {
     add(cell,'',r.name);
   }
 
-  function axis(row) {
-    const axis = node('span','axis',row);
-    for (const h of [0,6,12,18,24]) add(axis,'',h+' h');
-  }
-
   function expected(r,block) {
     const target = block?.data?.target;
     return Number.isFinite(target) ? target : Object.hasOwn(scheduledProfiles,target) ? r.value(target) : undefined;
@@ -116,20 +111,20 @@ function mount(root,config,rawConfig,hass) {
       return;
     }
     const parts = [];
-    for (const {start,end,block} of r.week[day]) {
-      const part = node('span','segment',lane);
+    const open = tab === 1 && !locked() && canEdit(hass,r.item.schedule_entity)
+      ? row => showEditor(r,day,false,row) : null;
+    for (const row of r.week[day]) {
+      const {start,end,block} = row;
       const key = tone(block);
-      part.dataset.tone = key;
       tones.add(key);
-      part.style.width = percent(end-start);
       const temp = expected(r,block);
-      part.title = clock(start)+' – '+clock(end)+' · '+label(key)+(temp != null ? ' '+deg(temp) : '');
+      const part = drawSegment(lane,row,key,label(key)+(temp != null ? ' '+deg(temp) : ''),open);
       parts.push(part.title);
-      if (tab === 1 && end-start >= 3*3600 && temp != null) text(part,deg(temp));
+      if (tab === 1 && end-start >= 3*3600 && temp != null) add(part,'temperature',deg(temp));
     }
     lane.setAttribute('aria-label',parts.join(', '));
     lane.setAttribute('role','img');
-    if (day === now.day) node('span','marker',lane).style.left = percent(now.time);
+    if (day === now.day) markTime(lane,now.time);
   }
 
   function detail(r,index,now) {
@@ -192,7 +187,8 @@ function mount(root,config,rawConfig,hass) {
     add(head,'number',t('Mesurée','Actual'));
     add(head,'number',t('Consigne','Target'));
     add(head,'reason',t('Origine','Source'));
-    axis(head);
+    head.append(scale.axis);
+    scale.update(now.time);
     rooms.forEach((r,index) => {
       const open = expanded?.index === index;
       const row = button(body,'row current','room'+index,null,() => {
@@ -252,7 +248,8 @@ function mount(root,config,rawConfig,hass) {
     } else add(tools,'name',t('Semaine','Week'));
     const head = node('div','row program headings',body);
     add(head,'',single ? t('Jour','Day') : dayNames[day]);
-    axis(head);
+    head.append(scale.axis);
+    scale.update(single || day === now.day ? now.time : null);
     function line(r,i) {
       const row = button(body,'row program','line'+i,r.name+' · '+dayNames[i],() => showEditor(r,i));
       row.dataset.key += '-'+r.item.entity;
@@ -348,6 +345,7 @@ function mount(root,config,rawConfig,hass) {
     },
     dispose() {
       disposed = true;
+      scale.dispose();
       dialog?.close();
       clearTimeout(timer);
       document.removeEventListener('visibilitychange',visible);

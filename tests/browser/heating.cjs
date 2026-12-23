@@ -113,15 +113,15 @@ test('day comparison opens the selected day and the shared editors preserve unre
   await page.locator('[data-key=tab1]').click();
   assert.equal(await page.locator('.days [aria-pressed=true]').innerText(),'Mar');
   await page.locator('[data-key=day0]').click();
-  await page.locator('button.program').first().click();
+  await page.locator('button.program .identity').first().click();
   await page.locator('.detail .bar').waitFor();
   assert.match(await page.locator('.detail .bar').innerText(),/Lundi/);
   assert.equal(await page.locator('dialog .title .origin').innerText(),'Forçage · Lampe de travail');
   await page.locator('dialog .close').click();
   await page.locator('.room-picker').selectOption('0');
   assert.equal(await page.locator('button.program').count(),7);
-  await page.locator('button.program').nth(1).click();
-  await page.locator('button.slot').first().click();
+  await page.locator('button.program').nth(1).locator('.segment').click();
+  assert.equal(await page.locator('.slot-heading strong').innerText(),'Mardi');
   await page.locator('.choice[data-tone=night]').tap();
   await page.locator('.save').click();
   await page.locator('button.slot').first().waitFor();
@@ -140,6 +140,93 @@ test('day comparison opens the selected day and the shared editors preserve unre
   assert.equal(JSON.parse(write.data.value).humidite,19);
 });
 
+test('one tap edits the exact slot, including repeated profiles and a short gap on mobile',{skip:!source},async t => {
+  const page = await dashboard(t);
+  await page.evaluate(() => {
+    plan.wednesday = [
+      {from:'00:00',to:'08:00',data:{target:'night'}},
+      {from:'08:00',to:'20:00',data:{target:'home'}},
+      {from:'20:30',to:'24:00',data:{target:'night'}},
+    ];
+  });
+  await page.locator('[data-key=refresh]').tap();
+  await page.locator('[data-key=tab1]').tap();
+  await page.locator('[data-key=day2]').tap();
+  const row = page.locator('button.program').first();
+  assert.equal(await page.locator('.axis .now:visible,.marker').count(),0);
+  await row.locator('.segment[data-tone=home] .temperature').click();
+  const dialog = page.locator('dialog');
+  assert.equal(await dialog.locator('.slot-heading strong').innerText(),'Mercredi');
+  assert.equal(await dialog.getByLabel('Début · heures').inputValue(),'8');
+  assert.equal(await dialog.getByLabel('Fin · heures').inputValue(),'20');
+  assert.equal(await dialog.locator('.choice[aria-pressed=true]').getAttribute('data-tone'),'home');
+  assert.equal(await dialog.locator('.slot,.marker,.now:visible').count(),0);
+  await dialog.locator('.cancel').click();
+  assert.equal(await dialog.locator('.bar strong').innerText(),'Mercredi');
+  await dialog.locator('.refresh').click();
+  await dialog.locator('.refresh:enabled').waitFor();
+  assert.equal(await dialog.locator('button.slot').count(),4);
+  await dialog.locator('.close').click();
+  await page.setViewportSize({width:320,height:660});
+  await row.locator('.segment[data-tone=night]').last().tap();
+  assert.equal(await dialog.getByLabel('Début · heures').inputValue(),'20');
+  assert.equal(await dialog.getByLabel('Début · minutes').inputValue(),'30');
+  assert.equal(await dialog.getByLabel('Fin · heures').inputValue(),'24');
+  await dialog.locator('.close').tap();
+  await row.locator('.segment[data-tone=gap]').tap();
+  assert.match(await dialog.locator('.slot-heading').innerText(),/Nouveau créneau/);
+  assert.equal(await dialog.getByLabel('Début · heures').inputValue(),'20');
+  assert.equal(await dialog.getByLabel('Fin · minutes').inputValue(),'30');
+  assert.equal(await page.evaluate(()=>calls.some(c=>c.type==='schedule/update')),false);
+});
+
+test('a stale overview never opens a different slot and the clock cannot intercept taps',{skip:!source},async t => {
+  const page = await dashboard(t);
+  await page.locator('[data-key=tab1]').click();
+  const row = page.locator('button.program').first();
+  const marker = row.locator('.marker');
+  const badge = page.locator('.axis .now');
+  assert.equal(await badge.innerText(),'00:30');
+  assert.equal(await marker.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+  const tapTime = async () => {
+    const box = await marker.boundingBox();
+    await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);
+  };
+  await tapTime();
+  await page.locator('dialog .slot-editor').waitFor();
+  await page.locator('dialog .close').tap();
+  await page.evaluate(()=>{ plan.tuesday[0].data.target='home'; });
+  await tapTime();
+  await page.getByText(/Planning modifié depuis/).waitFor();
+  assert.equal(await page.locator('dialog .slot-editor').count(),0);
+  assert.match(await page.locator('dialog .slot').innerText(),/Confort/);
+  assert.equal(await page.evaluate(()=>calls.some(c=>c.type==='schedule/update')),false);
+});
+
+test('one local clock stays within the scale and clears overlapping ticks after resize',{skip:!source},async t=>{
+  const page = await dashboard(t);
+  for (const [time,local] of [['23:00','00:00'],['11:00','12:00'],['14:12','15:12'],['22:59','23:59']]) {
+    await page.clock.setFixedTime(new Date('2026-12-07T'+time+':00Z'));
+    await page.locator('[data-key=tab1]').click();
+    assert.equal(await page.locator('.axis .now').innerText(),local);
+    for (const width of [320,980]) {
+      await page.setViewportSize({width,height:700});
+      const clear = await page.locator('.axis').evaluate(async el=>{
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        const axis = el.getBoundingClientRect();
+        const badge = el.querySelector('.now').getBoundingClientRect();
+        return badge.left >= axis.left-1 && badge.right <= axis.right+1 &&
+          [...el.querySelectorAll('.hour')].every(hour=>{
+            const rect = hour.getBoundingClientRect();
+            const overlaps = rect.left < badge.right+5 && rect.right > badge.left-5;
+            return overlaps === (getComputedStyle(hour).visibility==='hidden');
+          });
+      });
+      assert.ok(clear,local+' at '+width);
+    }
+  }
+});
+
 test('all views fit narrow screens, read-only schedules cannot be edited',{skip:!source},async t => {
   const page = await dashboard(t,false);
   for (const width of [320,390,500,700,980]) {
@@ -150,7 +237,7 @@ test('all views fit narrow screens, read-only schedules cannot be edited',{skip:
     }
   }
   await page.locator('[data-key=tab1]').click();
-  await page.locator('button.program').first().click();
+  await page.locator('button.program .segment').first().tap();
   await page.getByText('Créneaux en lecture seule').waitFor();
   assert.equal(await page.locator('.save,button.slot,.copy,.profile-editor').count(),0);
   assert.ok(await page.locator('.profiles').isEnabled());
