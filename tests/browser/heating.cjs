@@ -657,3 +657,94 @@ test('the room editor filters helpers and keeps the optional order separate',{sk
   assert.equal(result.saved.items[0].order_entity,'input_text.order');
   assert.equal(result.saved.items[0].profiles_entity,'input_text.profiles');
 });
+
+test('history loads all rooms together on demand and uses one snapshot for the graph and its toggles',{skip:!source},async t => {
+  const page = await dashboard(t,false);
+  await page.evaluate(()=>{
+    customElements.define('statistics-graph-chart-card',class extends HTMLElement {
+      setConfig(config) { this.config = config; }
+    });
+    const h = card.hass;
+    const office = h.states['climate.office'];
+    const attrs = {...office.attributes,current_humidity:55};
+    card.hass = {...h,states:{...h.states,'climate.office':{...office,attributes:attrs}},async callWS(msg) {
+      if (msg.type !== 'history/history_during_period') return h.callWS(msg);
+      calls.push(msg);
+      const start = Date.parse(msg.start_time)/1000, end = Date.parse(msg.end_time)/1000;
+      return {'climate.office':[{s:'heat',lu:start,a:attrs},
+        {s:'heat',lu:start+(end-start)/4,a:{...attrs,hvac_action:'idle'}}]};
+    }};
+  });
+  const requests = () => page.evaluate(()=>calls.filter(m=>m.type === 'history/history_during_period'));
+  assert.equal((await requests()).length,0);
+  await page.setViewportSize({width:320,height:680});
+  await page.locator('[data-key=tab3]').tap();
+  const row = page.locator('[data-key=history-room0]');
+  await row.waitFor();
+  const [msg] = await requests();
+  assert.deepEqual(msg.entity_ids,['climate.office','climate.second']);
+  assert.equal(Date.parse(msg.end_time)-Date.parse(msg.start_time),86400000);
+  assert.ok(msg.include_start_time_state && !msg.no_attributes && !msg.minimal_response && !msg.significant_changes_only);
+  assert.match(await row.innerText(),/6 h 00\s+25 %/);
+  assert.equal(await page.locator('[data-key=history-room1] .heat-2').count(),1);
+  assert.ok(await page.locator('.heating,.tabs,.history-row,.history-tools').evaluateAll(nodes=>
+    nodes.every(n=>n.scrollWidth<=n.clientWidth+1)));
+  await row.tap();
+  const chart = page.locator('.history-chart');
+  const fields = () => chart.evaluate(c=>c.config.entities.map(e=>e.data_value_field));
+  assert.deepEqual(await fields(),['humidity','measured','target','heat']);
+  assert.equal(await chart.evaluate(c=>c.hass.states['climate.office'].attributes.signature_history[0].humidity),55);
+  assert.equal(await page.evaluate(()=>card.hass.states['climate.office'].attributes.signature_history),undefined);
+  const toggle = page.locator('button.humidity');
+  assert.equal(await toggle.getAttribute('aria-pressed'),'true');
+  await toggle.tap();
+  assert.deepEqual(await fields(),['measured','target','heat']);
+  assert.equal(await chart.evaluate(c=>c.config.show_y2_axis),false);
+  await page.locator('.target-key').tap();
+  assert.deepEqual(await fields(),['measured','heat']);
+  await page.locator('.measured-key').tap();
+  assert.deepEqual(await fields(),['target','heat']);
+  await page.locator('.history-room').selectOption('1');
+  assert.equal(await chart.count(),0);
+  assert.match(await page.locator('.history-note').innerText(),/Aucune mesure/);
+  await page.locator('.history-room').selectOption('0');
+  assert.equal(await toggle.getAttribute('aria-pressed'),'false');
+  assert.equal((await requests()).length,1);
+  await page.locator('[data-key=history-168]').tap();
+  assert.equal(await chart.evaluate(c=>c.config.hours_to_show),168);
+  await page.locator('.history-back').tap();
+  assert.equal(await page.locator('[data-key=history-168]').getAttribute('aria-pressed'),'true');
+  assert.match(await row.innerText(),/42 h 00/);
+  await page.evaluate(()=>{
+    const office = {...card.hass.states['climate.office'],last_updated:new Date(Date.now()-3600000).toISOString()};
+    card.hass = {...card.hass,states:{...card.hass.states,'climate.office':office}};
+  });
+  await page.waitForFunction(()=>card.shadowRoot.querySelector('[data-key=history-room0]').innerText.includes('43 h 00'));
+  assert.equal((await requests()).length,2);
+});
+
+test('heating history can retry, ignores stale responses and keeps the cycles without a chart resource',{skip:!source},async t=>{
+  const page = await dashboard(t,false);
+  await page.evaluate(()=>{
+    const send = card.hass.callWS;
+    let count = 0;
+    card.hass.callWS = async msg => {
+      if (msg.type !== 'history/history_during_period') return send(msg);
+      if (++count === 1) return new Promise(resolve=>{ window.finish = resolve; });
+      if (count === 2) throw Error('Recorder offline');
+      return {'climate.office':[{s:'heat',lu:Date.parse(msg.start_time)/1000,a:card.hass.states['climate.office'].attributes}]};
+    };
+  });
+  await page.locator('[data-key=tab3]').click();
+  await page.locator('[data-key=history-6]').click();
+  await page.locator('[data-key=history-retry]').click();
+  await page.evaluate(()=>window.finish({}));
+  const row = page.locator('[data-key=history-room0]');
+  assert.match(await row.innerText(),/6 h 00\s+100 %/);
+  await row.click();
+  assert.match(await page.locator('.history-note').innerText(),/Statistics Graph Chart Card/);
+  assert.equal(await page.locator('.heat-1').count(),1);
+  assert.equal(await page.locator('button.humidity').count(),0);
+  await page.locator('[data-key=tab0]').click();
+  assert.equal(await page.locator('.history-content').count(),0);
+});
