@@ -192,6 +192,39 @@ test('named rules follow the real setpoint in both badges, including changes at 
   assert.equal(await page.locator('.profile-picker option[value=humidite]').count(),0);
 });
 
+test('profile headings and values follow the same palette and mobile selection',{skip:!source},async t => {
+  const page = await dashboard(t);
+  await page.locator('[data-key=tab2]').click();
+  const labels = page.locator('.matrix.headings .number:visible');
+  const values = page.locator('[data-key=profiles0] .number:visible');
+  const keys = ['home','idle','night','away','vacances','avance_h'];
+  const colors = () => values.evaluateAll(cells => cells.map(c => getComputedStyle(c).color));
+  assert.deepEqual(await labels.evaluateAll(cells => cells.map(c => c.querySelector('ha-icon').icon)),
+    ['mdi:home-outline','mdi:leaf','mdi:weather-night','mdi:door-open','mdi:beach','mdi:clock-start']);
+  for (const cells of [labels,values]) {
+    assert.deepEqual(await cells.evaluateAll(all => all.map(c => c.dataset.tone)),keys);
+  }
+  const initial = await colors();
+  assert.equal(new Set(initial).size,5);
+  assert.equal(initial[1],initial[4]);
+  await page.evaluate(() => card.style.setProperty('--signature-wind-rose-color','#00897b'));
+  const updated = await colors();
+  assert.deepEqual(updated.map((v,i) => v !== initial[i]),[false,true,false,false,true,false]);
+  assert.equal(await page.locator('[data-key=profiles1] .number[data-tone]').count(),0);
+  await page.setViewportSize({width:681,height:800});
+  assert.equal(await labels.count(),6);
+  assert.ok(await labels.evaluateAll(cells => cells.every(c => c.scrollWidth <= c.clientWidth+1)));
+  await page.setViewportSize({width:320,height:800});
+  for (const [i,key] of keys.entries()) {
+    await page.locator('.profile-picker').selectOption(key);
+    assert.equal(await labels.getAttribute('data-tone'),key);
+    assert.equal(await values.getAttribute('data-tone'),key);
+    assert.deepEqual(await colors(),[updated[i]]);
+    assert.ok(await labels.evaluate(c => c.scrollWidth <= c.clientWidth+1));
+  }
+  assert.equal(await values.getAttribute('aria-label'),'Avance 2 h');
+});
+
 test('day comparison opens the selected day and the shared editors preserve unrelated data',{skip:!source},async t => {
   const page = await dashboard(t);
   await page.locator('[data-key=tab1]').click();

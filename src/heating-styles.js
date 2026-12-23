@@ -49,7 +49,27 @@ option { color:var(--ink); background:var(--surface) }
 .program .track { height:28px }
 .program .temperature { position:relative; z-index:1; padding-inline:3px; border-radius:4px; background:inherit }
 .matrix { grid-template-columns:minmax(166px,2.4fr) repeat(6,minmax(0,1fr)) 16px; gap:4px }
-.matrix:not(.headings) .number { font-size:var(--name-size); font-weight:var(--signature-font-weight-medium,500) }
+.matrix.headings { min-height:48px }
+.matrix .number { min-width:0 }
+.matrix [data-tone=avance_h] { --tone:var(--quiet) }
+.profile-label {
+  display:inline-flex; align-items:center; justify-content:center; gap:5px; width:min(94px,100%); min-height:28px;
+  border-radius:10px; font-size:calc(var(--small) + .5px); --mdc-icon-size:16px;
+  color:color-mix(in srgb,var(--tone) 55%,var(--ink)); background:color-mix(in srgb,var(--tone) 15%,var(--surface));
+}
+.profile-label ha-icon { flex:none; color:color-mix(in srgb,var(--tone) 82%,var(--ink)) }
+[data-tone=home] .profile-label { color:color-mix(in srgb,var(--warm) 90%,var(--ink)); background:color-mix(in srgb,var(--tone) 19%,var(--surface)) }
+[data-tone=avance_h] .profile-label { color:color-mix(in srgb,var(--quiet) 90%,var(--ink)); background:var(--control) }
+button.matrix .number {
+  font-size:var(--name-size); font-weight:var(--signature-font-weight-medium,500);
+  color:color-mix(in srgb,var(--tone,var(--quiet)) 58%,var(--ink));
+}
+button.matrix [data-tone=home] { color:color-mix(in srgb,var(--warm) 92%,var(--ink)) }
+button.matrix [data-tone=night] { color:light-dark(color-mix(in srgb,var(--tone) 68%,var(--ink)),color-mix(in srgb,var(--tone) 55%,var(--ink))) }
+button.matrix [data-tone=away] { color:color-mix(in srgb,var(--tone) 70%,var(--ink)) }
+@container (max-width:860px) {
+  .profile-label { gap:3px; font-size:var(--small); --mdc-icon-size:14px }
+}
 .profile-picker { display:none }
 .current:has(+ .manual-actions) { border-bottom:0 }
 .manual-actions { padding:0 8px 8px }

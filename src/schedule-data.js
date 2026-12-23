@@ -3,6 +3,8 @@ export const profiles = {
   home:['Confort','Comfort'], idle:['Éco','Eco'], night:['Nuit','Night'],
   away:['Absent','Away'],
 };
+export const profileIcons = {home:'home-outline',idle:'leaf',night:'weather-night',away:'door-open',
+  fixed:'thermometer',vacances:'beach',avance_h:'clock-start'};
 // An older week can still reference this target. Don't offer it for new slots
 // or recreate the key when saving the four editable temperatures.
 export const scheduledProfiles = {...profiles,humidite:['Humidité','Humidity']};
