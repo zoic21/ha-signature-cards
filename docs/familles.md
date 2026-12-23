@@ -62,7 +62,7 @@ items:
     name: Bureau
 ```
 
-- **Consignes** affiche les valeurs réelles du thermostat. Tout utilisateur autorisé à piloter le thermostat peut ouvrir la ligne, ajuster la consigne, puis choisir **Appliquer**. Les limites et le pas viennent du thermostat. En mode manuel, **Reprendre Auto** exécute uniquement l’action facultative `resume_action` que vous configurez.
+- **Consignes** affiche les valeurs réelles du thermostat. Touchez la ligne d’une pièce, y compris sa mini-frise, pour ouvrir la fiche native du thermostat dans Home Assistant. Vous pouvez y régler la consigne selon vos droits. En mode manuel, le bouton **Reprendre Auto** apparaît sous la ligne si vous avez configuré `resume_action`. Seul ce bouton déclenche cette action.
 - **Plannings** compare les pièces pour un jour donné ou affiche la semaine d’une seule pièce. Touchez une plage colorée pour modifier directement ses horaires ou son profil si vous en avez les droits. Le nom de la pièce, le jour ou le chevron ouvre la liste des créneaux de la journée.
 - **Profils** compare les quatre températures, les vacances et le délai d’anticipation du retour. Sur téléphone, sélectionnez la colonne à comparer. Ouvrez la ligne pour modifier les profils de la pièce avec le même éditeur que sur **Signature Planning**. Tout utilisateur autorisé à modifier l’assistant Texte `profiles_entity` de la pièce peut enregistrer les profils en °C, même si le planning est en lecture seule ou indisponible. Les réglages de secours `temperature_*` sont ceux du planning individuel.
 

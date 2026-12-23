@@ -10,7 +10,7 @@ ${dialogStyles}
 .tab ha-icon { flex:none }
 .title .caption { margin-top:3px }
 .icon-button { width:40px; height:40px; --mdc-icon-size:20px }
-.tabs,.tab,.days,.tools,.identity,.disc,.legend,.legend > span,.controls,.step,.editor { display:flex; align-items:center }
+.tabs,.tab,.days,.tools,.identity,.disc,.legend,.legend > span,.resume { display:flex; align-items:center }
 .tabs { padding:4px; background:var(--control); border-radius:var(--radius); gap:3px }
 .tab,.days button { border-radius:calc(var(--radius) - 3px); flex:1 0 auto; white-space:nowrap; justify-content:center; padding:0 12px; min-height:38px; gap:6px; color:var(--quiet); font-weight:var(--emphasis); --mdc-icon-size:17px }
 .tab[aria-pressed=true] { color:var(--ink); background:var(--surface); box-shadow:0 1px 5px #0001 }
@@ -39,25 +39,22 @@ ${dialogStyles}
 .today > span:first-child { margin-inline-end:auto }
 .dot { height:11px; width:11px; border-radius:4px }
 .tools { flex-wrap:wrap; padding:12px 0 2px; justify-content:space-between; gap:8px }
-select,.step,.resume,.apply { min-height:40px; border-radius:11px; padding:0 10px; background:var(--control) }
+select,.resume { min-height:40px; border-radius:11px; padding:0 10px; background:var(--control) }
 select { max-width:100%; cursor:pointer }
 option { color:var(--ink); background:var(--surface) }
 .days { gap:2px }
 .days button { padding:0 10px }
-.days [aria-pressed=true],.apply { color:var(--ink); background:color-mix(in srgb,var(--blue) 17%,var(--surface)); font-weight:var(--emphasis) }
+.days [aria-pressed=true] { color:var(--ink); background:color-mix(in srgb,var(--blue) 17%,var(--surface)); font-weight:var(--emphasis) }
 .program { grid-template-columns:minmax(150px,22%) 1fr 16px }
 .program .track { height:28px }
 .program .temperature { position:relative; z-index:1; padding-inline:3px; border-radius:4px; background:inherit }
 .matrix { grid-template-columns:minmax(166px,2.4fr) repeat(6,minmax(0,1fr)) 16px; gap:4px }
 .matrix:not(.headings) .number { font-size:var(--name-size); font-weight:var(--signature-font-weight-medium,500) }
 .profile-picker { display:none }
-.editor { gap:12px; flex-wrap:wrap; padding:12px; background:var(--control); border-bottom:1px solid var(--line) }
-.info { display:grid; gap:5px; flex:1; min-width:min(100%,225px) }
-.controls { flex-wrap:wrap; gap:7px; max-width:100% }
-.step,.resume { background:var(--surface); justify-content:center; --mdc-icon-size:18px }
-.step { width:40px }
-.controls button:disabled { opacity:.42 }
-output { text-align:center; min-width:62px; font-size:15px; font-weight:var(--emphasis) }
+.current:has(+ .manual-actions) { border-bottom:0 }
+.manual-actions { padding:0 8px 8px }
+.manual-actions:not(:last-child) { border-bottom:1px solid var(--line) }
+.resume { gap:6px; font-size:var(--small); font-weight:var(--emphasis); --mdc-icon-size:16px }
 @media(hover:hover) { button.row:hover:not(:disabled),.icon-button:hover { background:var(--control) } }
 @container (max-width:780px) {
   .heating { padding:12px }
@@ -101,8 +98,7 @@ output { text-align:center; min-width:62px; font-size:15px; font-weight:var(--em
   .program .track { grid-area:2/1/3/3; height:19px }
   .program.headings .axis { grid-area:1/1/2/3 }
   .program.headings > span:first-child { display:none }
-  .editor { padding:10px 6px }
-  .controls { gap:5px }
+  .manual-actions { padding-inline:4px }
 }
 @container (max-width:365px) {
   .tab ha-icon { display:none }
@@ -111,7 +107,7 @@ output { text-align:center; min-width:62px; font-size:15px; font-weight:var(--em
   .current { grid-template-columns:minmax(0,1fr) 52px 63px 12px }
 }
 @media (pointer:coarse) {
-  .tab,.days button,.icon-button,.step,.resume,.apply,select { min-height:44px }
+  .tab,.days button,.icon-button,.resume,select { min-height:44px }
   select { font-size:16px }
 }
 `;

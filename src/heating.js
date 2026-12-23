@@ -1,6 +1,5 @@
 import {node,text} from './card-dom.js';
 import {createIcon,runAction} from './common.js';
-import {climateTarget} from './compact-controls.js';
 import {numberFormatter} from './number-format.js';
 import {canEdit,clock,currentAndNext,localTime,scheduledProfiles,profileTemperature,readProfiles} from './schedule-data.js';
 import {drawSegment,markTime,names,timeAxis,tone} from './schedule.js';
@@ -34,7 +33,7 @@ function mount(root,config,rawConfig,hass) {
   const deg = n => Number.isFinite(n) ? format(n)+'°' : '—';
   const label = n => Object.hasOwn(labels,n) ? labels[n][lang] : '—';
   const tabs = [t('Consignes','Setpoints'),t('Plannings','Schedules'),t('Profils','Profiles')];
-  let tab = 0, selectedDay, selectedRoom = -1, selectedProfile = 'home', expanded, dialog;
+  let tab = 0, selectedDay, selectedRoom = -1, selectedProfile = 'home', dialog;
   let weeks = new Map(), request = 0, busy = false, disposed = false, timer;
   const style = node('style');
   text(style,heatingStyles);
@@ -52,7 +51,6 @@ function mount(root,config,rawConfig,hass) {
   const buttons = tabs.map((caption,index) => {
     const b = button(nav,'tab','tab'+index,caption,() => {
       tab = index;
-      expanded = undefined;
       paint();
     });
     b.append(createIcon('mdi:'+glyphs[index]));
@@ -76,7 +74,7 @@ function mount(root,config,rawConfig,hass) {
     const rule = source === 'schedule' && Object.hasOwn(labels,profile) ? label(profile)
       : Object.hasOwn(sources,source) ? sources[source][lang] : '—';
     const cause = source === 'pending' && name ? rule+' · '+name : name || rule;
-    return {item,climate,attrs,week,value,hasProfiles:!!data,heating,source,profile,rule,origin:cause,name:roomName(item)};
+    return {item,climate,attrs,week,value,hasProfiles:!!data,heating,source,profile,origin:cause,name:roomName(item)};
   }
 
   function showEditor(r,day,profiles=false,slot) {
@@ -127,60 +125,6 @@ function mount(root,config,rawConfig,hass) {
     if (day === now.day) markTime(lane,now.time);
   }
 
-  function detail(r,index,now) {
-    const editor = node('div','editor',body);
-    const info = node('div','info',editor);
-    const explanation = r.source === 'pending' ? r.origin : r.rule + (r.origin !== r.rule ? ' · '+r.origin : '');
-    add(info,'name',r.name+' · '+explanation);
-    if (r.week) {
-      const {active,next,day,offset} = currentAndNext(r.week,now);
-      const describe = row => {
-        const temp = expected(r,row.block);
-        return label(tone(row.block))+(temp != null ? ' '+deg(temp) : '');
-      };
-      add(info,'caption',t('Planning · ','Schedule · ')+describe(active)+(next ?
-        ' → '+(offset ? dayNames[day]+' ' : '')+clock(next.start)+' · '+describe(next) : ''));
-    }
-    const target = climateTarget(r.climate,unit);
-    if (locked()) return;
-    const controls = node('div','controls',editor);
-    if (target && r.climate.state !== 'off' && r.source !== 'window') {
-      // Preserve a draft across sensor ticks, never across a change of actual target or bounds.
-      const key = [r.item.entity,target.value,target.min,target.max,target.step].join('/');
-      if (expanded.key !== key) Object.assign(expanded,{key,value:target.value});
-      const down = button(controls,'step','down',t('Diminuer','Decrease'),() => step(-1));
-      down.append(createIcon('mdi:minus'));
-      const out = node('output','',controls);
-      const up = button(controls,'step','up',t('Augmenter','Increase'),() => step(1));
-      up.append(createIcon('mdi:plus'));
-      const apply = button(controls,'apply','apply',t('Appliquer','Apply'),() => {
-        if (locked() || apply.disabled || !apply.isConnected || expanded?.key !== key) return;
-        const temperature = expanded.value;
-        runAction(hass,host,r.item.entity,{action:'perform-action',perform_action:'climate.set_temperature',
-          target:{entity_id:r.item.entity},data:{temperature}},apply);
-      });
-      text(apply,t('Appliquer','Apply'));
-      function step(direction) {
-        const n = Number((expanded.value+direction*target.step).toFixed(10));
-        expanded.value = Math.max(target.min,Math.min(target.max,n));
-        text(out,format(expanded.value)+' '+unit);
-        down.disabled = expanded.value <= target.min;
-        up.disabled = expanded.value >= target.max;
-        apply.disabled = expanded.value === target.value;
-      }
-      step(0);
-    }
-    if (r.source === 'manual' && r.item.resume_action) {
-      const title = t('Reprendre Auto','Resume auto');
-      const resume = button(controls,'resume','resume'+index,title,() => {
-        if (!locked() && resume.isConnected && origin(r.item,hass.states).source === 'manual')
-          runAction(hass,host,r.item.entity,r.item.resume_action,resume);
-      });
-      text(resume,title);
-    }
-    if (!controls.children.length) controls.remove();
-  }
-
   function setpoints(rooms,now,tones) {
     const head = node('div','row current headings',body);
     add(head,'',t('Pièce','Room'));
@@ -190,12 +134,11 @@ function mount(root,config,rawConfig,hass) {
     head.append(scale.axis);
     scale.update(now.time);
     rooms.forEach((r,index) => {
-      const open = expanded?.index === index;
       const row = button(body,'row current','room'+index,null,() => {
-        expanded = open ? undefined : {index};
-        paint();
+        if (!locked() && row.isConnected) runAction(hass,host,r.item.entity,{action:'more-info'},row);
       });
-      row.setAttribute('aria-expanded',String(open));
+      row.disabled = locked() || !r.climate;
+      if (!row.disabled) row.setAttribute('aria-haspopup','dialog');
       identity(row,r);
       add(row,'number measured',deg(r.attrs.current_temperature));
       const target = add(row,'number target',r.climate?.state === 'off' ? t('Arrêt','Off') : deg(r.attrs.temperature));
@@ -213,8 +156,17 @@ function mount(root,config,rawConfig,hass) {
       if (planned != null && (r.climate?.state === 'off' || planned !== r.attrs.temperature))
         add(reason,'caption',t('Prévu · ','Plan · ')+deg(planned));
       track(row,r,now.day,now,tones);
-      row.append(createIcon(open ? 'mdi:chevron-up' : 'mdi:chevron-right'));
-      if (open) detail(r,index,now);
+      if (!row.disabled) row.append(createIcon('mdi:chevron-right'));
+      if (!row.disabled && r.source === 'manual' && r.item.resume_action) {
+        const title = t('Reprendre Auto','Resume auto');
+        const actions = node('div','manual-actions',body);
+        const resume = button(actions,'resume','resume'+index,title+' · '+r.name,() => {
+          if (!locked() && resume.isConnected && origin(r.item,hass.states).source === 'manual')
+            runAction(hass,host,r.item.entity,r.item.resume_action,resume);
+        });
+        resume.append(createIcon('mdi:restore'));
+        add(resume,'',title);
+      }
     });
   }
 

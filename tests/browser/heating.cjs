@@ -28,7 +28,7 @@ async function dashboard(t,admin=true) {
       'schedule.office':{state:'on',attributes:{editable:true,target:'idle'}},
     };
     const calls = window.calls = [];
-    document.addEventListener('hass-action',e => calls.push(e.detail.config.tap_action));
+    document.addEventListener('hass-action',e => calls.push(e.detail));
     const card = window.card = document.createElement('signature-heating');
     card.setConfig({type:'custom:signature-heating',items});
     card.hass = {user:{is_admin:admin,id:'u'},connection:{},config:{time_zone:'Europe/Paris'},states,language:'fr',
@@ -52,30 +52,56 @@ async function dashboard(t,admin=true) {
   return page;
 }
 
-test('non-admin setpoints and resume use native actions independently of planning',{skip:!source},async t => {
+test('every part of a setpoint row opens the native thermostat, independently of planning',{skip:!source},async t => {
   const page = await dashboard(t,false);
   const row = page.locator('[data-key=room0]');
   assert.match(await row.innerText(),/Lampe de travail/);
   assert.match(await row.innerText(),/Prévu · 18,5°/);
   assert.equal(await page.locator('.flame').count(),1);
-  await row.click();
-  await page.locator('[data-key=up]').click();
-  await page.evaluate(() => {
-    const a=card.hass.states['climate.office'];
-    card.hass={...card.hass,states:{...card.hass.states,'climate.office':{...a,attributes:{...a.attributes,current_temperature:20}}}};
-  });
-  assert.equal(await page.locator('output').innerText(),'21 °C');
-  await page.locator('.apply').click();
-  assert.deepEqual(await page.evaluate(() => calls.at(-1)),{action:'perform-action',perform_action:'climate.set_temperature',
-    target:{entity_id:'climate.office'},data:{temperature:21}});
+  assert.equal(await row.getAttribute('aria-haspopup'),'dialog');
+  await page.evaluate(()=>{calls.length=0;});
+  const areas = ['.identity','.measured','.target','.badge','.segment'];
+  for (const area of areas) await row.locator(area).click();
+  await row.press('Enter');
+  await page.setViewportSize({width:320,height:660});
+  await page.locator('[data-key=room1]').tap();
+  const more = entity => ({action:'tap',config:{entity,tap_action:{action:'more-info'}}});
+  assert.deepEqual(await page.evaluate(()=>calls),[
+    ...Array(areas.length+1).fill(more('climate.office')),more('climate.second'),
+  ]);
+  assert.equal(await page.locator('.editor,.apply,dialog,.resume').count(),0);
+});
+
+test('manual resume stays separate from the thermostat and does not open more-info',{skip:!source},async t => {
+  const page = await dashboard(t,false);
+  await page.setViewportSize({width:320,height:660});
   await page.evaluate(() => {
     card.hass={...card.hass,states:{...card.hass.states,'input_text.order':{state:'{"order":"heat;20.5","manual":true}'}}};
   });
-  await page.locator('.resume').click();
-  assert.equal(await page.evaluate(() => calls.at(-1).perform_action),'script.resume');
+  await page.locator('[data-key=room0] .badge').tap();
+  await page.getByRole('button',{name:'Reprendre Auto · Bureau'}).tap();
+  assert.deepEqual(await page.evaluate(()=>calls.filter(c=>c.action).map(c=>c.config.tap_action)),[
+    {action:'more-info'},{action:'perform-action',perform_action:'script.resume'},
+  ]);
   assert.equal(await page.evaluate(() => calls.filter(c => c.service==='get_schedule').length),1);
-  await page.locator('[data-key=room1]').click();
-  assert.equal(await page.locator('.apply').count(),0);
+  assert.ok(await page.locator('ha-card').evaluate(el=>el.scrollWidth<=el.clientWidth));
+});
+
+test('the card PIN also protects the native thermostat dialog',{skip:!source},async t => {
+  const page = await dashboard(t);
+  await page.evaluate(() => {
+    card.setConfig({type:'custom:signature-heating',items:[{entity:'climate.office'}],pin:{code:'1234'}});
+    calls.length=0;
+  });
+  await page.locator('[data-key=room0]').tap();
+  const input = page.getByRole('dialog',{name:'Code requis'}).locator('input');
+  await input.waitFor();
+  assert.deepEqual(await page.evaluate(()=>calls),[]);
+  await input.pressSequentially('1234');
+  await input.press('Enter');
+  assert.deepEqual(await page.evaluate(()=>calls),[
+    {action:'tap',config:{entity:'climate.office',tap_action:{action:'more-info'}}},
+  ]);
 });
 
 test('named rules follow the real setpoint in both badges, including changes at the same temperature',{skip:!source},async t => {
@@ -246,8 +272,9 @@ test('all views fit narrow screens, read-only schedules cannot be edited',{skip:
   await page.locator('[data-key=tab2]').click();
   assert.ok(await page.locator('[data-key=profiles0]').isDisabled());
   await page.locator('[data-key=tab0]').click();
-  await page.locator('[data-key=room0]').click();
-  assert.equal(await page.locator('.apply').count(),0);
+  assert.ok(await page.locator('[data-key=room0]').isDisabled());
+  await page.evaluate(()=>{card.preview=false; card.editMode=true;});
+  assert.ok(await page.locator('[data-key=room0]').isDisabled());
 });
 
 test('non-admin profiles use only the room helper even if the schedule is unavailable',{skip:!source},async t => {
