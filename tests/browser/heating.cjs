@@ -257,6 +257,40 @@ test('day comparison opens the selected day and the shared editors preserve unre
   assert.equal(JSON.parse(write.data.value).humidite,19);
 });
 
+test('planning temperatures follow the slot background, including theme changes',{skip:!source},async t => {
+  const page = await dashboard(t);
+  await page.evaluate(() => {
+    card.style.setProperty('--indigo-color','#3f51b5');
+    plan.tuesday = [
+      {from:'00:00',to:'07:00',data:{target:'night'}},
+      {from:'07:00',to:'14:00',data:{target:'idle'}},
+      {from:'14:00',to:'20:00',data:{target:'home'}},
+      {from:'20:00',to:'24:00',data:{target:'night'}},
+    ];
+  });
+  await page.locator('[data-key=refresh]').click();
+  await page.locator('[data-key=tab1]').click();
+  const labels = page.locator('button.program .temperature');
+  // CSS may return rgb(), lch() or another color space. Compare rendered sRGB.
+  const colors = () => labels.evaluateAll(nodes => {
+    const ctx = document.createElement('canvas').getContext('2d');
+    return nodes.map(el => {
+      ctx.fillStyle = getComputedStyle(el).color;
+      ctx.fillRect(0,0,1,1);
+      return [...ctx.getImageData(0,0,1,1).data].slice(0,3);
+    });
+  });
+  const white = [255,255,255], black = [0,0,0];
+  assert.deepEqual(await colors(),[white,black,black,white]);
+  await page.evaluate(() => {
+    card.style.setProperty('--indigo-color','#cad1ff');
+    card.style.setProperty('--signature-wind-rose-color','#004840');
+  });
+  assert.deepEqual(await colors(),[black,white,black,black]);
+  await page.evaluate(() => card.style.setProperty('--signature-schedule-label-color','#192430'));
+  assert.deepEqual(await colors(),Array(4).fill([25,36,48]));
+});
+
 test('one tap edits the exact slot, including repeated profiles and a short gap on mobile',{skip:!source},async t => {
   const page = await dashboard(t);
   await page.evaluate(() => {

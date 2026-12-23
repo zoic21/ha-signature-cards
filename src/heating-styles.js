@@ -34,7 +34,7 @@ ${dialogStyles}
 .badge[data-source=manual] { --tone:var(--pink-color,#c874a9) }
 .badge[data-source=override],.badge[data-tone=home] { color:var(--warm) }
 .track { height:16px; align-items:stretch }
-.segment { min-width:0; flex:none; overflow:hidden; display:grid; place-items:center; font-size:12px; color:var(--signature-schedule-label-color,#192430); font-weight:var(--emphasis); white-space:nowrap }
+.segment { min-width:0; flex:none; overflow:hidden; display:grid; place-items:center; font-size:12px; font-weight:var(--emphasis); white-space:nowrap }
 .legend { justify-content:flex-end; padding:14px 6px 0; gap:7px 15px; flex-wrap:wrap; color:var(--quiet); font-size:var(--small) }
 .legend > span { gap:6px }
 .dot { height:11px; width:11px; border-radius:4px }
@@ -47,7 +47,18 @@ option { color:var(--ink); background:var(--surface) }
 .days [aria-pressed=true] { color:var(--ink); background:color-mix(in srgb,var(--blue) 17%,var(--surface)); font-weight:var(--emphasis) }
 .program { grid-template-columns:minmax(150px,22%) 1fr 16px }
 .program .track { height:28px }
-.program .temperature { position:relative; z-index:1; padding-inline:3px; border-radius:4px; background:inherit }
+.program [data-tone=night] { --segment-ink:white }
+.program .temperature {
+  position:relative; z-index:1; padding-inline:3px; border-radius:4px; background:inherit;
+  color:var(--signature-schedule-label-color,var(--segment-ink,#192430));
+}
+/* In browsers without contrast-color(), black and white have equal contrast near L* 49.4. */
+@supports (color:lch(from red calc(100 * sign(49.4 - l)) 0 0)) {
+  .program .temperature { --segment-ink:lch(from var(--segment-bg) calc(100 * sign(49.4 - l)) 0 0) }
+}
+@supports (color:contrast-color(red)) {
+  .program .temperature { --segment-ink:contrast-color(var(--segment-bg)) }
+}
 .matrix { grid-template-columns:minmax(166px,2.4fr) repeat(6,minmax(0,1fr)) 16px; gap:4px }
 .matrix.headings { min-height:48px }
 .matrix .number { min-width:0 }
