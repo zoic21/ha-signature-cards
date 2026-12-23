@@ -179,7 +179,9 @@ Dans **Contenu → Planning**, le champ facultatif **Profils de chauffage** asso
 
 ### Vacances et anticipation par pièce
 
-Dans **Planning → Profils**, activez **Vacances** pour la pièce concernée. Choisissez la température (10 à 25 °C) et l’anticipation (0 à 24 h par pas de 30 min). À la première activation, la carte propose 17 °C au maximum, sans dépasser le profil Absent, et 2 h. Avec **0 h**, la pièce garde la consigne Vacances jusqu’au retour prévu.
+Dans **Planning → Profils**, renseignez directement la température **Vacances** de la pièce, de 10 à 25 °C par pas de 0,5 °C. Un champ vide conserve le profil Absent. Le premier appui sur **+** propose 17 °C au maximum, sans dépasser la température du profil Absent.
+
+L’anticipation apparaît dès que la température est valide. Elle se règle de 0 à 24 h par pas de 30 min. La carte propose 2 h pour une nouvelle consigne. Avec **0 h**, la pièce garde la consigne Vacances jusqu’au retour prévu.
 
 La carte enregistre deux clés facultatives dans le même assistant Texte. Les six valeurs ci-dessous tiennent dans 100 caractères.
 
@@ -187,7 +189,9 @@ La carte enregistre deux clés facultatives dans le même assistant Texte. Les s
 {"home":21,"idle":19,"night":17,"away":18,"vacances":17,"avance_h":2.5}
 ```
 
-Le blueprint de chauffage doit prendre en charge ces deux clés et connaître la date et l’heure du retour. Dans cet exemple, en mode Absent, la pièce passe à 17 °C puis reprend son planning 2 h 30 avant le retour. Les créneaux de la semaine restent inchangés. Pour revenir au fonctionnement précédent, désactivez **Vacances** et enregistrez. Les autres profils sont conservés.
+Le blueprint de chauffage détermine quand appliquer le profil. Dans cet exemple, si la maison est en mode Absent et que la date de retour est dans le futur, la pièce passe à 17 °C puis reprend son planning 2 h 30 avant le retour. Sans date de retour valide dans le futur, le profil Absent reste applicable.
+
+Pour retirer ce réglage, effacez la température **Vacances** et enregistrez. La carte retire `vacances` et `avance_h` de l’assistant de cette pièce. Les autres profils et les créneaux de la semaine restent inchangés.
 
 ### Édition des créneaux
 

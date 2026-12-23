@@ -187,6 +187,21 @@ test('non-admin profiles use only the room helper even if the schedule is unavai
   assert.deepEqual(JSON.parse(writes[0].data.value),{home:20.5,idle:19,night:17,away:16,humidite:19,vacances:16,avance_h:2.5});
 });
 
+test('the heating overview removes vacation and lead time with a single profile write',{skip:!source},async t=>{
+  const page = await dashboard(t,false);
+  await page.locator('[data-key=tab2]').click();
+  await page.locator('[data-key=profiles0]').click();
+  assert.equal(await page.locator('.profile-editor input[type=checkbox]').count(),0);
+  await page.locator('.profile-editor [data-tone=vacances] input').fill('');
+  assert.ok(await page.locator('.profile-editor [data-tone=avance_h]').isHidden());
+  await page.locator('.save').click();
+  await page.locator('dialog').waitFor({state:'detached'});
+  const writes = await page.evaluate(() => calls.filter(c => c.service==='set_value'));
+  assert.equal(writes.length,1);
+  assert.equal(writes[0].data.entity_id,'input_text.profiles');
+  assert.deepEqual(JSON.parse(writes[0].data.value),{home:20.5,idle:18.5,night:17,away:16,humidite:19});
+});
+
 test('the room editor filters helpers and keeps the optional order separate',{skip:!source},async t => {
   const page = await dashboard(t);
   const result = await page.evaluate(async () => {

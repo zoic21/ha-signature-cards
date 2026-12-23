@@ -76,18 +76,22 @@ function numberInput(parent,label,initial,bounds,t,update,strict = false) {
   input.max = bounds.max;
   input.setAttribute('aria-label',label+' ('+bounds.unit+')');
   input.value = initial ?? '';
+  const optional = Number.isFinite(bounds.suggestion);
+  if (optional) input.placeholder = '—';
   text(node('span',null,controls),bounds.unit);
   const plus = button(controls,'increase',t('Augmenter','Increase')+suffix,() => adjust(1),'plus');
   function adjust(direction) {
-    const next = Number.isFinite(input.valueAsNumber) ? input.valueAsNumber + direction*bounds.step : bounds.min;
+    const next = Number.isFinite(input.valueAsNumber) ? input.valueAsNumber + direction*bounds.step
+      : bounds.suggestion ?? bounds.min;
     input.value = Math.max(bounds.min,Math.min(bounds.max,Number(next.toFixed(3))));
     update();
   }
   return () => {
     const value = input.valueAsNumber;
-    minus.disabled = value <= bounds.min;
+    const empty = optional && !input.value && !input.validity.badInput;
+    minus.disabled = empty || value <= bounds.min;
     plus.disabled = value >= bounds.max;
-    return input.validity.valid ? value : NaN;
+    return empty ? null : input.validity.valid ? value : NaN;
   };
 }
 
@@ -308,24 +312,17 @@ export function editProfiles(parent,{data,attributes,reading,t,actions,cancel,su
     return numberInput(row,label,initial,bounds,t,update,true);
   }
   const inputs = Object.entries(profiles).map(([key,names]) => [key,field(fields,key,t(...names),reading(key))]);
-  // Vacation is automatic. It does not become a target in the weekly schedule.
+  // The blueprint uses the optional temperature itself. Never opt a room
+  // in merely by opening this form or changing a different profile.
   const setpoint = reading('vacances');
-  const enabled = Number.isFinite(setpoint);
   const vacation = node('div','vacation',fields);
-  const toggle = check(vacation,t('Vacances','Vacation'),enabled);
-  const settings = node('div','vacation-settings');
-  const temperature = field(settings,'vacances',t('Température','Temperature'),
-    setpoint ?? Math.min(17,reading('away') ?? 17));
+  const temperature = field(vacation,'vacances',t('Vacances','Vacation'),setpoint,
+    {...degrees,suggestion:Math.min(17,reading('away') ?? 17)});
+  const settings = node('div','vacation-settings',vacation);
   const advance = field(settings,'avance_h',t('Anticipation','Lead time'),
-    Number.isFinite(data.avance_h) ? data.avance_h : enabled ? 0 : 2,{min:0,max:24,step:0.5,unit:'h'});
-  const hint = node('span','caption',settings);
-  toggle.onchange = () => {
-    if (toggle.checked) {
-      vacation.append(settings);
-      settings.scrollIntoView({block:'nearest'});
-    } else settings.remove();
-  };
-  if (enabled) vacation.append(settings);
+    Number.isFinite(data.avance_h) ? data.avance_h : Number.isFinite(setpoint) ? 0 : 2,
+    {min:0,max:24,step:0.5,unit:'h'});
+  const hint = node('span','caption',vacation);
   const message = node('div','validation',actions ?? fields);
   message.setAttribute('role','status');
   const footer = node('div','edit-footer',actions ?? fields);
@@ -337,22 +334,31 @@ export function editProfiles(parent,{data,attributes,reading,t,actions,cancel,su
   function update() {
     const values = inputs.map(([key,read]) => [key,read()]);
     const next = {...data,...Object.fromEntries(values)};
-    if (toggle.checked) {
-      next.vacances = temperature();
-      next.avance_h = advance();
-      const lead = next.avance_h === 24 ? '24 h' : duration(next.avance_h*3600,t);
-      text(hint,next.avance_h > 0
+    const target = temperature();
+    const hasTarget = Number.isFinite(target);
+    settings.hidden = !hasTarget;
+    let hours;
+    if (hasTarget) {
+      next.vacances = target;
+      hours = advance();
+      if (hours !== 0 || Object.hasOwn(data,'avance_h') || !Number.isFinite(setpoint)) next.avance_h = hours;
+      const lead = hours === 24 ? '24 h' : duration(hours*3600,t);
+      text(hint,!Number.isFinite(hours) ? '' : hours > 0
         ? t('Reprise du planning '+lead+' avant le retour.','Schedule resumes '+lead+' before your return.')
         : t('Aucune anticipation.','No early restart.'));
-    } else if (enabled) {
-      delete next.vacances;
-      delete next.avance_h;
+    } else {
+      if (target === null && Number.isFinite(setpoint)) {
+        delete next.vacances;
+        delete next.avance_h;
+      }
+      text(hint,target === null
+        ? t('Laissez ce champ vide pour conserver le profil Absent.','Leave blank to keep the Away profile.') : '');
     }
     const value = JSON.stringify(next);
     const size = [...value].length;
-    const error = values.some(([,n]) => !Number.isFinite(n)) || (toggle.checked && !Number.isFinite(next.vacances))
+    const error = values.some(([,n]) => !Number.isFinite(n)) || (target !== null && !hasTarget)
       ? t('Saisis des températures de 10 à 25 °C par pas de 0,5 °C.','Enter temperatures from 10 to 25 °C in 0.5 °C steps.')
-      : toggle.checked && !Number.isFinite(next.avance_h)
+      : hasTarget && !Number.isFinite(hours)
         ? t('Choisis de 0 à 24 h par pas de 30 min.','Choose 0 to 24 h in 30-minute steps.')
         : size > (attributes?.max ?? 255) || size < (attributes?.min ?? 0)
           ? t('Vérifie la longueur autorisée par l’assistant Texte.','Check the text helper length limits.') : '';
