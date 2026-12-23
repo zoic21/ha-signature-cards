@@ -26,8 +26,8 @@ ${dialogStyles}
 .disc { width:32px; height:32px; flex:none; background:var(--control); color:var(--quiet); border-radius:11px; justify-content:center; --mdc-icon-size:18px }
 .measured { font-size:15px }
 .measured .humidity { display:block; margin-top:2px; font-size:var(--signature-legend-font-size,11px); color:var(--quiet); white-space:nowrap }
-.target { display:flex; align-items:center; gap:2px; justify-content:center; font-size:16px; font-weight:var(--emphasis); position:relative }
-.flame { display:flex; color:var(--warm); --mdc-icon-size:16px }
+.target { display:flex; align-items:center; justify-self:center; font-size:16px; font-weight:var(--emphasis); position:relative }
+.flame { display:flex; position:absolute; inset-inline-start:calc(100% + 2px); color:var(--warm); --mdc-icon-size:16px }
 .reason { display:grid; min-width:0; gap:3px; justify-items:start }
 .reason .caption { font-size:var(--signature-legend-font-size,11px); padding-inline-start:5px }
 .badge { max-width:100%; overflow-wrap:anywhere; padding:5px 8px; border-radius:10px; font-size:var(--small); font-weight:var(--emphasis); color:color-mix(in srgb,var(--tone,var(--quiet)) 50%,var(--ink)); background:color-mix(in srgb,var(--tone,var(--quiet)) 17%,var(--surface)) }
@@ -118,7 +118,7 @@ button.matrix [data-tone=away] { color:color-mix(in srgb,var(--tone) 70%,var(--i
   .current .disc { display:none }
   .current .measured { grid-area:1/2/3/3 }
   .current .target { grid-area:1/3/3/4 }
-  .current > ha-icon { grid-area:1/4/3/5 }
+  .current > ha-icon { grid-area:1/4/3/5; --mdc-icon-size:14px }
   .current .reason { grid-area:2/1; display:flex; align-items:center; flex-wrap:wrap; gap:4px }
   .current.headings .reason { display:none }
   .badge { padding:3px 6px; font-size:11px }
@@ -136,6 +136,7 @@ button.matrix [data-tone=away] { color:color-mix(in srgb,var(--tone) 70%,var(--i
   .tab,.headings,.days button { font-size:12px }
   .header { gap:6px }
   .current { grid-template-columns:minmax(0,1fr) 52px 63px 12px }
+  .current > ha-icon { --mdc-icon-size:12px }
 }
 @media (pointer:coarse) {
   .tab,.days button,.icon-button,.resume,select { min-height:44px }

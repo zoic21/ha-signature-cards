@@ -92,6 +92,44 @@ test('every part of a setpoint row opens the native thermostat, independently of
   assert.equal(await page.locator('.editor,.apply,dialog,.resume').count(),0);
 });
 
+test('the flame leaves every setpoint centered under its heading on desktop and mobile',{skip:!source},async t => {
+  const page = await dashboard(t);
+  await page.evaluate(() => {
+    // Give the icon stub the same footprint as Home Assistant's ha-icon.
+    const style = document.createElement('style');
+    style.textContent = 'ha-icon { width:var(--mdc-icon-size); height:var(--mdc-icon-size) }';
+    card.shadowRoot.append(style);
+    const second = {state:'heat',attributes:{temperature:19,hvac_action:'idle'}};
+    card.hass = {...card.hass,states:{...card.hass.states,'climate.second':second}};
+  });
+  const positions = () => page.evaluate(() => {
+    const root = card.shadowRoot;
+    const {x,width} = root.querySelector('.current.headings .number + .number').getBoundingClientRect();
+    return [...root.querySelectorAll('.current .target')].map(cell => {
+      const range = document.createRange();
+      range.selectNodeContents(cell.firstChild);
+      const digits = range.getBoundingClientRect();
+      const flame = cell.querySelector('.flame')?.getBoundingClientRect();
+      const next = cell.parentElement.querySelector('.reason').getBoundingClientRect();
+      const limit = next.left > digits.left ? next.left : cell.parentElement.querySelector(':scope > ha-icon').getBoundingClientRect().left;
+      return {
+        offset:digits.x+digits.width/2-(x+width/2),
+        fits:!flame || (flame.width>0 && flame.left>=digits.right && flame.right<=limit),
+      };
+    });
+  });
+  for (const width of [980,700,500,390,320]) {
+    await page.setViewportSize({width,height:720});
+    for (const {offset,fits} of await positions()) {
+      assert.ok(Math.abs(offset)<1,width+'px, offset '+offset);
+      assert.ok(fits,width+'px, flame overlaps a neighbour');
+    }
+  }
+  assert.equal(await page.locator('.flame').getAttribute('aria-label'),'En chauffe');
+  await page.locator('.flame').tap();
+  assert.equal(await page.evaluate(()=>calls.at(-1).config.entity),'climate.office');
+});
+
 test('Mesure shows only measured relative humidity below the temperature and follows live updates',{skip:!source},async t => {
   const page = await dashboard(t,false);
   const cell = page.locator('[data-key=room0] .measured');
