@@ -67,6 +67,7 @@ test('calendar is opt-in, lazy, themed and independent from both thermostat vari
     assert.match(await card.locator('.current').innerText(),/Éco · 18/);
     assert.match(await card.locator('.next').innerText(),/17:00/);
     assert.match(await card.locator('.setpoint').innerText(),/20,5/);
+    assert.equal(await card.locator('.title .caption').textContent(),'Planning hebdomadaire');
     assert.equal(await card.locator('ha-card').evaluate(el=>getComputedStyle(el).borderRadius),'19px');
     const position = await card.locator('.marker').evaluate(el=>parseFloat(el.style.left));
     assert.ok(Math.abs(position-15.5/24*100)<0.001);
@@ -353,6 +354,65 @@ test('read-only week stays usable without admin privileges',{skip:!source},async
   assert.deepEqual(await page.evaluate(()=>window.historyCalls.map(c=>c.service)),['get_schedule']);
 });
 
+test('the real source follows order updates on mobile without changing the selected day or planned value',{skip:!source},async t=>{
+  const page = await dashboard(t,false);
+  await page.setViewportSize({width:320,height:680});
+  await page.evaluate(()=>{
+    window.base.states['automation.heat'] = {state:'on'};
+    window.base.states['input_text.order'] = {state:'{"order":"heat;20.5","source":"schedule","profile":"idle"}'};
+    window.show('thermostat',{schedule_entity:'schedule.office',temperature_idle:20.5,
+      order_entity:'input_text.order',automation_entity:'automation.heat'});
+  });
+  await page.locator('.open-schedule').click();
+  const header = page.locator('signature-schedule .title .origin');
+  await header.waitFor();
+  assert.equal(await header.innerText(),'Planning · Éco');
+  const eco = await header.evaluate(el=>{
+    const style = getComputedStyle(el);
+    const segment = el.getRootNode().querySelector('.segment[data-tone=idle]');
+    return {match:style.getPropertyValue('--tone') === getComputedStyle(segment).getPropertyValue('--tone'),
+      rounded:parseFloat(style.borderRadius) >= el.clientHeight/2,background:style.backgroundColor};
+  });
+  assert.ok(eco.match && eco.rounded);
+  await page.locator('.day').nth(3).click();
+  for (const [order,reason,tone] of [
+    [{order:'heat;20.5',manual:true},'Réglage manuel','manual'],
+    [{order:'heat;20.5',source:'night',profile:'night'},'Mode Nuit','night'],
+    [{order:'heat;20.5',source:'override',profile:'home'},'Forçage · Confort','home'],
+    [{order:'heat;20.5',pending:true},'En attente',''],
+    [{order:'heat;20.5'},'Origine indisponible',''],
+  ]) {
+    await page.evaluate(data=>{
+      card.hass={...card.hass,states:{...card.hass.states,'input_text.order':{state:JSON.stringify(data)}}};
+    },order);
+    assert.equal(await header.innerText(),reason);
+    assert.equal(await header.getAttribute('data-tone'),tone);
+    assert.notEqual(await header.evaluate(el=>getComputedStyle(el).backgroundColor),eco.background);
+    assert.match(await page.locator('signature-schedule .current').innerText(),/Éco · 20,5/);
+    assert.equal(await page.locator('.bar strong').innerText(),'Jeudi');
+  }
+  await page.evaluate(()=>{card.hass={...card.hass,states:{...card.hass.states,'automation.heat':{state:'off'}}};});
+  assert.equal(await header.innerText(),'Réglage manuel');
+  assert.deepEqual(await page.evaluate(()=>historyCalls.map(m=>m.service)),['get_schedule']);
+});
+
+test('standalone schedule shows the order source and preserves a draft across changes',{skip:!source},async t=>{
+  const page = await dashboard(t);
+  await page.evaluate(()=>{
+    window.base.states['input_text.order']={state:'{"order":"heat;20.5","source":"vacation"}'};
+    window.show('schedule',{climate_entity:'climate.office',order_entity:'input_text.order'});
+  });
+  const subtitle = page.locator('.title .origin');
+  assert.equal(await subtitle.innerText(),'Vacances');
+  await page.locator('button.slot').first().click();
+  await page.locator('.choice[data-tone=night]').tap();
+  await page.evaluate(()=>{card.hass={...card.hass,states:{...card.hass.states,
+    'input_text.order':{state:'{"order":"heat;20.5","source":"humidity"}'}}};});
+  assert.equal(await subtitle.innerText(),'Humidité');
+  assert.ok(await page.locator('.save').isEnabled());
+  assert.equal(await page.locator('.choice[data-tone=night]').getAttribute('aria-pressed'),'true');
+});
+
 test('graphical editors expose the optional schedule and domain filters',{skip:!source},async t=>{
   const page = await dashboard(t);
   const fields = await page.evaluate(async()=>{
@@ -369,6 +429,8 @@ test('graphical editors expose the optional schedule and domain filters',{skip:!
       if (form.schema.some(f=>f.name==='schedule_view')) throw Error('Obsolete view selector');
       const entity = form.schema.find(f=>f.name==='profiles_entity');
       if (entity?.selector.entity.filter[0].domain!=='input_text') throw Error('Missing profile helper');
+      const order = form.schema.find(f=>f.name==='order_entity');
+      if (order?.selector.entity.filter[0].domain!=='input_text') throw Error('Missing last order helper');
       const field = form.schema[0];
       let change;
       editor.addEventListener('config-changed',ev=>{ change=ev.detail.config; });

@@ -22,6 +22,7 @@ export function openSchedule(root,config,hass,name,label,{focus,onSaved,onClose}
   schedule.onWeekSaved = onSaved;
   schedule.setConfig({type:'custom:signature-schedule',entity:config.schedule_entity,
     climate_entity:config.entity,profiles_entity:config.profiles_entity,name,pin:config.pin,
+    order_entity:config.order_entity,automation_entity:config.automation_entity,
     ...Object.fromEntries(profileFields.map(key => [key,config[key]]))});
   update(hass);
   dialog.addEventListener('close',close);
