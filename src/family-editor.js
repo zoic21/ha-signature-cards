@@ -1,3 +1,4 @@
+import {profileFields} from './schedule-data.js';
 import {ContentEditor} from './content-editor.js';
 import {node, text} from './card-dom.js';
 import {appearanceFields, actionFields} from './editor-options.js';
@@ -6,8 +7,10 @@ import {dataSections} from './data-editor.js';
 import {roomMeasurementKey} from './tiles.js';
 
 const dataCards = ['weather','wind_rose','flow'];
-const listCards = ['compact','square','header','room','panel','navigation','activities'];
+const listCards = ['compact','square','header','room','panel','navigation','activities','heating'];
 const words = {
+  rooms:['Pièces','Rooms'], addRoom:['Ajouter une pièce','Add a room'], newRoom:['Nouvelle pièce','New room'],
+  resumeHeat:['Reprendre le mode Auto','Resume automatic mode'],
   gaugeSource:['Mesure et échelle','Reading and scale'],
   valueFormat:['Valeurs et libellés','Values and labels'], colors:['Couleurs et icône','Colors and icon'],
   buttonLayout:['Disposition des commandes','Control layout'], reading:['Mesure','Reading'],
@@ -33,7 +36,7 @@ export class FamilyEditor extends ContentEditor {
     super.build(body,kind,key => words[key]?.[this.host._language] ?? label(key),itemTitle);
   }
   get sceneGrid() { return this.kind === 'hue' && this.config.mode === 'scene_grid'; }
-  get listKey() { return this.sceneGrid || ['navigation','activities'].includes(this.kind) ? 'items' : 'sub_buttons'; }
+  get listKey() { return this.sceneGrid || ['navigation','activities','heating'].includes(this.kind) ? 'items' : 'sub_buttons'; }
   get items() { return this.config[this.listKey] ?? []; }
   indices() {
     return this.items.map((_,i) => i).filter(i => this.kind !== 'room' || !roomMeasurementKey(this.items[i]));
@@ -41,6 +44,7 @@ export class FamilyEditor extends ContentEditor {
   get item() { return this.draft ?? asItem(this.items[this.route.index]); }
   itemLabels() {
     if (this.sceneGrid) return ['scenes','addScene','newScene'];
+    if (this.kind === 'heating') return ['rooms','addRoom','newRoom'];
     if (this.kind === 'activities') return ['items','addItem','newItem'];
     if (this.kind === 'navigation') return ['links','addLink','newLink'];
     return ['sub_buttons','addSub','newSub'];
@@ -75,7 +79,7 @@ export class FamilyEditor extends ContentEditor {
       return;
     }
     const rootFields = [];
-    if (!this.sceneGrid && !['activities','navigation','flow','gauge'].includes(kind) && (kind !== 'header' || c.entity)) rootFields.push('entity');
+    if (!this.sceneGrid && !['activities','navigation','flow','gauge','heating'].includes(kind) && (kind !== 'header' || c.entity)) rootFields.push('entity');
     if (kind === 'header') rootFields.push('name');
     if (kind === 'cover') rootFields.push(['variant',[['ruler','Réglette','Ruler'],['illustrated','Volet illustré','Illustrated cover']]]);
     if (kind === 'humidifier') rootFields.push('light_entity');
@@ -115,7 +119,8 @@ export class FamilyEditor extends ContentEditor {
       for (const index of this.indices()) {
         const read = () => asItem(this.items[index]);
         this.link(list,() => this.itemTitle(read(),this.t(fallback)),{page:'item',index},
-          () => this.kind === 'navigation' && read().tap_action?.action === 'navigate' ? read().tap_action.navigation_path : this.actionSummary(read().tap_action));
+          () => this.kind === 'heating' ? read().schedule_entity ?? read().entity
+            : this.kind === 'navigation' && read().tap_action?.action === 'navigate' ? read().tap_action.navigation_path : this.actionSummary(read().tap_action));
       }
       this.add(list,add,() => this.open({page:'item',index:this.items.length}),'add-item');
     }
@@ -124,7 +129,7 @@ export class FamilyEditor extends ContentEditor {
   appearance(main) {
     const kind = this.kind, c = this.config;
     if (['details','thermostat'].includes(kind)) { super.appearance(main); return; }
-    if (kind === 'printer' || kind === 'schedule') { this.rootForm(main,['name','icon']); return; }
+    if (kind === 'printer' || kind === 'schedule' || kind === 'heating') { this.rootForm(main,['name','icon']); return; }
     const fields = appearanceFields(kind,c);
     const identity = [];
     // The header title is edited on Content alongside the header variant.
@@ -219,8 +224,14 @@ export class FamilyEditor extends ContentEditor {
     const write = items => ({...this.config,[this.listKey]:items});
     const save = this.entrySaver(() => this.items,write,value =>
       (!this.sceneGrid || /^scene\.[a-z0-9_]+$/.test(value.entity)) &&
-      (this.kind !== 'activities' || !!value.entity));
-    if (this.sceneGrid) {
+      (this.kind !== 'activities' || !!value.entity) &&
+      (this.kind !== 'heating' || (/^climate\.[a-z0-9_]+$/.test(value.entity) &&
+        (!value.order_entity || value.order_entity !== value.profiles_entity))));
+    if (this.kind === 'heating') {
+      this.host._form(main,['entity','name','icon','schedule_entity','profiles_entity','order_entity','automation_entity','resume_action'],
+        () => this.item,save,{entity:'Thermostat',resume_action:this.t('resumeHeat')});
+      this.host._form(this.host._details(main,this.t('profileTemps'),'profileTemps'),profileFields,() => this.item,save);
+    } else if (this.sceneGrid) {
       this.host._form(main,['entity','name','palette',...actionFields],() => this.item,save);
     } else {
       this.host._itemFields(main,this.kind,() => this.item,save);

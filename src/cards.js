@@ -4,6 +4,7 @@ export const cards = {
   compact: ['Compact', 'Compact', 'État et commandes sur une ligne.', 'State and controls on one line.'],
   thermostat: ['Thermostat', 'Thermostat', 'Consigne graduée et température de la pièce.', 'Graduated setpoint and room temperature.'],
   schedule: ['Planning', 'Schedule', 'Semaine de chauffage et détail des créneaux par jour.', 'Weekly heating schedule with daily time slots.'],
+  heating: ['Chauffage', 'Heating', 'Comparer et régler les consignes, plannings et profils par pièce.', 'Compare and edit setpoints, schedules and profiles by room.'],
   cover: ['Volet', 'Cover', 'Position graduée et commandes d’ouverture du volet.', 'Graduated position and cover controls.'],
   gauge: ['Jauge', 'Gauge', 'Mesure en lecture seule sur un cadran gradué.', 'Read-only measurement on a graduated dial.'],
   details: ['Détails', 'Details', 'Mesures et états en sections, avec des détails repliables.', 'Readings and states in sections, with collapsible details.'],
@@ -75,6 +76,10 @@ export function stubConfig(kind, hass, entities = [], fallback = []) {
       }
       return {sub_buttons};
     }
+    case 'heating': {
+      const entity = domain('climate');
+      return {items:entity ? [{entity}] : []};
+    }
     case 'activities': {
       const entity = domain('media_player') ?? ids[0];
       return {items: entity ? [{entity}] : []};
@@ -104,6 +109,16 @@ export function validateConfig(config, expectedKind = cardKind(config)) {
   if (config.entity && !entityId(config.entity)) throw Error('Signature Cards: invalid entity.');
   const domain = cardEntityDomains[kind];
   if (domain && config.entity && !config.entity.startsWith(domain + '.')) throw Error(`Signature Cards: a ${domain} entity is required.`);
+  if (kind === 'heating') {
+    const domains = {entity:'climate',schedule_entity:'schedule',profiles_entity:'input_text',
+      order_entity:'input_text',automation_entity:'automation'};
+    if (!Array.isArray(config.items) || config.items.some(item => !item?.entity ||
+        Object.entries(domains).some(([field,prefix]) => item[field] != null &&
+          (!entityId(item[field]) || !item[field].startsWith(prefix+'.'))) ||
+        (item.profiles_entity && item.profiles_entity === item.order_entity))) {
+      throw Error('Signature Cards: each heating room needs a climate entity and distinct, valid optional helpers.');
+    }
+  }
   if (kind === 'humidifier' && config.light_entity && (!entityId(config.light_entity) || !config.light_entity.startsWith('light.'))) {
     throw Error('Signature Cards: the optional light must be a light entity.');
   }

@@ -1,6 +1,6 @@
 import {cardStyle} from './card-style.js';
 
-export const scheduleStyles = `
+export const calendarStyles = `
 :host { display:block; min-width:0; container-type:inline-size }
 :host([hidden]),[hidden] { display:none !important }
 * { box-sizing:border-box }
@@ -33,18 +33,6 @@ strong,.name,legend { font-size:var(--name-size); font-weight:var(--emphasis) }
 .icon { --mdc-icon-size:22px; background:var(--control); color:var(--ink) }
 .icon-button { color:var(--quiet); --mdc-icon-size:18px }
 .close { background:var(--control) }
-.setpoint { text-align:end; margin-inline:4px }
-.setpoint strong { white-space:nowrap; font-size:var(--signature-compact-value-font-size,20px); font-weight:var(--signature-font-weight-medium,500) }
-.summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin:13px 0 12px; padding:10px 0; border-radius:var(--radius); background:var(--control); text-align:center }
-.summary > div { display:grid; gap:3px; align-content:start; padding:0 6px }
-.next { border-inline-start:1px solid var(--line) }
-.notice:not(:empty) { padding:14px 6px 6px; text-align:center; color:var(--quiet) }
-.week { --day:45px }
-.axis { display:flex; justify-content:space-between; margin-inline:calc(var(--day) + 8px) 8px; font-size:var(--signature-legend-font-size,11px); direction:ltr }
-.day { display:grid; grid-template-columns:var(--day) minmax(0,1fr); align-items:center; min-height:32px; width:100%; padding-inline:8px; border-radius:calc(var(--radius) - 3px); text-align:start }
-.day[aria-pressed=true],.slot[aria-current] { background:var(--control) }
-.week[data-editing] .day[aria-pressed=false] { display:none }
-.day[aria-pressed=true] .weekday,.slot[aria-current] .hours { color:var(--ink); font-weight:var(--emphasis) }
 .track { display:flex; height:13px; position:relative; isolation:isolate; direction:ltr }
 [data-tone=home] { --tone:var(--signature-weather-warm-color,#e9ac70) }
 [data-tone=idle] { --tone:var(--signature-wind-rose-color,#4db6ac) }
@@ -61,6 +49,22 @@ strong,.name,legend { font-size:var(--name-size); font-weight:var(--emphasis) }
 .segment + .segment { box-shadow:inset 1px 0 var(--surface) }
 .marker { position:absolute; top:-3px; bottom:-3px; width:2px; margin-left:-1px; border-radius:2px; background:var(--ink); box-shadow:0 0 0 1px var(--surface) }
 .marker::before { content:""; position:absolute; top:-1px; left:-2px; width:6px; height:6px; background:var(--ink); border-radius:50% }
+`;
+
+export const scheduleStyles = `${calendarStyles}
+
+.setpoint { text-align:end; margin-inline:4px }
+.setpoint strong { white-space:nowrap; font-size:var(--signature-compact-value-font-size,20px); font-weight:var(--signature-font-weight-medium,500) }
+.summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin:13px 0 12px; padding:10px 0; border-radius:var(--radius); background:var(--control); text-align:center }
+.summary > div { display:grid; gap:3px; align-content:start; padding:0 6px }
+.next { border-inline-start:1px solid var(--line) }
+.notice:not(:empty) { padding:14px 6px 6px; text-align:center; color:var(--quiet) }
+.week { --day:45px }
+.axis { display:flex; justify-content:space-between; margin-inline:calc(var(--day) + 8px) 8px; font-size:var(--signature-legend-font-size,11px); direction:ltr }
+.day { display:grid; grid-template-columns:var(--day) minmax(0,1fr); align-items:center; min-height:32px; width:100%; padding-inline:8px; border-radius:calc(var(--radius) - 3px); text-align:start }
+.day[aria-pressed=true],.slot[aria-current] { background:var(--control) }
+.week[data-editing] .day[aria-pressed=false] { display:none }
+.day[aria-pressed=true] .weekday,.slot[aria-current] .hours { color:var(--ink); font-weight:var(--emphasis) }
 .detail { margin-top:9px; padding-top:6px; border-top:1px solid var(--line) }
 .bar { justify-content:space-between; min-height:36px; padding-inline-start:8px; margin-bottom:2px }
 .day-tools,.profiles { display:flex; align-items:center; gap:5px }
@@ -194,4 +198,15 @@ ha-card.modal { display:grid; height:100%; grid-template-rows:auto minmax(0,1fr)
   .next { border:0 }
   .edit-footer { flex-direction:column; align-items:stretch }
 }
+`;
+
+export const dialogStyles = `
+.schedule-dialog {
+  position:fixed; inset:0; margin:auto; padding:0; border:0; background:transparent;
+  width:min(520px,calc(100vw - 24px)); max-width:none;
+  height:660px; max-height:calc(100dvh - 32px);
+  border-radius:var(--signature-card-border-radius,22px); overflow:hidden;
+}
+.schedule-dialog > signature-schedule { height:100% }
+.schedule-dialog::backdrop { background:rgb(0 0 0 / .42) }
 `;

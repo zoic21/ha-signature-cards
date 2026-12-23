@@ -9,6 +9,7 @@ Pour convertir une carte Signature 1.x, repérez son ancien `layout`. Si elle co
 | Signature Compact | `custom:signature-compact` | `compact` ou absence de `layout` |
 | Signature Thermostat | `custom:signature-thermostat` | Ajout ultérieur |
 | Signature Planning | `custom:signature-schedule` | Ajout ultérieur |
+| Signature Chauffage | `custom:signature-heating` | Ajout ultérieur |
 | Signature Volet | `custom:signature-cover` | Ajout ultérieur |
 | Signature Humidificateur | `custom:signature-humidifier` | Ajout ultérieur |
 | Signature Imprimante 3D | `custom:signature-printer` | Ajout ultérieur |
@@ -38,6 +39,40 @@ entity: sensor.lab_humidity
 name: Humidité
 icon: mdi:water-percent
 ```
+
+### Chauffage
+
+Ajoutez **Signature Chauffage** pour comparer les pièces. Dans **Contenu**, ajoutez une pièce par thermostat. Le thermostat suffit pour afficher la température mesurée, la consigne et l’état de chauffe communiqué par l’appareil.
+
+```yaml
+type: custom:signature-heating
+name: Chauffage
+items:
+  - entity: climate.lab_lounge
+    name: Salon
+    icon: mdi:sofa-outline
+    schedule_entity: schedule.lab_lounge
+    profiles_entity: input_text.lab_lounge_profiles
+    order_entity: input_text.lab_lounge_order
+    automation_entity: automation.lab_lounge
+    resume_action:
+      action: perform-action
+      perform_action: script.lab_lounge_resume
+  - entity: climate.lab_office
+    name: Bureau
+```
+
+- **Consignes** affiche les valeurs réelles du thermostat. Ouvrez la ligne, ajustez la consigne, puis choisissez **Appliquer**. Les limites et le pas viennent du thermostat. En mode manuel, **Reprendre Auto** exécute uniquement l’action facultative `resume_action` que vous configurez.
+- **Plannings** compare les pièces pour un jour donné ou affiche la semaine d’une seule pièce. L’heure suit le fuseau de Home Assistant. Appuyez sur une ligne pour ouvrir le jour correspondant dans l’éditeur de planning.
+- **Profils** compare les cinq températures, les vacances et le délai d’anticipation du retour. Sur téléphone, sélectionnez la colonne à comparer. Ouvrez la ligne pour modifier les profils de la pièce avec le même éditeur que sur **Signature Planning**. L’édition demande un planning modifiable, un compte administrateur et un assistant Texte distinct pour les profils en °C. Les réglages de secours `temperature_*` sont ceux du planning individuel.
+
+Les champs après `entity` sont facultatifs. `order_entity` est une mémoire JSON en lecture seule pour la carte. Exemple d’ordre confirmé au format `mode;température` (ou `off` à l’arrêt).
+
+```json
+{"order":"heat;20.5","manual":false,"pending":false,"source":"override","profile":"home","entity":"switch.lab_occupancy"}
+```
+
+La source peut être `schedule`, `override`, `humidity`, `window`, `away`, `night`, `vacation`, `anticipation` ou `manual`. Un forçage peut préciser l’entité à nommer. `manual` et la désactivation de l’automatisation indiquent le mode manuel. Une confirmation ou une reprise en attente affiche **En attente**. Un ordre confirmé qui diverge de l’appareil indique une reprise manuelle. Si une ancienne mémoire ne précise pas l’origine d’une consigne conforme, la colonne affiche un tiret. Les cartes Thermostat et Planning existantes restent utilisables séparément.
 
 ### Thermostat
 

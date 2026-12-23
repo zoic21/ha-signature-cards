@@ -19,7 +19,7 @@ const views = {
   navigate:['Navigation','Navigate'], 'perform-action':['Action personnalisée','Custom action'],
 };
 const icons = {
-  compact:'view-agenda-outline', thermostat:'thermostat', schedule:'calendar-clock', cover:'window-shutter', gauge:'gauge',
+  compact:'view-agenda-outline', thermostat:'thermostat', schedule:'calendar-clock', heating:'radiator', cover:'window-shutter', gauge:'gauge',
   details:'format-list-bulleted', humidifier:'air-humidifier', printer:'printer-3d', square:'square-outline', room:'floor-plan',
   panel:'view-dashboard-outline', activities:'play-circle-outline', header:'page-layout-header',
   navigation:'navigation-outline', weather:'weather-partly-cloudy', wind_rose:'compass-outline',
@@ -96,9 +96,9 @@ export class ContentEditor {
       }
       else {
         this.overview(main);
-        const showPin = ['compact','header','panel','thermostat','schedule','cover','humidifier'].includes(kind) || this.config.pin != null;
+        const showPin = ['compact','header','panel','thermostat','schedule','heating','cover','humidifier'].includes(kind) || this.config.pin != null;
         const showReactions = ['header','navigation'].includes(kind) || this.config.reactions != null;
-        const showActions = !['details','navigation','activities','schedule'].includes(kind);
+        const showActions = !['details','navigation','activities','schedule','heating'].includes(kind);
         if (showActions || showPin || showReactions) {
           const links = node('div','content-list',main);
           if (showActions) {
