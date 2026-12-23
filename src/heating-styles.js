@@ -9,7 +9,6 @@ ${dialogStyles}
 .title .name { letter-spacing:-.15px }
 .tab ha-icon { flex:none }
 .title .caption { margin-top:3px }
-.icon-button { width:40px; height:40px; --mdc-icon-size:20px }
 .tabs,.tab,.days,.tools,.identity,.disc,.legend,.legend > span,.resume { display:flex; align-items:center }
 .tabs { padding:4px; background:var(--control); border-radius:var(--radius); gap:3px }
 .tab,.days button { border-radius:calc(var(--radius) - 3px); flex:1 0 auto; white-space:nowrap; justify-content:center; padding:0 12px; min-height:38px; gap:6px; color:var(--quiet); font-weight:var(--emphasis); --mdc-icon-size:17px }
@@ -86,7 +85,7 @@ button.matrix [data-tone=away] { color:color-mix(in srgb,var(--tone) 70%,var(--i
 .manual-actions { padding:0 8px 8px }
 .manual-actions:not(:last-child) { border-bottom:1px solid var(--line) }
 .resume { gap:6px; font-size:var(--small); font-weight:var(--emphasis); --mdc-icon-size:16px }
-@media(hover:hover) { button.row:hover:not(:disabled),.icon-button:hover { background:var(--control) } }
+@media(hover:hover) { button.row:hover:not(:disabled) { background:var(--control) } }
 @container (max-width:780px) {
   .heating { padding:12px }
   .row { padding-inline:4px; gap:6px }
@@ -139,7 +138,7 @@ button.matrix [data-tone=away] { color:color-mix(in srgb,var(--tone) 70%,var(--i
   .current > ha-icon { --mdc-icon-size:12px }
 }
 @media (pointer:coarse) {
-  .tab,.days button,.icon-button,.resume,select { min-height:44px }
+  .tab,.days button,.resume,select { min-height:44px }
   select { font-size:16px }
 }
 `;

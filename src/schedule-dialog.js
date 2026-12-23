@@ -2,7 +2,7 @@ import {node} from './card-dom.js';
 import {profileFields} from './schedule-data.js';
 
 // Both the room thermostat and the overview use the same schedule editor.
-export function openSchedule(root,config,hass,name,label,{focus,onSaved,onClose} = {}) {
+export function openSchedule(root,config,hass,name,label,{focus,onWeekChange,onConflict,onClose} = {}) {
   const dialog = node('dialog','schedule-dialog',root);
   dialog.setAttribute('aria-label',label);
   const schedule = node('signature-schedule',null,dialog);
@@ -19,7 +19,8 @@ export function openSchedule(root,config,hass,name,label,{focus,onSaved,onClose}
   }
   schedule.closeSchedule = close;
   schedule.scheduleFocus = focus;
-  schedule.onWeekSaved = onSaved;
+  schedule.onWeekChange = onWeekChange;
+  schedule.onWeekConflict = onConflict;
   schedule.setConfig({type:'custom:signature-schedule',entity:config.schedule_entity,
     climate_entity:config.entity,profiles_entity:config.profiles_entity,name,pin:config.pin,
     order_entity:config.order_entity,automation_entity:config.automation_entity,
