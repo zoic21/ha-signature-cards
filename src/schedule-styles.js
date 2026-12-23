@@ -55,7 +55,8 @@ strong,.name,legend { font-size:var(--name-size); font-weight:var(--emphasis) }
 [data-tone=fixed] { --tone:var(--deep-purple-color,#b18bc4) }
 [data-tone=custom] { --tone:var(--blue-color,#5497cd) }
 [data-tone=gap] { --tone:color-mix(in srgb,var(--ink) 11%,var(--surface)) }
-.segment,.dot { background:var(--tone) }
+.dot { background:var(--tone) }
+.segment { --segment-bg:var(--tone); background:var(--segment-bg) }
 .segment:first-child { border-radius:5px 0 0 5px }
 .segment:has(+ .marker),.segment:last-child { border-radius:0 5px 5px 0 }
 .segment:only-child,.segment:first-child:has(+ .marker) { border-radius:5px }
@@ -65,7 +66,7 @@ strong,.name,legend { font-size:var(--name-size); font-weight:var(--emphasis) }
   border-radius:2px; background:color-mix(in srgb,var(--primary-color,#2681bc) 60%,#18304a);
   box-shadow:0 0 0 1px #fff,0 1px 3px #16334833;
 }
-@media (hover:hover) { .segment.editable:hover { background:color-mix(in srgb,var(--tone) 92%,black) } }
+@media (hover:hover) { .segment.editable:hover { --segment-bg:color-mix(in srgb,var(--tone) 92%,black) } }
 @media (pointer:coarse) {
   .segment.editable { position:relative }
   .segment.editable::before { content:""; position:absolute; inset:-7px 0 }
