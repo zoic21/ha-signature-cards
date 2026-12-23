@@ -55,7 +55,7 @@ export const scheduleStyles = `${calendarStyles}
 
 .setpoint { text-align:end; margin-inline:4px }
 .title .origin {
-  width:fit-content; max-width:100%; margin-top:3px; padding:2px 9px; border-radius:999px;
+  width:fit-content; max-width:100%; overflow-wrap:anywhere; margin-top:3px; padding:2px 9px; border-radius:999px;
   font-weight:var(--emphasis); line-height:1.35;
   color:color-mix(in srgb,var(--tone,var(--quiet)) 27%,var(--ink));
   background:color-mix(in srgb,var(--tone,var(--quiet)) 22%,var(--surface));
@@ -118,6 +118,7 @@ legend { padding:6px 0 12px }
 .choice[aria-pressed=false] .tick { display:none }
 .choice[aria-pressed=true] .choice-name { color:var(--ink); font-weight:var(--emphasis) }
 .profile-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px }
+.profile-grid [data-tone=fixed] { grid-column:span 2 }
 .profile-grid .choice {
   position:relative; padding:7px 10px; min-height:59px; display:grid; grid-template-columns:auto minmax(0,1fr);
   gap:1px 9px; align-items:center; align-content:center; text-align:start; --mdc-icon-size:19px;

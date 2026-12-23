@@ -2,14 +2,14 @@ import {node,text} from './card-dom.js';
 import {createIcon,runAction} from './common.js';
 import {climateTarget} from './compact-controls.js';
 import {numberFormatter} from './number-format.js';
-import {clock,currentAndNext,dayLength,localTime,profiles,profileTemperature,readProfiles} from './schedule-data.js';
+import {clock,currentAndNext,dayLength,localTime,scheduledProfiles,profileTemperature,readProfiles} from './schedule-data.js';
 import {names,tone} from './schedule.js';
 import {openSchedule} from './schedule-dialog.js';
 import {available,leadTime,loadWeeks,origin,profileKeys,sources} from './heating-data.js';
 import {heatingStyles} from './heating-styles.js';
 
 const views = new WeakMap();
-const labels = {...profiles,vacances:sources.vacation,avance_h:['Avance','Lead time'],
+const labels = {...scheduledProfiles,vacances:sources.vacation,avance_h:['Avance','Lead time'],
   fixed:['Fixe','Fixed'],gap:['Hors plage','Outside schedule'],custom:['Autre','Other']};
 const glyphs = ['tune-variant','calendar-week','thermometer'];
 const percent = n => (n/dayLength*100)+'%';
@@ -75,7 +75,8 @@ function mount(root,config,rawConfig,hass) {
     const {source,profile,name} = origin(item,hass.states);
     const rule = source === 'schedule' && Object.hasOwn(labels,profile) ? label(profile)
       : Object.hasOwn(sources,source) ? sources[source][lang] : '—';
-    return {item,climate,attrs,week,value,hasProfiles:!!data,heating,source,profile,rule,origin:name || rule,name:roomName(item)};
+    const cause = source === 'pending' && name ? rule+' · '+name : name || rule;
+    return {item,climate,attrs,week,value,hasProfiles:!!data,heating,source,profile,rule,origin:cause,name:roomName(item)};
   }
 
   function showEditor(r,day,profiles=false) {
@@ -105,7 +106,7 @@ function mount(root,config,rawConfig,hass) {
 
   function expected(r,block) {
     const target = block?.data?.target;
-    return Number.isFinite(target) ? target : Object.hasOwn(profiles,target) ? r.value(target) : undefined;
+    return Number.isFinite(target) ? target : Object.hasOwn(scheduledProfiles,target) ? r.value(target) : undefined;
   }
 
   function track(parent,r,day,now,tones) {
@@ -134,7 +135,7 @@ function mount(root,config,rawConfig,hass) {
   function detail(r,index,now) {
     const editor = node('div','editor',body);
     const info = node('div','info',editor);
-    const explanation = r.rule + (r.origin !== r.rule ? ' · '+r.origin : '');
+    const explanation = r.source === 'pending' ? r.origin : r.rule + (r.origin !== r.rule ? ' · '+r.origin : '');
     add(info,'name',r.name+' · '+explanation);
     if (r.week) {
       const {active,next,day,offset} = currentAndNext(r.week,now);

@@ -77,6 +77,15 @@ test('the subtitle explains the actual order even for identical temperatures',()
   assert.equal(badge({source:'schedule',profile:'home',pending:true}).tone,undefined);
   assert.equal(badge({source:'vacation'}).tone,'vacances');
   assert.equal(badge({source:'humidity'}).tone,'humidite');
+  const named = {source:'rule',rule:' Séchage du linge ',profile:'fixed'};
+  assert.deepEqual(badge(named),{caption:'Séchage du linge',tone:'fixed'});
+  assert.deepEqual(badge({...named,profile:'home'}),{caption:'Séchage du linge',tone:'home'});
+  assert.equal(caption({...named,pending:true}),'En attente · Séchage du linge');
+  assert.equal(caption({...named,manual:true}),'Réglage manuel');
+  assert.equal(caption({...named,resume:true}),'En attente');
+  assert.equal(caption({...named,order:'heat;18'}),'Réglage manuel');
+  assert.equal(caption({...named,rule:42}),'Règle');
+  assert.equal(caption({...named,rule:' '},1),'Rule');
   assert.equal(caption({source:'night',profile:'night'}),'Mode Nuit');
   assert.equal(caption({source:'schedule',profile:'fixed'}),'Planning · Fixe');
   assert.equal(caption({source:'schedule',profile:'home'},1),'Schedule · Comfort');

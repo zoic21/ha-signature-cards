@@ -5,7 +5,7 @@ import {guardPin} from './pin.js';
 import {originBadge} from './heating-data.js';
 import {scheduleStyles} from './schedule-styles.js';
 import {editProfiles,editSchedule,updateProfileLabels} from './schedule-edit.js';
-import {canEdit,clock,currentAndNext,dayLength,days,fetchSchedule,intervals,localTime,profiles,profileTemperature,readProfiles,saveSchedule} from './schedule-data.js';
+import {canEdit,clock,currentAndNext,dayLength,days,fetchSchedule,intervals,localTime,scheduledProfiles,profileTemperature,readProfiles,saveSchedule} from './schedule-data.js';
 
 const views = new WeakMap();
 export const names = [
@@ -16,7 +16,7 @@ const toWidth = n => (n/dayLength*100)+'%';
 export const tone = block => {
   const target = block?.data?.target;
   return !block ? 'gap' : typeof target === 'number' ? 'fixed'
-    : Object.hasOwn(profiles,target) ? target : 'custom';
+    : Object.hasOwn(scheduledProfiles,target) ? target : 'custom';
 };
 const available = state => !!state && !['unknown','unavailable'].includes(state.state);
 const language = hass => (hass.locale?.language || hass.language || 'en').startsWith('fr') ? 0 : 1;
@@ -46,9 +46,9 @@ function mount(root,config,rawConfig,hass) {
     if (!block) return t('Hors plage','Outside schedule');
     const target = block.data?.target;
     if (typeof target === 'number') return temp(target);
-    if (!Object.hasOwn(profiles,target)) return String(target ?? t('Actif','Active'));
+    if (!Object.hasOwn(scheduledProfiles,target)) return String(target ?? t('Actif','Active'));
     const value = reading(target);
-    return profiles[target][lang] + (Number.isFinite(value) ? ' · '+temp(value) : '');
+    return scheduledProfiles[target][lang] + (Number.isFinite(value) ? ' · '+temp(value) : '');
   };
 
   let data, week, selected, editing, pending, disposed, loading, timer, error, now, painted;

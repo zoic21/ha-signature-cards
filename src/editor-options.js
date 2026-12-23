@@ -88,7 +88,6 @@ export const options = {
   temperature_idle:number('Éco','Eco',null,null,'any'),
   temperature_night:number('Nuit','Night',null,null,'any'),
   temperature_away:number('Absent','Away',null,null,'any'),
-  temperature_humide:number('Humidité','Humidity',null,null,'any'),
   mode_state:template('État du mode calculé en Jinja (facultatif)','Mode state computed with Jinja (optional)'),
   climate_controls:toggle('Commandes de climatisation','Air conditioning controls'),
   muted:toggle('Masquer le fond du panneau','Hide panel background'),

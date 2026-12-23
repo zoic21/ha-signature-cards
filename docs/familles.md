@@ -64,7 +64,7 @@ items:
 
 - **Consignes** affiche les valeurs réelles du thermostat. Tout utilisateur autorisé à piloter le thermostat peut ouvrir la ligne, ajuster la consigne, puis choisir **Appliquer**. Les limites et le pas viennent du thermostat. En mode manuel, **Reprendre Auto** exécute uniquement l’action facultative `resume_action` que vous configurez.
 - **Plannings** compare les pièces pour un jour donné ou affiche la semaine d’une seule pièce. L’heure suit le fuseau de Home Assistant. Appuyez sur une ligne pour ouvrir le jour correspondant dans l’éditeur de planning.
-- **Profils** compare les cinq températures, les vacances et le délai d’anticipation du retour. Sur téléphone, sélectionnez la colonne à comparer. Ouvrez la ligne pour modifier les profils de la pièce avec le même éditeur que sur **Signature Planning**. Tout utilisateur autorisé à modifier l’assistant Texte `profiles_entity` de la pièce peut enregistrer les profils en °C, même si le planning est en lecture seule ou indisponible. Les réglages de secours `temperature_*` sont ceux du planning individuel.
+- **Profils** compare les quatre températures, les vacances et le délai d’anticipation du retour. Sur téléphone, sélectionnez la colonne à comparer. Ouvrez la ligne pour modifier les profils de la pièce avec le même éditeur que sur **Signature Planning**. Tout utilisateur autorisé à modifier l’assistant Texte `profiles_entity` de la pièce peut enregistrer les profils en °C, même si le planning est en lecture seule ou indisponible. Les réglages de secours `temperature_*` sont ceux du planning individuel.
 
 Les champs après `entity` sont facultatifs. `order_entity` est une mémoire JSON en lecture seule pour la carte. Exemple d’ordre confirmé au format `mode;température` (ou `off` à l’arrêt).
 
@@ -72,7 +72,15 @@ Les champs après `entity` sont facultatifs. `order_entity` est une mémoire JSO
 {"order":"heat;20.5","manual":false,"pending":false,"source":"override","profile":"home","entity":"switch.lab_occupancy"}
 ```
 
-La source peut être `schedule`, `override`, `humidity`, `window`, `away`, `night`, `vacation`, `anticipation` ou `manual`. Un forçage peut préciser l’entité à nommer. `manual` et la désactivation de l’automatisation indiquent le mode manuel. Une confirmation ou une reprise en attente affiche **En attente**. Un ordre confirmé qui diverge de l’appareil indique une reprise manuelle. Si une ancienne mémoire ne précise pas l’origine d’une consigne conforme, la colonne affiche un tiret. Les cartes Thermostat et Planning existantes restent utilisables séparément.
+Une automatisation peut indiquer le nom de la règle appliquée dans le champ `rule` du dernier ordre.
+
+```json
+{"order":"heat;19","manual":false,"pending":false,"source":"rule","profile":"fixed","rule":"Séchage du linge"}
+```
+
+La pastille de la pièce et celle du planning affichent alors **Séchage du linge**, avec la couleur du profil appliqué ou celle d’une température fixe. Pendant la confirmation, elles indiquent **En attente · Séchage du linge** si le nom est disponible. Si le nom manque ou est vide, la pastille d’un ordre confirmé affiche **Règle**. Le planning prévu reste visible.
+
+La source peut être `schedule`, `rule`, `override`, `humidity`, `window`, `away`, `night`, `vacation`, `anticipation` ou `manual`. Un forçage peut préciser l’entité à nommer. `manual` et la désactivation de l’automatisation indiquent le mode manuel. Une confirmation ou une reprise en attente affiche **En attente**. Un ordre confirmé qui diverge de l’appareil indique une reprise manuelle. Si une ancienne mémoire ne précise pas l’origine d’une consigne conforme, la colonne affiche un tiret. Les cartes Thermostat et Planning existantes restent utilisables séparément.
 
 ### Thermostat
 
@@ -140,12 +148,13 @@ temperature_home: 21
 temperature_idle: 19
 temperature_night: 17
 temperature_away: 16
-temperature_humide: 19
 ```
 
 Le trait vertical marque l’heure dans le fuseau de Home Assistant. Touchez un jour pour en lire les créneaux. Le résumé indique le profil prévu maintenant et le prochain changement de profil ou de plage, même après minuit. Une zone grise « Hors plage » correspond à un assistant inactif. L’automatisation décide alors de la consigne à appliquer.
 
-La carte lit `data.target` dans chaque créneau. Elle affiche les nombres en degrés et les profils `home` (Confort), `idle` (Éco), `night` (Nuit), `away` (Absent) et `humidite` (Humidité). Les autres valeurs restent visibles telles quelles.
+La carte lit `data.target` dans chaque créneau. Elle affiche les nombres en degrés et les profils `home` (Confort), `idle` (Éco), `night` (Nuit) et `away` (Absent). Les autres valeurs restent visibles telles quelles.
+
+Le profil **Humidité** a été retiré du tableau, des éditeurs et des choix de nouveaux créneaux. Un ancien créneau `humidite` reste lisible et peut conserver sa cible quand vous modifiez ses horaires. La carte continue de lire `temperature_humide` et préserve la clé `humidite` déjà présente dans l’assistant lors d’un enregistrement. Les anciens ordres `source: humidity` gardent leur libellé.
 
 ### Origine de la consigne
 
@@ -160,22 +169,22 @@ Sur une carte **Signature Planning** indépendante, indiquez aussi `climate_enti
 Dans **Contenu → Planning**, le champ facultatif **Profils de chauffage** associe un assistant Texte à la pièce. Dans Signature Planning, il est accessible directement dans le contenu. Configurez la même entité `profiles_entity` sur les deux cartes et dans une automatisation qui lit ce format. Les plannings continuent à stocker le nom du profil ou une température fixe.
 
 ```json
-{"home":21,"idle":19,"night":17,"away":16,"humidite":19}
+{"home":21,"idle":19,"night":17,"away":16}
 ```
 
 - Créez un assistant Texte dédié à la pièce, de longueur maximale 255, sans valeur initiale. Gardez-le distinct de toute mémoire de commande. Les températures sont en °C, de 10 à 25 par pas de 0,5.
-- En l’absence d’une valeur valide, la carte utilise le champ correspondant parmi `temperature_home`, `temperature_idle`, `temperature_night`, `temperature_away` et `temperature_humide`. Alignez ces valeurs de secours avec celles du blueprint. Sans assistant configuré, la carte conserve son fonctionnement habituel.
-- Dans le planning, touchez **Profils** à côté du jour. Réglez les cinq températures puis touchez **Enregistrer**. Le premier enregistrement remplit un assistant vide. La carte envoie uniquement `input_text.set_value`. Les autres clés JSON sont conservées. Si le texte est illisible ou si l’entité est indisponible, la carte bloque l’écriture.
+- En l’absence d’une valeur valide, la carte utilise le champ correspondant parmi `temperature_home`, `temperature_idle`, `temperature_night` et `temperature_away`. Alignez ces valeurs de secours avec celles du blueprint. Sans assistant configuré, la carte conserve son fonctionnement habituel.
+- Dans le planning, touchez **Profils** à côté du jour. Réglez les quatre températures puis touchez **Enregistrer**. Le premier enregistrement remplit un assistant vide. La carte envoie uniquement `input_text.set_value`. Les autres clés JSON sont conservées. Si le texte est illisible ou si l’entité est indisponible, la carte bloque l’écriture.
 - Une modification s’applique à tous les créneaux utilisant ce profil dans la pièce. L’automatisation décide de la consigne à envoyer. Les créneaux **Fixe** gardent leur valeur.
 
 ### Vacances et anticipation par pièce
 
 Dans **Planning → Profils**, activez **Vacances** pour la pièce concernée. Choisissez la température (10 à 25 °C) et l’anticipation (0 à 24 h par pas de 30 min). À la première activation, la carte propose 17 °C au maximum, sans dépasser le profil Absent, et 2 h. Avec **0 h**, la pièce garde la consigne Vacances jusqu’au retour prévu.
 
-La carte enregistre deux clés facultatives dans le même assistant Texte. Les sept valeurs ci-dessous tiennent dans 100 caractères.
+La carte enregistre deux clés facultatives dans le même assistant Texte. Les six valeurs ci-dessous tiennent dans 100 caractères.
 
 ```json
-{"home":21,"idle":19,"night":17,"away":18,"humidite":19,"vacances":17,"avance_h":2.5}
+{"home":21,"idle":19,"night":17,"away":18,"vacances":17,"avance_h":2.5}
 ```
 
 Le blueprint de chauffage doit prendre en charge ces deux clés et connaître la date et l’heure du retour. Dans cet exemple, en mode Absent, la pièce passe à 17 °C puis reprend son planning 2 h 30 avant le retour. Les créneaux de la semaine restent inchangés. Pour revenir au fonctionnement précédent, désactivez **Vacances** et enregistrez. Les autres profils sont conservés.

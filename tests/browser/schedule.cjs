@@ -231,10 +231,10 @@ test('direct profiles insert a time range inside a full day from the thermostat 
   const card = page.locator('signature-schedule');
   await card.locator('.slot').tap();
   assert.match(await card.locator('.slot-heading').innerText(),/Journée entière/);
-  assert.equal(await card.locator('.choice').count(),6);
+  assert.equal(await card.locator('.choice').count(),5);
   assert.equal(await card.getByText('Sans profil').count(),0);
   assert.match(await card.locator('.choice[aria-pressed=true]').innerText(),/20,5/);
-  assert.match(await card.locator('.choice[data-tone=humidite]').innerText(),/19/);
+  assert.equal(await card.locator('.choice[data-tone=humidite]').count(),0);
   assert.ok(await card.locator('.editing,.choice,.time-field').evaluateAll(nodes=>nodes.every(el=>el.clientWidth>=el.scrollWidth)));
   const end = card.getByLabel('Fin · heures');
   const minutes = card.getByLabel('Fin · minutes');
@@ -294,6 +294,23 @@ test('fixed steps respect climate bounds and custom profiles can be restored',{s
   await page.getByLabel('Start · seconds').selectOption('30');
   await page.locator('.save').click();
   assert.deepEqual(await page.evaluate(()=>window.plan.monday),[{from:'00:00:30',to:'24:00:00',data:{target:'Guests',extra:42}}]);
+});
+
+test('an old humidity slot remains readable and survives a time change',{skip:!source},async t=>{
+  const page = await dashboard(t);
+  await page.evaluate(()=>{
+    window.base.language = 'en';
+    window.plan.monday = [{from:'00:00:15',to:'24:00:00',data:{target:'humidite',extra:42}}];
+    window.show('schedule',{climate_entity:'climate.office',temperature_humide:19});
+  });
+  const slot = page.locator('.slot').last();
+  assert.match(await slot.innerText(),/Humidity.*19/);
+  await slot.click();
+  assert.equal(await page.locator('.choice[data-tone=humidite]').count(),0);
+  assert.equal(await page.locator('.choice[aria-pressed=true]').innerText(),'Keep existing slot');
+  await page.getByLabel('Start · seconds').selectOption('30');
+  await page.locator('.save').click();
+  assert.deepEqual(await page.evaluate(()=>window.plan.monday),[{from:'00:00:30',to:'24:00:00',data:{target:'humidite',extra:42}}]);
 });
 
 test('legacy slots require an explicit choice without rewriting unrelated slots or filling gaps',{skip:!source},async t=>{
@@ -427,6 +444,8 @@ test('graphical editors expose the optional schedule and domain filters',{skip:!
       if (kind==='thermostat') root.querySelector('[data-focus=schedule]').click();
       const form = root.querySelector('ha-form');
       if (form.schema.some(f=>f.name==='schedule_view')) throw Error('Obsolete view selector');
+      const fields = [...root.querySelectorAll('ha-form')].flatMap(f=>f.schema.map(field=>field.name));
+      if (!fields.includes('temperature_home') || fields.includes('temperature_humide')) throw Error('Unexpected profile fields');
       const entity = form.schema.find(f=>f.name==='profiles_entity');
       if (entity?.selector.entity.filter[0].domain!=='input_text') throw Error('Missing profile helper');
       const order = form.schema.find(f=>f.name==='order_entity');
@@ -518,7 +537,7 @@ test('non-admin thermostat saves profiles with PIN and leaves the week read-only
   assert.equal(await page.locator('button.slot,.copy').count(),0);
   const calls = await page.evaluate(()=>window.historyCalls);
   assert.deepEqual(calls,[{domain:'input_text',service:'set_value',entity_id:'input_text.room',
-    value:JSON.stringify({extra:42,idle:18.5,home:20.5,night:17,away:16,humidite:19})}]);
+    value:JSON.stringify({extra:42,idle:18.5,home:20.5,night:17,away:16})}]);
 });
 
 test('non-admin profiles keep the draft on permission errors and stop in edit mode',{skip:!source},async t=>{
@@ -546,7 +565,7 @@ test('profile editing seeds a new helper, keeps the frame and sends only one JSO
   const frame = await dialog.boundingBox();
   await page.locator('.profiles').tap();
   assert.deepEqual(await dialog.boundingBox(),frame);
-  assert.equal(await page.locator('.profile-row').count(),5);
+  assert.equal(await page.locator('.profile-row').count(),4);
   assert.ok(await page.locator('.save').isEnabled());
   await page.locator('[data-tone=idle] .increase').tap();
   await page.locator('.cancel').tap();
@@ -564,7 +583,7 @@ test('profile editing seeds a new helper, keeps the frame and sends only one JSO
   assert.match(await page.locator('signature-schedule .current').innerText(),/Éco · 18,5/);
   const calls = await page.evaluate(()=>window.historyCalls);
   assert.deepEqual(calls,[{domain:'input_text',service:'set_value',entity_id:'input_text.room',
-    value:JSON.stringify({home:20.5,idle:18.5,night:17,away:16,humidite:19})}]);
+    value:JSON.stringify({home:20.5,idle:18.5,night:17,away:16})}]);
   await page.locator('.slot').first().tap();
   await page.evaluate(()=>window.setProfiles('{"home":21,"idle":19.5}'));
   assert.match(await page.locator('.choice[data-tone=idle]').innerText(),/19,5/);
@@ -594,7 +613,7 @@ test('standalone profiles preserve extra keys and reject stale edits, bad JSON a
   await page.locator('.save').click();
   await page.locator('.profiles').waitFor();
   const [call] = await page.evaluate(()=>window.historyCalls);
-  assert.deepEqual(JSON.parse(call.value),{extra:42,home:20.5,idle:21,night:17,away:16,humidite:19});
+  assert.deepEqual(JSON.parse(call.value),{extra:42,home:20.5,idle:21,night:17,away:16});
 });
 
 test('vacation is per room, optional, reversible and fits the existing 100-character helper',{skip:!source},async t=>{
@@ -652,7 +671,7 @@ test('vacation settings in a standalone schedule preserve other keys and do not 
   await page.locator('.profiles').waitFor();
   const calls = await page.evaluate(()=>window.historyCalls);
   assert.equal(calls.length,1);
-  assert.deepEqual(JSON.parse(calls[0].value),{extra:42,vacances:16,avance_h:3.5,home:20.5,idle:18,night:17,away:16,humidite:19});
+  assert.deepEqual(JSON.parse(calls[0].value),{extra:42,vacances:16,avance_h:3.5,home:20.5,idle:18,night:17,away:16});
   await page.locator('.slot').first().click();
   assert.equal(await page.locator('.choice[data-tone=vacances]').count(),0);
 });
