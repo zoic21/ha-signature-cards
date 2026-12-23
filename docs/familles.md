@@ -62,9 +62,9 @@ items:
     name: Bureau
 ```
 
-- **Consignes** affiche les valeurs réelles du thermostat. Ouvrez la ligne, ajustez la consigne, puis choisissez **Appliquer**. Les limites et le pas viennent du thermostat. En mode manuel, **Reprendre Auto** exécute uniquement l’action facultative `resume_action` que vous configurez.
+- **Consignes** affiche les valeurs réelles du thermostat. Tout utilisateur autorisé à piloter le thermostat peut ouvrir la ligne, ajuster la consigne, puis choisir **Appliquer**. Les limites et le pas viennent du thermostat. En mode manuel, **Reprendre Auto** exécute uniquement l’action facultative `resume_action` que vous configurez.
 - **Plannings** compare les pièces pour un jour donné ou affiche la semaine d’une seule pièce. L’heure suit le fuseau de Home Assistant. Appuyez sur une ligne pour ouvrir le jour correspondant dans l’éditeur de planning.
-- **Profils** compare les cinq températures, les vacances et le délai d’anticipation du retour. Sur téléphone, sélectionnez la colonne à comparer. Ouvrez la ligne pour modifier les profils de la pièce avec le même éditeur que sur **Signature Planning**. L’édition demande un planning modifiable, un compte administrateur et un assistant Texte distinct pour les profils en °C. Les réglages de secours `temperature_*` sont ceux du planning individuel.
+- **Profils** compare les cinq températures, les vacances et le délai d’anticipation du retour. Sur téléphone, sélectionnez la colonne à comparer. Ouvrez la ligne pour modifier les profils de la pièce avec le même éditeur que sur **Signature Planning**. Tout utilisateur autorisé à modifier l’assistant Texte `profiles_entity` de la pièce peut enregistrer les profils en °C, même si le planning est en lecture seule ou indisponible. Les réglages de secours `temperature_*` sont ceux du planning individuel.
 
 Les champs après `entity` sont facultatifs. `order_entity` est une mémoire JSON en lecture seule pour la carte. Exemple d’ordre confirmé au format `mode;température` (ou `off` à l’arrêt).
 
@@ -154,7 +154,7 @@ Dans **Contenu → Planning**, le champ facultatif **Profils de chauffage** asso
 
 - Créez un assistant Texte dédié à la pièce, de longueur maximale 255, sans valeur initiale. Gardez-le distinct de toute mémoire de commande. Les températures sont en °C, de 10 à 25 par pas de 0,5.
 - En l’absence d’une valeur valide, la carte utilise le champ correspondant parmi `temperature_home`, `temperature_idle`, `temperature_night`, `temperature_away` et `temperature_humide`. Alignez ces valeurs de secours avec celles du blueprint. Sans assistant configuré, la carte conserve son fonctionnement habituel.
-- Dans un planning modifiable, touchez **Profils** près du bouton de copie. Réglez les cinq températures puis touchez **Enregistrer**. Le premier enregistrement remplit un assistant vide. La carte envoie uniquement `input_text.set_value`. Les autres clés JSON sont conservées. Si le texte est illisible ou si l’entité est indisponible, la carte bloque l’écriture.
+- Dans le planning, touchez **Profils** à côté du jour. Réglez les cinq températures puis touchez **Enregistrer**. Le premier enregistrement remplit un assistant vide. La carte envoie uniquement `input_text.set_value`. Les autres clés JSON sont conservées. Si le texte est illisible ou si l’entité est indisponible, la carte bloque l’écriture.
 - Une modification s’applique à tous les créneaux utilisant ce profil dans la pièce. L’automatisation décide de la consigne à envoyer. Les créneaux **Fixe** gardent leur valeur.
 
 ### Vacances et anticipation par pièce
@@ -171,7 +171,7 @@ Le blueprint de chauffage doit prendre en charge ces deux clés et connaître la
 
 ### Édition des créneaux
 
-Un administrateur peut modifier les assistants créés dans l’interface de Home Assistant depuis une vue en consultation. Les plannings YAML, les aperçus et les comptes non administrateurs restent en lecture seule.
+Seuls les administrateurs peuvent modifier les créneaux d’un planning créé dans l’interface de Home Assistant. Les créneaux des plannings YAML restent en lecture seule pour tous. L’aperçu et le mode édition du tableau de bord bloquent aussi les changements de profils.
 
 - Touchez une plage, puis choisissez directement le profil sur sa tuile. **Fixe** permet de saisir une température ou de la régler avec les boutons − et +. Pour terminer à minuit, choisissez **24** dans **Fin**. Les minutes passent à **00**.
 - Chaque créneau créé ou modifié doit avoir un profil ou une température fixe. Les anciens créneaux sans `target` restent visibles. Choisissez leur profil avant de les modifier, de les diviser ou de les copier. Vous pouvez aussi les supprimer pour laisser la période libre.
