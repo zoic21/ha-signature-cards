@@ -48,7 +48,7 @@ strong,.name,legend { font-size:var(--name-size); font-weight:var(--emphasis) }
 }
 .track { display:flex; height:13px; position:relative; isolation:isolate; direction:ltr }
 [data-tone=home] { --tone:var(--signature-weather-warm-color,#e9ac70) }
-[data-tone=idle] { --tone:var(--signature-wind-rose-color,#4db6ac) }
+[data-tone=idle],[data-tone=vacances] { --tone:var(--signature-wind-rose-color,#4db6ac) }
 [data-tone=night] { --tone:var(--indigo-color,#8297d2) }
 [data-tone=away] { --tone:var(--blue-grey-color,#8397a1) }
 [data-tone=humidite] { --tone:var(--signature-weather-cool-color,#8bc3d2) }
@@ -83,7 +83,6 @@ export const scheduleStyles = `${calendarStyles}
   display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
 }
 .origin[data-tone=manual] { --tone:var(--pink-color,#c874a9) }
-.origin[data-tone=vacances] { --tone:var(--signature-wind-rose-color,#4db6ac) }
 .origin[data-tone=window] { --tone:var(--blue-color,#5497cd) }
 .setpoint strong { white-space:nowrap; font-size:var(--signature-compact-value-font-size,20px); font-weight:var(--signature-font-weight-medium,500) }
 .summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin:13px 0 12px; padding:10px 0; border-radius:var(--radius); background:var(--control); text-align:center }

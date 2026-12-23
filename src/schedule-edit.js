@@ -1,6 +1,6 @@
 import {node,text} from './card-dom.js';
 import {createIcon} from './common.js';
-import {changeSlot,clock,dayLength,days,intervals,localTime,profiles,seconds,validTarget} from './schedule-data.js';
+import {changeSlot,clock,dayLength,days,intervals,localTime,profileIcons,profiles,seconds,validTarget} from './schedule-data.js';
 
 function button(parent,cls,caption,click,icon) {
   const element = node('button',cls,parent);
@@ -61,9 +61,6 @@ function duration(time,t) {
   return Math.floor(time/3600)+' h'+(minutes ? ' '+String(minutes).padStart(2,'0') : '');
 }
 
-const icons = {home:'home-outline',idle:'leaf',night:'weather-night',away:'door-open',
-  fixed:'thermometer',vacances:'beach',avance_h:'clock-start'};
-
 function numberInput(parent,label,initial,bounds,t,update,strict = false) {
   const suffix = strict ? ' · '+label : '';
   const controls = node('div','adjust',parent);
@@ -120,7 +117,7 @@ function profilePicker(parent,{row,t,reading,temp,bounds},update) {
       update();
     });
     btn.dataset.tone = key;
-    if (icons[key]) btn.append(createIcon('mdi:'+icons[key]));
+    if (profileIcons[key]) btn.append(createIcon('mdi:'+profileIcons[key]));
     text(node('span','choice-name',btn),caption);
     const tick = createIcon('mdi:check');
     tick.className = 'tick';
@@ -307,7 +304,7 @@ export function editProfiles(parent,{data,attributes,reading,t,actions,cancel,su
   function field(group,key,label,initial,bounds=degrees) {
     const row = node('div','profile-row',group);
     row.dataset.tone = key;
-    row.append(createIcon('mdi:'+icons[key]));
+    row.append(createIcon('mdi:'+profileIcons[key]));
     text(node('strong',null,row),label);
     return numberInput(row,label,initial,bounds,t,update,true);
   }

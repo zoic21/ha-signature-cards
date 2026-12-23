@@ -2,7 +2,7 @@ import {node,text} from './card-dom.js';
 import {createIcon,runAction} from './common.js';
 import {numericValue} from './appearance.js';
 import {numberFormatter} from './number-format.js';
-import {canEdit,currentAndNext,localTime,scheduledProfiles,profileTemperature,readProfiles} from './schedule-data.js';
+import {canEdit,currentAndNext,localTime,profileIcons,scheduledProfiles,profileTemperature,readProfiles} from './schedule-data.js';
 import {drawSegment,markTime,names,timeAxis,tone} from './schedule.js';
 import {openSchedule} from './schedule-dialog.js';
 import {available,leadTime,loadWeeks,origin,profileKeys,sources} from './heating-data.js';
@@ -227,7 +227,12 @@ function mount(root,config,rawConfig,hass) {
     const head = node('div','row matrix headings',body);
     add(head,'',t('Pièce','Room'));
     const cls = k => 'number'+(k === selectedProfile ? '' : ' other');
-    for (const k of profileKeys) add(head,cls(k),label(k));
+    for (const k of profileKeys) {
+      const cell = node('span',cls(k),head);
+      cell.dataset.tone = k;
+      const badge = add(cell,'profile-label',label(k));
+      badge.prepend(createIcon('mdi:'+profileIcons[k]));
+    }
     rooms.forEach((r,i) => {
       const row = button(body,'row matrix','profiles'+i,null,() => showEditor(r,now.day,true));
       row.disabled = locked() || !r.hasProfiles;
@@ -236,6 +241,7 @@ function mount(root,config,rawConfig,hass) {
       for (const k of profileKeys) {
         const value = r.value(k);
         const cell = add(row,cls(k),k === 'avance_h' && value != null ? format(value)+' h' : deg(value));
+        if (Number.isFinite(value)) cell.dataset.tone = k;
         cell.setAttribute('aria-label',label(k)+' '+cell.textContent);
       }
       if (!row.disabled) row.append(createIcon('mdi:chevron-right'));
