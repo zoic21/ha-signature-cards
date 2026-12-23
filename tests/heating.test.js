@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {cardKind,stubConfig,validateConfig} from '../src/cards.js';
-import {leadTime,loadWeeks,origin} from '../src/heating-data.js';
+import {leadTime,loadWeeks,origin,originBadge} from '../src/heating-data.js';
 
 const type = 'custom:signature-heating';
 const item = {entity:'climate.test',order_entity:'input_text.order',profiles_entity:'input_text.profiles',
@@ -43,6 +43,55 @@ test('origins honor legacy and pending orders, resume, real manual divergence an
   assert.equal(read({order:'off',source:'window'}).source,'manual');
   states[item.entity].state = 'unavailable';
   assert.equal(read(forced).source,undefined);
+});
+
+test('planning and thermostat keep the last order separate from writable profiles',() => {
+  for (const kind of ['schedule','thermostat']) {
+    const config = {type:'custom:signature-'+kind,entity:kind==='schedule' ? item.schedule_entity : item.entity,
+      order_entity:item.order_entity,profiles_entity:item.profiles_entity,automation_entity:item.automation_entity};
+    assert.doesNotThrow(() => validateConfig(config));
+    for (const order_entity of [item.profiles_entity,'sensor.text','input_text.']) {
+      assert.throws(() => validateConfig({...config,order_entity}));
+    }
+  }
+});
+
+test('the subtitle explains the actual order even for identical temperatures',() => {
+  const states = {
+    [item.entity]:{state:'heat',attributes:{temperature:19}},
+    [item.automation_entity]:{state:'on'},
+    'switch.desk':{attributes:{friendly_name:'Bureau'}},
+  };
+  function badge(data,lang=0) {
+    states[item.order_entity] = {state:JSON.stringify({order:'heat;19',...data})};
+    return originBadge(item,states,lang);
+  }
+  const caption = (data,lang) => badge(data,lang)?.caption ?? '';
+  assert.deepEqual(badge({source:'schedule',profile:'night'}),{caption:'Planning · Nuit',tone:'night'});
+  for (const profile of ['home','idle','night','away','humidite','fixed']) {
+    assert.equal(badge({source:'schedule',profile}).tone,profile);
+    assert.equal(badge({source:'anticipation',profile}).tone,profile);
+  }
+  assert.equal(badge({source:'override',entity:'switch.desk',profile:'home'}).tone,'home');
+  assert.equal(badge({source:'schedule',profile:'home',manual:true}).tone,'manual');
+  assert.equal(badge({source:'schedule',profile:'home',pending:true}).tone,undefined);
+  assert.equal(badge({source:'vacation'}).tone,'vacances');
+  assert.equal(badge({source:'humidity'}).tone,'humidite');
+  assert.equal(caption({source:'night',profile:'night'}),'Mode Nuit');
+  assert.equal(caption({source:'schedule',profile:'fixed'}),'Planning · Fixe');
+  assert.equal(caption({source:'schedule',profile:'home'},1),'Schedule · Comfort');
+  assert.equal(caption({source:'override',entity:'switch.desk',profile:'home'}),'Forçage · Bureau');
+  assert.equal(caption({source:'override',profile:'home'}),'Forçage · Confort');
+  assert.equal(caption({source:'anticipation',profile:'idle'}),'Retour anticipé · Éco');
+  assert.equal(caption({source:'vacation'}),'Vacances');
+  assert.equal(caption({source:'humidity'}),'Humidité');
+  assert.equal(caption({source:'away'}),'Mode Absent');
+  assert.equal(caption({source:'schedule',pending:true}),'En attente');
+  assert.equal(caption({manual:true}),'Réglage manuel');
+  assert.equal(caption({}),'');
+  assert.equal(caption({source:'unrecognized'}),'');
+  states[item.entity].state = 'off';
+  assert.equal(caption({source:'window',order:'off'}),'Fenêtre ouverte');
 });
 
 test('lead time needs an enabled vacation profile and follows half-hour limits',() => {

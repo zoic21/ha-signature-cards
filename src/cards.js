@@ -132,12 +132,16 @@ export function validateConfig(config, expectedKind = cardKind(config)) {
       throw Error('Signature Cards: AMS trays must be a list of entities.');
     }
   }
-  if (['thermostat','cover'].includes(kind) && config.automation_entity && !entityId(config.automation_entity)) {
+  if (['thermostat','cover','schedule'].includes(kind) && config.automation_entity && !entityId(config.automation_entity)) {
     throw Error('Signature Cards: invalid automation entity.');
   }
   if (['schedule','thermostat'].includes(kind) && config.profiles_entity &&
       (!entityId(config.profiles_entity) || !config.profiles_entity.startsWith('input_text.'))) {
     throw Error('Signature Cards: optional input_text profiles entity expected.');
+  }
+  if (['schedule','thermostat'].includes(kind) && config.order_entity &&
+      (!entityId(config.order_entity) || !config.order_entity.startsWith('input_text.') || config.order_entity === config.profiles_entity)) {
+    throw Error('Signature Cards: last order requires an input_text distinct from the profiles helper.');
   }
   if (kind === 'schedule' && config.climate_entity && (!entityId(config.climate_entity) || !config.climate_entity.startsWith('climate.'))) {
     throw Error('Signature Cards: optional climate entity expected.');

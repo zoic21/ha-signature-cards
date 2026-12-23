@@ -86,6 +86,7 @@ test('day comparison opens the selected day and the shared editors preserve unre
   await page.locator('button.program').first().click();
   await page.locator('.detail .bar').waitFor();
   assert.match(await page.locator('.detail .bar').innerText(),/Lundi/);
+  assert.equal(await page.locator('dialog .title .origin').innerText(),'Forçage · Lampe de travail');
   await page.locator('dialog .close').click();
   await page.locator('.room-picker').selectOption('0');
   assert.equal(await page.locator('button.program').count(),7);
@@ -99,6 +100,7 @@ test('day comparison opens the selected day and the shared editors preserve unre
   assert.equal(await page.locator('button.program').nth(1).locator('.segment').getAttribute('data-tone'),'night');
   await page.locator('[data-key=tab2]').click();
   await page.locator('[data-key=profiles0]').click();
+  assert.equal(await page.locator('dialog .title .caption').textContent(),'Profils de chauffage');
   await page.locator('.profile-editor [data-tone=idle] .increase').click();
   await page.locator('.save').click();
   const write = await page.evaluate(() => calls.find(c => c.service==='set_value'));

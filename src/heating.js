@@ -5,17 +5,12 @@ import {numberFormatter} from './number-format.js';
 import {clock,currentAndNext,dayLength,localTime,profiles,profileTemperature,readProfiles} from './schedule-data.js';
 import {names,tone} from './schedule.js';
 import {openSchedule} from './schedule-dialog.js';
-import {available,leadTime,loadWeeks,origin,profileKeys} from './heating-data.js';
+import {available,leadTime,loadWeeks,origin,profileKeys,sources} from './heating-data.js';
 import {heatingStyles} from './heating-styles.js';
 
 const views = new WeakMap();
-const labels = {...profiles,vacances:['Vacances','Vacation'],avance_h:['Avance','Lead time'],
+const labels = {...profiles,vacances:sources.vacation,avance_h:['Avance','Lead time'],
   fixed:['Fixe','Fixed'],gap:['Hors plage','Outside schedule'],custom:['Autre','Other']};
-const sources = {
-  manual:['Manuel','Manual'], pending:['En attente','Pending'], window:['Fenêtre ouverte','Window open'],
-  override:['Forçage','Override'], humidity:profiles.humidite, vacation:labels.vacances,
-  away:profiles.away, night:profiles.night, anticipation:['Retour anticipé','Preheating'], schedule:['Planning','Schedule'],
-};
 const glyphs = ['tune-variant','calendar-week','thermometer'];
 const percent = n => (n/dayLength*100)+'%';
 const language = hass => (hass.locale?.language || hass.language || 'en').startsWith('fr') ? 0 : 1;

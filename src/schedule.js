@@ -2,6 +2,7 @@ import {node,text} from './card-dom.js';
 import {createIcon} from './common.js';
 import {numberFormatter} from './number-format.js';
 import {guardPin} from './pin.js';
+import {originBadge} from './heating-data.js';
 import {scheduleStyles} from './schedule-styles.js';
 import {editProfiles,editSchedule,updateProfileLabels} from './schedule-edit.js';
 import {canEdit,clock,currentAndNext,dayLength,days,fetchSchedule,intervals,localTime,profiles,profileTemperature,readProfiles,saveSchedule} from './schedule-data.js';
@@ -64,6 +65,7 @@ function mount(root,config,rawConfig,hass) {
   const title = node('div','title',header);
   const name = node('div','name',title);
   const subtitle = node('div','caption',title);
+  subtitle.setAttribute('role','status');
   const setpoint = node('div','setpoint',header);
   const refresh = iconButton(header,'refresh','refresh',t('Actualiser','Refresh'),load);
   refresh.hidden = profilesOnly;
@@ -183,7 +185,20 @@ function mount(root,config,rawConfig,hass) {
     icon.icon = config.icon || 'mdi:calendar-clock';
     if (typeof hass.themes?.darkMode === 'boolean') card.style.colorScheme = hass.themes.darkMode ? 'dark' : 'light';
     text(name,config.name || entity?.attributes?.friendly_name || id || t('Planning','Schedule'));
-    text(subtitle,profilesOnly ? t('Profils de chauffage','Heating profiles') : t('Planning hebdomadaire','Weekly schedule'));
+    const showOrigin = !profilesOnly && !!config.climate_entity && !!config.order_entity;
+    subtitle.classList.toggle('origin',showOrigin);
+    if (showOrigin) {
+      const badge = originBadge({entity:config.climate_entity,order_entity:config.order_entity,
+        automation_entity:config.automation_entity},hass.states ?? {},lang);
+      const caption = badge?.caption || t('Origine indisponible','Source unavailable');
+      text(subtitle,caption);
+      subtitle.dataset.tone = badge?.tone || '';
+      subtitle.title = t('Origine de la consigne','Setpoint source')+' · '+caption;
+    } else {
+      text(subtitle,profilesOnly ? t('Profils de chauffage','Heating profiles') : t('Planning hebdomadaire','Weekly schedule'));
+      delete subtitle.dataset.tone;
+      subtitle.removeAttribute('title');
+    }
     setpoint.hidden = !config.climate_entity;
     if (!setpoint.hidden) {
       const target = climate?.attributes?.temperature;

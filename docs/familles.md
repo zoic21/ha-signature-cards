@@ -85,6 +85,7 @@ name: Séjour
 automation_entity: input_boolean.lab_lounge_auto
 schedule_entity: schedule.lab_lounge
 profiles_entity: input_text.lounge_heating_profiles
+order_entity: input_text.lab_lounge_order
 ```
 
 Dans **Contenu → Planning**, choisissez un assistant Planning de Home Assistant. Un bouton calendrier apparaît à droite du nom sur la réglette et sur le cadran. Il ouvre **Signature Planning** sans quitter la vue ni changer la consigne. Les créneaux sont chargés à l’ouverture. Retirez `schedule_entity` pour masquer le bouton.
@@ -133,6 +134,8 @@ entity: schedule.lab_lounge
 name: Séjour
 climate_entity: climate.lab_lounge
 profiles_entity: input_text.lounge_heating_profiles
+order_entity: input_text.lab_lounge_order
+automation_entity: input_boolean.lab_lounge_auto
 temperature_home: 21
 temperature_idle: 19
 temperature_night: 17
@@ -143,6 +146,14 @@ temperature_humide: 19
 Le trait vertical marque l’heure dans le fuseau de Home Assistant. Touchez un jour pour en lire les créneaux. Le résumé indique le profil prévu maintenant et le prochain changement de profil ou de plage, même après minuit. Une zone grise « Hors plage » correspond à un assistant inactif. L’automatisation décide alors de la consigne à appliquer.
 
 La carte lit `data.target` dans chaque créneau. Elle affiche les nombres en degrés et les profils `home` (Confort), `idle` (Éco), `night` (Nuit), `away` (Absent) et `humidite` (Humidité). Les autres valeurs restent visibles telles quelles.
+
+### Origine de la consigne
+
+Sous le nom de la pièce, la pastille indique la raison de la consigne et reprend la couleur du profil appliqué. **Planning · Nuit** indique que le créneau a choisi le profil Nuit. **Mode Nuit** indique que le mode de la maison l’a imposé. **Prévu maintenant** reste le programme de la semaine, y compris pendant un réglage manuel, un forçage ou les vacances. La pastille est neutre pendant une confirmation ou si l’origine est inconnue.
+
+Dans **Contenu → Planning** du thermostat, choisissez **Dernier ordre** (`order_entity`), le même assistant Texte que dans **Signature Chauffage**. La carte le consulte en lecture seule. Gardez-le distinct de `profiles_entity`. La fenêtre reprend aussi l’entité du mode automatique du thermostat, si elle est renseignée. Depuis **Signature Chauffage**, la fenêtre utilise directement les réglages de la pièce.
+
+Sur une carte **Signature Planning** indépendante, indiquez aussi `climate_entity` et, si nécessaire, `automation_entity`. Sans thermostat ou sans `order_entity`, le sous-titre habituel reste affiché. Si la mémoire configurée ne permet pas d’identifier la raison, la carte affiche **Origine indisponible**. Une correspondance de température avec un profil ne suffit pas à en déduire la cause.
 
 ### Températures partagées avec le chauffage
 

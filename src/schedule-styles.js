@@ -54,6 +54,16 @@ strong,.name,legend { font-size:var(--name-size); font-weight:var(--emphasis) }
 export const scheduleStyles = `${calendarStyles}
 
 .setpoint { text-align:end; margin-inline:4px }
+.title .origin {
+  width:fit-content; max-width:100%; margin-top:3px; padding:2px 9px; border-radius:999px;
+  font-weight:var(--emphasis); line-height:1.35;
+  color:color-mix(in srgb,var(--tone,var(--quiet)) 27%,var(--ink));
+  background:color-mix(in srgb,var(--tone,var(--quiet)) 22%,var(--surface));
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+}
+.origin[data-tone=manual] { --tone:var(--pink-color,#c874a9) }
+.origin[data-tone=vacances] { --tone:var(--signature-wind-rose-color,#4db6ac) }
+.origin[data-tone=window] { --tone:var(--blue-color,#5497cd) }
 .setpoint strong { white-space:nowrap; font-size:var(--signature-compact-value-font-size,20px); font-weight:var(--signature-font-weight-medium,500) }
 .summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin:13px 0 12px; padding:10px 0; border-radius:var(--radius); background:var(--control); text-align:center }
 .summary > div { display:grid; gap:3px; align-content:start; padding:0 6px }
@@ -173,9 +183,13 @@ ha-card.modal { display:grid; height:100%; grid-template-rows:auto minmax(0,1fr)
   ha-card { padding:10px 8px }
   .header { gap:3px }
   .setpoint strong { font-size:var(--name-size) }
-  .title .caption { display:none }
+  .title .caption:not(.origin) { display:none }
+  .title .origin { padding-inline:7px; font-size:var(--signature-legend-font-size,11px) }
   .slot { gap:6px; padding-inline:6px }
   .week { --day:36px }
+}
+@container (max-width:319px) {
+  .modal .header:has(.origin) > .icon { display:none }
 }
 @container (max-width:290px) {
   .bar,.day-tools { flex-wrap:wrap }
