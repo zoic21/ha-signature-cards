@@ -37,7 +37,6 @@ ${dialogStyles}
 .segment { min-width:0; flex:none; overflow:hidden; display:grid; place-items:center; font-size:12px; color:var(--signature-schedule-label-color,#192430); font-weight:var(--emphasis); white-space:nowrap }
 .legend { justify-content:flex-end; padding:14px 6px 0; gap:7px 15px; flex-wrap:wrap; color:var(--quiet); font-size:var(--small) }
 .legend > span { gap:6px }
-.today > span:first-child { margin-inline-end:auto }
 .dot { height:11px; width:11px; border-radius:4px }
 .tools { flex-wrap:wrap; padding:12px 0 2px; justify-content:space-between; gap:8px }
 select,.resume { min-height:40px; border-radius:11px; padding:0 10px; background:var(--control) }

@@ -2,7 +2,7 @@ import {node,text} from './card-dom.js';
 import {createIcon,runAction} from './common.js';
 import {numericValue} from './appearance.js';
 import {numberFormatter} from './number-format.js';
-import {canEdit,clock,currentAndNext,localTime,scheduledProfiles,profileTemperature,readProfiles} from './schedule-data.js';
+import {canEdit,currentAndNext,localTime,scheduledProfiles,profileTemperature,readProfiles} from './schedule-data.js';
 import {drawSegment,markTime,names,timeAxis,tone} from './schedule.js';
 import {openSchedule} from './schedule-dialog.js';
 import {available,leadTime,loadWeeks,origin,profileKeys,sources} from './heating-data.js';
@@ -248,7 +248,11 @@ function mount(root,config,rawConfig,hass) {
     const rooms = config.items.map(room);
     if (typeof hass.themes?.darkMode === 'boolean') card.style.colorScheme = hass.themes.darkMode ? 'dark' : 'light';
     text(name,config.name || t('Chauffage','Heating'));
-    text(status,dayNames[now.day]+' · '+clock(now.time).slice(0,5)+' · '+rooms.filter(r => r.heating).length+t(' en chauffe',' heating'));
+    const count = rooms.filter(r => r.heating).length;
+    text(status,rooms.length ? t(
+      `${count} pièce${count > 1 ? 's' : ''} en chauffe sur ${rooms.length}`,
+      `${count} of ${rooms.length} ${rooms.length === 1 ? 'room' : 'rooms'} heating`,
+    ) : '');
     refresh.disabled = busy;
     buttons.forEach((b,i) => b.setAttribute('aria-pressed',String(tab === i)));
     body.replaceChildren();
@@ -257,7 +261,6 @@ function mount(root,config,rawConfig,hass) {
     [setpoints,schedules,matrix][tab](rooms,now,tones);
     if (tones.size) {
       const legend = node('div',tab ? 'legend' : 'legend today',body);
-      if (!tab) add(legend,'',t('Planning du jour','Today’s schedule'));
       for (const k of Object.keys(labels)) if (tones.has(k)) {
         const entry = node('span','',legend);
         node('span','dot',entry).dataset.tone = k;

@@ -52,6 +52,26 @@ async function dashboard(t,admin=true) {
   return page;
 }
 
+test('the header counts rooms heating and the clock stays on the scale above the bars',{skip:!source},async t => {
+  const page = await dashboard(t);
+  const status = page.locator('.header .title .caption');
+  assert.equal(await status.innerText(),'1 pièce en chauffe sur 2');
+  assert.equal(await page.locator('.current .now').innerText(),'00:30');
+  assert.equal(await page.locator('.legend').innerText(),'Éco');
+  await page.evaluate(()=>{
+    const second = {state:'heat',attributes:{temperature:19,hvac_action:'heating'}};
+    card.hass = {...card.hass,states:{...card.hass.states,'climate.second':second}};
+  });
+  assert.equal(await status.innerText(),'2 pièces en chauffe sur 2');
+  await page.setViewportSize({width:320,height:680});
+  assert.ok(await page.locator('.legend').isHidden());
+  await page.locator('[data-key=tab1]').click();
+  assert.equal(await status.innerText(),'2 pièces en chauffe sur 2');
+  assert.equal(await page.locator('.legend').innerText(),'Éco');
+  await page.locator('[data-key=tab2]').click();
+  assert.equal(await status.innerText(),'2 pièces en chauffe sur 2');
+});
+
 test('every part of a setpoint row opens the native thermostat, independently of planning',{skip:!source},async t => {
   const page = await dashboard(t,false);
   const row = page.locator('[data-key=room0]');
