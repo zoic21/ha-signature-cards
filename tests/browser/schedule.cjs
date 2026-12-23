@@ -565,7 +565,9 @@ test('profile editing seeds a new helper, keeps the frame and sends only one JSO
   const frame = await dialog.boundingBox();
   await page.locator('.profiles').tap();
   assert.deepEqual(await dialog.boundingBox(),frame);
-  assert.equal(await page.locator('.profile-row').count(),4);
+  assert.equal(await page.locator('.profile-row:visible').count(),5);
+  assert.equal(await page.getByRole('spinbutton',{name:'Vacances (°C)'}).inputValue(),'');
+  assert.equal(await page.locator('.profile-editor input[type=checkbox]').count(),0);
   assert.ok(await page.locator('.save').isEnabled());
   await page.locator('[data-tone=idle] .increase').tap();
   await page.locator('.cancel').tap();
@@ -616,17 +618,20 @@ test('standalone profiles preserve extra keys and reject stale edits, bad JSON a
   assert.deepEqual(JSON.parse(call.value),{extra:42,home:20.5,idle:21,night:17,away:16});
 });
 
-test('vacation is per room, optional, reversible and fits the existing 100-character helper',{skip:!source},async t=>{
+test('a vacation temperature alone enables the room, clearing it removes both keys',{skip:!source},async t=>{
   const original = {home:20.5,idle:20.5,night:19.5,away:18.5,humidite:21.5};
   const page = await profilesDashboard(t,'thermostat',JSON.stringify(original));
   await page.evaluate(raw=>window.setProfiles(raw,100),JSON.stringify(original));
-  const toggle = page.getByRole('checkbox',{name:'Vacances'});
+  const toggle = page.locator('.profile-editor input[type=checkbox]');
   const degrees = page.locator('[data-tone=vacances] input');
   const hours = page.locator('[data-tone=avance_h] input');
   await page.locator('.profiles').tap();
-  assert.ok(!await toggle.isChecked());
+  assert.equal(await toggle.count(),0);
+  assert.equal(await degrees.inputValue(),'');
+  assert.ok(await hours.isHidden());
   assert.ok(await page.locator('.save').isDisabled());
-  await toggle.check();
+  assert.ok(await page.locator('[data-tone=vacances] .decrease').isDisabled());
+  await page.locator('[data-tone=vacances] .increase').tap();
   assert.equal(await degrees.inputValue(),'17');
   assert.equal(await hours.inputValue(),'2');
   await page.locator('[data-tone=avance_h] .increase').tap();
@@ -647,7 +652,7 @@ test('vacation is per room, optional, reversible and fits the existing 100-chara
     value:JSON.stringify({...original,vacances:16.5,avance_h:23.5})}]);
   assert.ok(calls[0].value.length<=100);
   await page.locator('.profiles').tap();
-  assert.ok(await toggle.isChecked());
+  assert.equal(await toggle.count(),0);
   assert.equal(await hours.inputValue(),'23.5');
   assert.equal(await degrees.inputValue(),'16.5');
   assert.ok(await page.locator('.save').isDisabled());
@@ -656,10 +661,58 @@ test('vacation is per room, optional, reversible and fits the existing 100-chara
   await page.locator('.profiles').tap();
   assert.equal(await hours.inputValue(),'0');
   assert.match(await page.locator('.vacation .caption').innerText(),/Aucune anticipation/);
-  await toggle.uncheck();
+  await degrees.fill('');
+  assert.ok(await hours.isHidden());
+  assert.match(await page.locator('.vacation .caption').innerText(),/Absent/);
   await page.locator('.save').tap();
   await page.locator('.profiles').waitFor();
   assert.deepEqual(await page.evaluate(()=>JSON.parse(window.historyCalls.at(-1).value)),original);
+});
+
+test('a non-admin can type a vacation temperature directly, cancel and clear it',{skip:!source},async t=>{
+  const original = {home:20.5,idle:18,night:17,away:16,extra:42};
+  const page = await profilesDashboard(t,'thermostat',JSON.stringify(original),{admin:false});
+  const degrees = page.getByRole('spinbutton',{name:'Vacances (°C)'});
+  const hours = page.getByRole('spinbutton',{name:'Anticipation (h)'});
+  await page.locator('.profiles').tap();
+  await degrees.fill('16.5');
+  assert.equal(await hours.inputValue(),'2');
+  await page.locator('.cancel').tap();
+  assert.deepEqual(await page.evaluate(()=>window.historyCalls),[]);
+  await page.locator('.profiles').tap();
+  assert.equal(await degrees.inputValue(),'');
+  await page.locator('[data-tone=vacances] .increase').tap();
+  assert.equal(await degrees.inputValue(),'16');
+  for (const bad of ['9.5','25.5','18.3']) {
+    await degrees.fill(bad);
+    assert.ok(await page.locator('.save').isDisabled());
+  }
+  await degrees.fill('16.5');
+  await page.locator('.save').tap();
+  await page.locator('.profiles').tap();
+  await degrees.fill('');
+  await degrees.press('-');
+  assert.ok(await page.locator('.save').isDisabled());
+  await degrees.press('Backspace');
+  await page.locator('.save').tap();
+  await page.locator('.profiles').waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.historyCalls.map(c=>[c.domain,c.service,JSON.parse(c.value)])),[
+    ['input_text','set_value',{...original,vacances:16.5,avance_h:2}],
+    ['input_text','set_value',original],
+  ]);
+  assert.equal(await page.locator('button.slot,.copy').count(),0);
+});
+
+test('a vacation temperature without lead time stays unchanged on unrelated edits',{skip:!source},async t=>{
+  const original = {home:20.5,idle:18,night:17,away:16,vacances:15};
+  const page = await profilesDashboard(t,'schedule',JSON.stringify(original));
+  await page.locator('.profiles').click();
+  assert.equal(await page.locator('[data-tone=avance_h] input').inputValue(),'0');
+  assert.ok(await page.locator('.save').isDisabled());
+  await page.locator('.profile-editor [data-tone=idle] .increase').click();
+  await page.locator('.save').click();
+  await page.locator('.profiles').waitFor();
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(window.historyCalls.at(-1).value)),{...original,idle:18.5});
 });
 
 test('vacation settings in a standalone schedule preserve other keys and do not edit slots',{skip:!source},async t=>{
