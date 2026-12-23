@@ -10,7 +10,7 @@ ${dialogStyles}
 .tab ha-icon { flex:none }
 .title .caption { margin-top:3px }
 .icon-button { width:40px; height:40px; --mdc-icon-size:20px }
-.tabs,.tab,.days,.tools,.identity,.disc,.legend,.legend > span,.controls,.step,.editor { display:flex; align-items:center }
+.tabs,.tab,.days,.tools,.identity,.disc,.legend,.legend > span,.resume { display:flex; align-items:center }
 .tabs { padding:4px; background:var(--control); border-radius:var(--radius); gap:3px }
 .tab,.days button { border-radius:calc(var(--radius) - 3px); flex:1 0 auto; white-space:nowrap; justify-content:center; padding:0 12px; min-height:38px; gap:6px; color:var(--quiet); font-weight:var(--emphasis); --mdc-icon-size:17px }
 .tab[aria-pressed=true] { color:var(--ink); background:var(--surface); box-shadow:0 1px 5px #0001 }
@@ -25,6 +25,7 @@ ${dialogStyles}
 .identity { min-width:0; gap:9px; font-weight:var(--emphasis); font-size:var(--name-size) }
 .disc { width:32px; height:32px; flex:none; background:var(--control); color:var(--quiet); border-radius:11px; justify-content:center; --mdc-icon-size:18px }
 .measured { font-size:15px }
+.measured .humidity { display:block; margin-top:2px; font-size:var(--signature-legend-font-size,11px); color:var(--quiet); white-space:nowrap }
 .target { display:flex; align-items:center; gap:2px; justify-content:center; font-size:16px; font-weight:var(--emphasis); position:relative }
 .flame { display:flex; color:var(--warm); --mdc-icon-size:16px }
 .reason { display:grid; min-width:0; gap:3px; justify-items:start }
@@ -32,34 +33,28 @@ ${dialogStyles}
 .badge { max-width:100%; overflow-wrap:anywhere; padding:5px 8px; border-radius:10px; font-size:var(--small); font-weight:var(--emphasis); color:color-mix(in srgb,var(--tone,var(--quiet)) 50%,var(--ink)); background:color-mix(in srgb,var(--tone,var(--quiet)) 17%,var(--surface)) }
 .badge[data-source=manual] { --tone:var(--pink-color,#c874a9) }
 .badge[data-source=override],.badge[data-tone=home] { color:var(--warm) }
-.axis { display:flex; justify-content:space-between; direction:ltr; font-size:var(--signature-legend-font-size,11px) }
 .track { height:16px; align-items:stretch }
 .segment { min-width:0; flex:none; overflow:hidden; display:grid; place-items:center; font-size:12px; color:var(--signature-schedule-label-color,#192430); font-weight:var(--emphasis); white-space:nowrap }
 .legend { justify-content:flex-end; padding:14px 6px 0; gap:7px 15px; flex-wrap:wrap; color:var(--quiet); font-size:var(--small) }
 .legend > span { gap:6px }
-.today > span:first-child { margin-inline-end:auto }
 .dot { height:11px; width:11px; border-radius:4px }
 .tools { flex-wrap:wrap; padding:12px 0 2px; justify-content:space-between; gap:8px }
-select,.step,.resume,.apply { min-height:40px; border-radius:11px; padding:0 10px; background:var(--control) }
+select,.resume { min-height:40px; border-radius:11px; padding:0 10px; background:var(--control) }
 select { max-width:100%; cursor:pointer }
 option { color:var(--ink); background:var(--surface) }
 .days { gap:2px }
 .days button { padding:0 10px }
-.days [aria-pressed=true],.apply { color:var(--ink); background:color-mix(in srgb,var(--blue) 17%,var(--surface)); font-weight:var(--emphasis) }
+.days [aria-pressed=true] { color:var(--ink); background:color-mix(in srgb,var(--blue) 17%,var(--surface)); font-weight:var(--emphasis) }
 .program { grid-template-columns:minmax(150px,22%) 1fr 16px }
 .program .track { height:28px }
-.program .marker { bottom:auto; height:7px }
-.program .marker::after { content:""; position:absolute; top:27px; width:2px; height:7px; background:var(--ink); box-shadow:0 0 0 1px var(--surface); border-radius:2px }
+.program .temperature { position:relative; z-index:1; padding-inline:3px; border-radius:4px; background:inherit }
 .matrix { grid-template-columns:minmax(166px,2.4fr) repeat(6,minmax(0,1fr)) 16px; gap:4px }
 .matrix:not(.headings) .number { font-size:var(--name-size); font-weight:var(--signature-font-weight-medium,500) }
 .profile-picker { display:none }
-.editor { gap:12px; flex-wrap:wrap; padding:12px; background:var(--control); border-bottom:1px solid var(--line) }
-.info { display:grid; gap:5px; flex:1; min-width:min(100%,225px) }
-.controls { flex-wrap:wrap; gap:7px; max-width:100% }
-.step,.resume { background:var(--surface); justify-content:center; --mdc-icon-size:18px }
-.step { width:40px }
-.controls button:disabled { opacity:.42 }
-output { text-align:center; min-width:62px; font-size:15px; font-weight:var(--emphasis) }
+.current:has(+ .manual-actions) { border-bottom:0 }
+.manual-actions { padding:0 8px 8px }
+.manual-actions:not(:last-child) { border-bottom:1px solid var(--line) }
+.resume { gap:6px; font-size:var(--small); font-weight:var(--emphasis); --mdc-icon-size:16px }
 @media(hover:hover) { button.row:hover:not(:disabled),.icon-button:hover { background:var(--control) } }
 @container (max-width:780px) {
   .heating { padding:12px }
@@ -81,7 +76,8 @@ output { text-align:center; min-width:62px; font-size:15px; font-weight:var(--em
   .profile-picker { display:block; margin-top:12px; width:100% }
   .program { grid-template-columns:135px 1fr 14px }
   .program .disc { display:none }
-  .program .segment { font-size:0 }
+  .program .segment { overflow:visible }
+  .program .temperature { display:none }
   .legend { justify-content:flex-start }
 }
 @container (max-width:470px) {
@@ -100,11 +96,9 @@ output { text-align:center; min-width:62px; font-size:15px; font-weight:var(--em
   .flame { --mdc-icon-size:13px }
   .program { grid-template-columns:1fr 16px; gap:7px; padding-block:10px }
   .program .track { grid-area:2/1/3/3; height:19px }
-  .program .marker::after { top:18px }
   .program.headings .axis { grid-area:1/1/2/3 }
   .program.headings > span:first-child { display:none }
-  .editor { padding:10px 6px }
-  .controls { gap:5px }
+  .manual-actions { padding-inline:4px }
 }
 @container (max-width:365px) {
   .tab ha-icon { display:none }
@@ -113,7 +107,7 @@ output { text-align:center; min-width:62px; font-size:15px; font-weight:var(--em
   .current { grid-template-columns:minmax(0,1fr) 52px 63px 12px }
 }
 @media (pointer:coarse) {
-  .tab,.days button,.icon-button,.step,.resume,.apply,select { min-height:44px }
+  .tab,.days button,.icon-button,.resume,select { min-height:44px }
   select { font-size:16px }
 }
 `;

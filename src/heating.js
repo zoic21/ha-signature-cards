@@ -1,9 +1,9 @@
 import {node,text} from './card-dom.js';
 import {createIcon,runAction} from './common.js';
-import {climateTarget} from './compact-controls.js';
+import {numericValue} from './appearance.js';
 import {numberFormatter} from './number-format.js';
-import {clock,currentAndNext,dayLength,localTime,scheduledProfiles,profileTemperature,readProfiles} from './schedule-data.js';
-import {names,tone} from './schedule.js';
+import {canEdit,currentAndNext,localTime,scheduledProfiles,profileTemperature,readProfiles} from './schedule-data.js';
+import {drawSegment,markTime,names,timeAxis,tone} from './schedule.js';
 import {openSchedule} from './schedule-dialog.js';
 import {available,leadTime,loadWeeks,origin,profileKeys,sources} from './heating-data.js';
 import {heatingStyles} from './heating-styles.js';
@@ -12,7 +12,6 @@ const views = new WeakMap();
 const labels = {...scheduledProfiles,vacances:sources.vacation,avance_h:['Avance','Lead time'],
   fixed:['Fixe','Fixed'],gap:['Hors plage','Outside schedule'],custom:['Autre','Other']};
 const glyphs = ['tune-variant','calendar-week','thermometer'];
-const percent = n => (n/dayLength*100)+'%';
 const language = hass => (hass.locale?.language || hass.language || 'en').startsWith('fr') ? 0 : 1;
 
 function add(parent,cls,value) {
@@ -35,7 +34,7 @@ function mount(root,config,rawConfig,hass) {
   const deg = n => Number.isFinite(n) ? format(n)+'°' : '—';
   const label = n => Object.hasOwn(labels,n) ? labels[n][lang] : '—';
   const tabs = [t('Consignes','Setpoints'),t('Plannings','Schedules'),t('Profils','Profiles')];
-  let tab = 0, selectedDay, selectedRoom = -1, selectedProfile = 'home', expanded, dialog;
+  let tab = 0, selectedDay, selectedRoom = -1, selectedProfile = 'home', dialog;
   let weeks = new Map(), request = 0, busy = false, disposed = false, timer;
   const style = node('style');
   text(style,heatingStyles);
@@ -53,7 +52,6 @@ function mount(root,config,rawConfig,hass) {
   const buttons = tabs.map((caption,index) => {
     const b = button(nav,'tab','tab'+index,caption,() => {
       tab = index;
-      expanded = undefined;
       paint();
     });
     b.append(createIcon('mdi:'+glyphs[index]));
@@ -61,6 +59,7 @@ function mount(root,config,rawConfig,hass) {
     return b;
   });
   const body = node('div','body',card);
+  const scale = timeAxis();
   const state = id => hass.states?.[id];
   const roomName = item => item.name || state(item.entity)?.attributes?.friendly_name || item.entity;
   const locked = () => host.preview || host.editMode;
@@ -76,14 +75,14 @@ function mount(root,config,rawConfig,hass) {
     const rule = source === 'schedule' && Object.hasOwn(labels,profile) ? label(profile)
       : Object.hasOwn(sources,source) ? sources[source][lang] : '—';
     const cause = source === 'pending' && name ? rule+' · '+name : name || rule;
-    return {item,climate,attrs,week,value,hasProfiles:!!data,heating,source,profile,rule,origin:cause,name:roomName(item)};
+    return {item,climate,attrs,week,value,hasProfiles:!!data,heating,source,profile,origin:cause,name:roomName(item)};
   }
 
-  function showEditor(r,day,profiles=false) {
+  function showEditor(r,day,profiles=false,slot) {
     if (dialog || (profiles ? locked() || !r.hasProfiles : !available(state(r.item.schedule_entity)))) return;
     const id = r.item.schedule_entity;
     dialog = openSchedule(root,{...r.item,pin:config.pin},hass,r.name,r.name+' · '+tabs[profiles ? 2 : 1],{
-      focus:{day,profiles},
+      focus:{day,profiles,slot},
       onSaved:week => {
         if (disposed) return;
         weeks.set(id,week);
@@ -99,11 +98,6 @@ function mount(root,config,rawConfig,hass) {
     add(cell,'',r.name);
   }
 
-  function axis(row) {
-    const axis = node('span','axis',row);
-    for (const h of [0,6,12,18,24]) add(axis,'',h+' h');
-  }
-
   function expected(r,block) {
     const target = block?.data?.target;
     return Number.isFinite(target) ? target : Object.hasOwn(scheduledProfiles,target) ? r.value(target) : undefined;
@@ -116,92 +110,42 @@ function mount(root,config,rawConfig,hass) {
       return;
     }
     const parts = [];
-    for (const {start,end,block} of r.week[day]) {
-      const part = node('span','segment',lane);
+    const open = tab === 1 && !locked() && canEdit(hass,r.item.schedule_entity)
+      ? row => showEditor(r,day,false,row) : null;
+    for (const row of r.week[day]) {
+      const {start,end,block} = row;
       const key = tone(block);
-      part.dataset.tone = key;
       tones.add(key);
-      part.style.width = percent(end-start);
       const temp = expected(r,block);
-      part.title = clock(start)+' – '+clock(end)+' · '+label(key)+(temp != null ? ' '+deg(temp) : '');
+      const part = drawSegment(lane,row,key,label(key)+(temp != null ? ' '+deg(temp) : ''),open);
       parts.push(part.title);
-      if (tab === 1 && end-start >= 3*3600 && temp != null) text(part,deg(temp));
+      if (tab === 1 && end-start >= 3*3600 && temp != null) add(part,'temperature',deg(temp));
     }
     lane.setAttribute('aria-label',parts.join(', '));
     lane.setAttribute('role','img');
-    if (day === now.day) node('span','marker',lane).style.left = percent(now.time);
-  }
-
-  function detail(r,index,now) {
-    const editor = node('div','editor',body);
-    const info = node('div','info',editor);
-    const explanation = r.source === 'pending' ? r.origin : r.rule + (r.origin !== r.rule ? ' · '+r.origin : '');
-    add(info,'name',r.name+' · '+explanation);
-    if (r.week) {
-      const {active,next,day,offset} = currentAndNext(r.week,now);
-      const describe = row => {
-        const temp = expected(r,row.block);
-        return label(tone(row.block))+(temp != null ? ' '+deg(temp) : '');
-      };
-      add(info,'caption',t('Planning · ','Schedule · ')+describe(active)+(next ?
-        ' → '+(offset ? dayNames[day]+' ' : '')+clock(next.start)+' · '+describe(next) : ''));
-    }
-    const target = climateTarget(r.climate,unit);
-    if (locked()) return;
-    const controls = node('div','controls',editor);
-    if (target && r.climate.state !== 'off' && r.source !== 'window') {
-      // Preserve a draft across sensor ticks, never across a change of actual target or bounds.
-      const key = [r.item.entity,target.value,target.min,target.max,target.step].join('/');
-      if (expanded.key !== key) Object.assign(expanded,{key,value:target.value});
-      const down = button(controls,'step','down',t('Diminuer','Decrease'),() => step(-1));
-      down.append(createIcon('mdi:minus'));
-      const out = node('output','',controls);
-      const up = button(controls,'step','up',t('Augmenter','Increase'),() => step(1));
-      up.append(createIcon('mdi:plus'));
-      const apply = button(controls,'apply','apply',t('Appliquer','Apply'),() => {
-        if (locked() || apply.disabled || !apply.isConnected || expanded?.key !== key) return;
-        const temperature = expanded.value;
-        runAction(hass,host,r.item.entity,{action:'perform-action',perform_action:'climate.set_temperature',
-          target:{entity_id:r.item.entity},data:{temperature}},apply);
-      });
-      text(apply,t('Appliquer','Apply'));
-      function step(direction) {
-        const n = Number((expanded.value+direction*target.step).toFixed(10));
-        expanded.value = Math.max(target.min,Math.min(target.max,n));
-        text(out,format(expanded.value)+' '+unit);
-        down.disabled = expanded.value <= target.min;
-        up.disabled = expanded.value >= target.max;
-        apply.disabled = expanded.value === target.value;
-      }
-      step(0);
-    }
-    if (r.source === 'manual' && r.item.resume_action) {
-      const title = t('Reprendre Auto','Resume auto');
-      const resume = button(controls,'resume','resume'+index,title,() => {
-        if (!locked() && resume.isConnected && origin(r.item,hass.states).source === 'manual')
-          runAction(hass,host,r.item.entity,r.item.resume_action,resume);
-      });
-      text(resume,title);
-    }
-    if (!controls.children.length) controls.remove();
+    if (day === now.day) markTime(lane,now.time);
   }
 
   function setpoints(rooms,now,tones) {
     const head = node('div','row current headings',body);
     add(head,'',t('Pièce','Room'));
-    add(head,'number',t('Mesurée','Actual'));
+    add(head,'number',t('Mesure','Measured'));
     add(head,'number',t('Consigne','Target'));
     add(head,'reason',t('Origine','Source'));
-    axis(head);
+    head.append(scale.axis);
+    scale.update(now.time);
     rooms.forEach((r,index) => {
-      const open = expanded?.index === index;
       const row = button(body,'row current','room'+index,null,() => {
-        expanded = open ? undefined : {index};
-        paint();
+        if (!locked() && row.isConnected) runAction(hass,host,r.item.entity,{action:'more-info'},row);
       });
-      row.setAttribute('aria-expanded',String(open));
+      row.disabled = locked() || !r.climate;
+      if (!row.disabled) row.setAttribute('aria-haspopup','dialog');
       identity(row,r);
-      add(row,'number measured',deg(r.attrs.current_temperature));
+      const measured = add(row,'number measured',deg(r.attrs.current_temperature));
+      const humidity = numericValue(r.attrs.current_humidity);
+      if (humidity != null && humidity >= 0 && humidity <= 100) {
+        add(measured,'humidity',format(humidity)+' %').title = t('Humidité relative','Relative humidity');
+      }
       const target = add(row,'number target',r.climate?.state === 'off' ? t('Arrêt','Off') : deg(r.attrs.temperature));
       if (r.heating) {
         const flame = node('span','flame',target);
@@ -217,8 +161,17 @@ function mount(root,config,rawConfig,hass) {
       if (planned != null && (r.climate?.state === 'off' || planned !== r.attrs.temperature))
         add(reason,'caption',t('Prévu · ','Plan · ')+deg(planned));
       track(row,r,now.day,now,tones);
-      row.append(createIcon(open ? 'mdi:chevron-up' : 'mdi:chevron-right'));
-      if (open) detail(r,index,now);
+      if (!row.disabled) row.append(createIcon('mdi:chevron-right'));
+      if (!row.disabled && r.source === 'manual' && r.item.resume_action) {
+        const title = t('Reprendre Auto','Resume auto');
+        const actions = node('div','manual-actions',body);
+        const resume = button(actions,'resume','resume'+index,title+' · '+r.name,() => {
+          if (!locked() && resume.isConnected && origin(r.item,hass.states).source === 'manual')
+            runAction(hass,host,r.item.entity,r.item.resume_action,resume);
+        });
+        resume.append(createIcon('mdi:restore'));
+        add(resume,'',title);
+      }
     });
   }
 
@@ -252,7 +205,8 @@ function mount(root,config,rawConfig,hass) {
     } else add(tools,'name',t('Semaine','Week'));
     const head = node('div','row program headings',body);
     add(head,'',single ? t('Jour','Day') : dayNames[day]);
-    axis(head);
+    head.append(scale.axis);
+    scale.update(single || day === now.day ? now.time : null);
     function line(r,i) {
       const row = button(body,'row program','line'+i,r.name+' · '+dayNames[i],() => showEditor(r,i));
       row.dataset.key += '-'+r.item.entity;
@@ -294,7 +248,11 @@ function mount(root,config,rawConfig,hass) {
     const rooms = config.items.map(room);
     if (typeof hass.themes?.darkMode === 'boolean') card.style.colorScheme = hass.themes.darkMode ? 'dark' : 'light';
     text(name,config.name || t('Chauffage','Heating'));
-    text(status,dayNames[now.day]+' · '+clock(now.time).slice(0,5)+' · '+rooms.filter(r => r.heating).length+t(' en chauffe',' heating'));
+    const count = rooms.filter(r => r.heating).length;
+    text(status,rooms.length ? t(
+      `${count} pièce${count > 1 ? 's' : ''} en chauffe sur ${rooms.length}`,
+      `${count} of ${rooms.length} ${rooms.length === 1 ? 'room' : 'rooms'} heating`,
+    ) : '');
     refresh.disabled = busy;
     buttons.forEach((b,i) => b.setAttribute('aria-pressed',String(tab === i)));
     body.replaceChildren();
@@ -303,7 +261,6 @@ function mount(root,config,rawConfig,hass) {
     [setpoints,schedules,matrix][tab](rooms,now,tones);
     if (tones.size) {
       const legend = node('div',tab ? 'legend' : 'legend today',body);
-      if (!tab) add(legend,'',t('Planning du jour','Today’s schedule'));
       for (const k of Object.keys(labels)) if (tones.has(k)) {
         const entry = node('span','',legend);
         node('span','dot',entry).dataset.tone = k;
@@ -348,6 +305,7 @@ function mount(root,config,rawConfig,hass) {
     },
     dispose() {
       disposed = true;
+      scale.dispose();
       dialog?.close();
       clearTimeout(timer);
       document.removeEventListener('visibilitychange',visible);

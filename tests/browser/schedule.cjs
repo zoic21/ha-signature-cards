@@ -71,7 +71,7 @@ test('calendar is opt-in, lazy, themed and independent from both thermostat vari
     assert.equal(await card.locator('ha-card').evaluate(el=>getComputedStyle(el).borderRadius),'19px');
     const position = await card.locator('.marker').evaluate(el=>parseFloat(el.style.left));
     assert.ok(Math.abs(position-15.5/24*100)<0.001);
-    await card.locator('.day').nth(1).tap();
+    await card.locator('.weekday').nth(1).tap();
     assert.equal(await card.locator('.slot .profile').innerText(),'Hors plage');
     await page.evaluate(()=>{window.card.hass={...window.base,states:{...window.base.states,
       'climate.office':{state:'heat',attributes:{...window.base.states['climate.office'].attributes,temperature:21}}}};});
@@ -123,7 +123,7 @@ test('thermostat dialog keeps the same frame and controls from loading through a
     await page.evaluate(()=>window.finishLoading());
     await card.locator('.slot').first().waitFor();
     await checkFrame(false);
-    await card.locator('.day').nth(1).tap();
+    await card.locator('.weekday').nth(1).tap();
     await checkFrame(false);
     assert.ok(await body.evaluate(el=>el.scrollHeight>el.clientHeight));
     await card.locator('.slot').last().tap();
@@ -143,7 +143,7 @@ test('thermostat dialog keeps the same frame and controls from loading through a
     await card.locator('.targets input').last().check();
     await checkFrame(true);
     await cancel.tap();
-    await card.locator('.day').nth(2).tap();
+    await card.locator('.weekday').nth(2).tap();
     await checkFrame(false);
     await card.locator('.slot').tap();
     await checkFrame(true);
@@ -167,7 +167,7 @@ test('old weekly settings open the daily list directly on both cards',{skip:!sou
     assert.equal(await card.locator('.view-switch,.week-grid').count(),0);
     assert.equal(await card.locator('.day:visible').count(),7);
     assert.equal(await card.locator('.bar strong').innerText(),'Lundi');
-    await card.locator('.day').last().tap();
+    await card.locator('.weekday').last().tap();
     assert.equal(await card.locator('.bar strong').innerText(),'Dimanche');
     await card.locator('.slot').tap();
     await card.locator('.cancel').tap();
@@ -175,6 +175,39 @@ test('old weekly settings open the daily list directly on both cards',{skip:!sou
     if (kind==='thermostat') await card.locator('.close').tap();
   }
   assert.ok(await page.evaluate(()=>window.historyCalls.every(m=>m.type!=='schedule/update')));
+});
+
+test('weekly bars open the right day and keep the draft while the local clock advances',{skip:!source},async t=>{
+  const page = await dashboard(t);
+  for (const kind of ['thermostat','schedule']) {
+    await page.clock.setFixedTime(new Date('2026-12-07T14:30:00Z'));
+    await page.evaluate(kind=>{
+      document.querySelector('main').style.width=kind==='schedule'?'320px':'144px';
+      plan.friday=[{from:'06:00',to:'07:00',data:{target:'home'}}];
+      show(kind,kind==='thermostat'?{schedule_entity:'schedule.office'}:{});
+    },kind);
+    if (kind==='thermostat') await page.locator('.open-schedule').tap();
+    const card = page.locator('signature-schedule');
+    const days = card.locator('.day');
+    await days.nth(4).locator('.segment[data-tone=home]').tap();
+    assert.equal(await card.locator('.slot-heading strong').innerText(),'Vendredi');
+    assert.equal(await card.getByLabel('Début · heures').inputValue(),'6');
+    assert.equal(await card.locator('.now:visible,.marker').count(),0);
+    await card.locator('.cancel').tap();
+    assert.equal(await card.locator('.bar strong').innerText(),'Vendredi');
+    await days.first().locator('.segment[data-tone=home]').tap();
+    assert.equal(await card.getByLabel('Début · heures').inputValue(),'17');
+    await card.getByLabel('Début · heures').selectOption('18');
+    await page.clock.setFixedTime(new Date('2026-12-07T17:00:00Z'));
+    await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+    assert.equal(await card.locator('.now').innerText(),'18:00');
+    assert.equal(await card.locator('.marker').evaluate(el=>el.style.left),'75%');
+    assert.equal(await card.getByLabel('Début · heures').inputValue(),'18');
+    assert.equal(await card.locator('.day:visible .segment.editable').count(),0);
+    await card.locator('.cancel').tap();
+    if (kind==='thermostat') await card.locator('.close').tap();
+  }
+  assert.equal(await page.evaluate(()=>historyCalls.some(c=>c.type==='schedule/update')),false);
 });
 
 test('native editor previews linked blocks, preserves metadata and requires explicit saves',{skip:!source},async t=>{
@@ -199,7 +232,7 @@ test('native editor previews linked blocks, preserves metadata and requires expl
   await page.locator('.copy').click();
   await page.locator('.targets input').first().check();
   await page.locator('.save').click();
-  await page.locator('.day').nth(1).click();
+  await page.locator('.weekday').nth(1).click();
   assert.equal(await slots.count(),2);
   await slots.first().click();
   await page.locator('.split').click();

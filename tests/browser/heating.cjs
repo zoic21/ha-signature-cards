@@ -28,7 +28,7 @@ async function dashboard(t,admin=true) {
       'schedule.office':{state:'on',attributes:{editable:true,target:'idle'}},
     };
     const calls = window.calls = [];
-    document.addEventListener('hass-action',e => calls.push(e.detail.config.tap_action));
+    document.addEventListener('hass-action',e => calls.push(e.detail));
     const card = window.card = document.createElement('signature-heating');
     card.setConfig({type:'custom:signature-heating',items});
     card.hass = {user:{is_admin:admin,id:'u'},connection:{},config:{time_zone:'Europe/Paris'},states,language:'fr',
@@ -52,30 +52,114 @@ async function dashboard(t,admin=true) {
   return page;
 }
 
-test('non-admin setpoints and resume use native actions independently of planning',{skip:!source},async t => {
+test('the header counts rooms heating and the clock stays on the scale above the bars',{skip:!source},async t => {
+  const page = await dashboard(t);
+  const status = page.locator('.header .title .caption');
+  assert.equal(await status.innerText(),'1 pièce en chauffe sur 2');
+  assert.equal(await page.locator('.current .now').innerText(),'00:30');
+  assert.equal(await page.locator('.legend').innerText(),'Éco');
+  await page.evaluate(()=>{
+    const second = {state:'heat',attributes:{temperature:19,hvac_action:'heating'}};
+    card.hass = {...card.hass,states:{...card.hass.states,'climate.second':second}};
+  });
+  assert.equal(await status.innerText(),'2 pièces en chauffe sur 2');
+  await page.setViewportSize({width:320,height:680});
+  assert.ok(await page.locator('.legend').isHidden());
+  await page.locator('[data-key=tab1]').click();
+  assert.equal(await status.innerText(),'2 pièces en chauffe sur 2');
+  assert.equal(await page.locator('.legend').innerText(),'Éco');
+  await page.locator('[data-key=tab2]').click();
+  assert.equal(await status.innerText(),'2 pièces en chauffe sur 2');
+});
+
+test('every part of a setpoint row opens the native thermostat, independently of planning',{skip:!source},async t => {
   const page = await dashboard(t,false);
   const row = page.locator('[data-key=room0]');
   assert.match(await row.innerText(),/Lampe de travail/);
   assert.match(await row.innerText(),/Prévu · 18,5°/);
   assert.equal(await page.locator('.flame').count(),1);
-  await row.click();
-  await page.locator('[data-key=up]').click();
-  await page.evaluate(() => {
-    const a=card.hass.states['climate.office'];
-    card.hass={...card.hass,states:{...card.hass.states,'climate.office':{...a,attributes:{...a.attributes,current_temperature:20}}}};
-  });
-  assert.equal(await page.locator('output').innerText(),'21 °C');
-  await page.locator('.apply').click();
-  assert.deepEqual(await page.evaluate(() => calls.at(-1)),{action:'perform-action',perform_action:'climate.set_temperature',
-    target:{entity_id:'climate.office'},data:{temperature:21}});
+  assert.equal(await row.getAttribute('aria-haspopup'),'dialog');
+  await page.evaluate(()=>{calls.length=0;});
+  const areas = ['.identity','.measured','.target','.badge','.segment'];
+  for (const area of areas) await row.locator(area).click();
+  await row.press('Enter');
+  await page.setViewportSize({width:320,height:660});
+  await page.locator('[data-key=room1]').tap();
+  const more = entity => ({action:'tap',config:{entity,tap_action:{action:'more-info'}}});
+  assert.deepEqual(await page.evaluate(()=>calls),[
+    ...Array(areas.length+1).fill(more('climate.office')),more('climate.second'),
+  ]);
+  assert.equal(await page.locator('.editor,.apply,dialog,.resume').count(),0);
+});
+
+test('Mesure shows only measured relative humidity below the temperature and follows live updates',{skip:!source},async t => {
+  const page = await dashboard(t,false);
+  const cell = page.locator('[data-key=room0] .measured');
+  const humidity = cell.locator('.humidity');
+  const update = (value,state='heat') => page.evaluate(([value,state])=>{
+    const climate = card.hass.states['climate.office'];
+    const attributes = {...climate.attributes,current_humidity:value,humidity:70};
+    card.hass = {...card.hass,states:{...card.hass.states,'climate.office':{state,attributes}}};
+  },[value,state]);
+  assert.equal(await page.locator('.current.headings .number').first().innerText(),'Mesure');
+  assert.equal(await cell.innerText(),'19,1°');
+  await update(57);
+  assert.match(await cell.innerText(),/^19,1°\n57\s%$/);
+  for (const width of [980,320]) {
+    await page.setViewportSize({width,height:720});
+    assert.ok(await humidity.evaluate(el=>{
+      const style = getComputedStyle(el), parent = getComputedStyle(el.parentElement);
+      return style.display==='block' && parseFloat(style.fontSize)<parseFloat(parent.fontSize)
+        && style.color!==parent.color && el.scrollWidth<=el.clientWidth;
+    }));
+  }
+  await humidity.tap();
+  assert.deepEqual(await page.evaluate(()=>calls.at(-1).config),{entity:'climate.office',tap_action:{action:'more-info'}});
+  await update('52.5');
+  assert.match(await humidity.innerText(),/^52,5\s%$/);
+  for (const value of [0,100]) {
+    await update(value);
+    assert.equal(await humidity.innerText(),value+' %');
+  }
+  for (const value of [null,'','unknown','unavailable',-1,101]) {
+    await update(value);
+    assert.equal(await cell.innerText(),'19,1°');
+  }
+  await update(60,'unavailable');
+  assert.equal(await cell.innerText(),'—');
+  assert.equal(await page.evaluate(()=>calls.filter(c=>c.service==='get_schedule').length),1);
+});
+
+test('manual resume stays separate from the thermostat and does not open more-info',{skip:!source},async t => {
+  const page = await dashboard(t,false);
+  await page.setViewportSize({width:320,height:660});
   await page.evaluate(() => {
     card.hass={...card.hass,states:{...card.hass.states,'input_text.order':{state:'{"order":"heat;20.5","manual":true}'}}};
   });
-  await page.locator('.resume').click();
-  assert.equal(await page.evaluate(() => calls.at(-1).perform_action),'script.resume');
+  await page.locator('[data-key=room0] .badge').tap();
+  await page.getByRole('button',{name:'Reprendre Auto · Bureau'}).tap();
+  assert.deepEqual(await page.evaluate(()=>calls.filter(c=>c.action).map(c=>c.config.tap_action)),[
+    {action:'more-info'},{action:'perform-action',perform_action:'script.resume'},
+  ]);
   assert.equal(await page.evaluate(() => calls.filter(c => c.service==='get_schedule').length),1);
-  await page.locator('[data-key=room1]').click();
-  assert.equal(await page.locator('.apply').count(),0);
+  assert.ok(await page.locator('ha-card').evaluate(el=>el.scrollWidth<=el.clientWidth));
+});
+
+test('the card PIN also protects the native thermostat dialog',{skip:!source},async t => {
+  const page = await dashboard(t);
+  await page.evaluate(() => {
+    card.setConfig({type:'custom:signature-heating',items:[{entity:'climate.office'}],pin:{code:'1234'}});
+    calls.length=0;
+  });
+  await page.locator('[data-key=room0]').tap();
+  const input = page.getByRole('dialog',{name:'Code requis'}).locator('input');
+  await input.waitFor();
+  assert.deepEqual(await page.evaluate(()=>calls),[]);
+  await input.pressSequentially('1234');
+  await input.press('Enter');
+  assert.deepEqual(await page.evaluate(()=>calls),[
+    {action:'tap',config:{entity:'climate.office',tap_action:{action:'more-info'}}},
+  ]);
 });
 
 test('named rules follow the real setpoint in both badges, including changes at the same temperature',{skip:!source},async t => {
@@ -113,15 +197,15 @@ test('day comparison opens the selected day and the shared editors preserve unre
   await page.locator('[data-key=tab1]').click();
   assert.equal(await page.locator('.days [aria-pressed=true]').innerText(),'Mar');
   await page.locator('[data-key=day0]').click();
-  await page.locator('button.program').first().click();
+  await page.locator('button.program .identity').first().click();
   await page.locator('.detail .bar').waitFor();
   assert.match(await page.locator('.detail .bar').innerText(),/Lundi/);
   assert.equal(await page.locator('dialog .title .origin').innerText(),'Forçage · Lampe de travail');
   await page.locator('dialog .close').click();
   await page.locator('.room-picker').selectOption('0');
   assert.equal(await page.locator('button.program').count(),7);
-  await page.locator('button.program').nth(1).click();
-  await page.locator('button.slot').first().click();
+  await page.locator('button.program').nth(1).locator('.segment').click();
+  assert.equal(await page.locator('.slot-heading strong').innerText(),'Mardi');
   await page.locator('.choice[data-tone=night]').tap();
   await page.locator('.save').click();
   await page.locator('button.slot').first().waitFor();
@@ -140,6 +224,93 @@ test('day comparison opens the selected day and the shared editors preserve unre
   assert.equal(JSON.parse(write.data.value).humidite,19);
 });
 
+test('one tap edits the exact slot, including repeated profiles and a short gap on mobile',{skip:!source},async t => {
+  const page = await dashboard(t);
+  await page.evaluate(() => {
+    plan.wednesday = [
+      {from:'00:00',to:'08:00',data:{target:'night'}},
+      {from:'08:00',to:'20:00',data:{target:'home'}},
+      {from:'20:30',to:'24:00',data:{target:'night'}},
+    ];
+  });
+  await page.locator('[data-key=refresh]').tap();
+  await page.locator('[data-key=tab1]').tap();
+  await page.locator('[data-key=day2]').tap();
+  const row = page.locator('button.program').first();
+  assert.equal(await page.locator('.axis .now:visible,.marker').count(),0);
+  await row.locator('.segment[data-tone=home] .temperature').click();
+  const dialog = page.locator('dialog');
+  assert.equal(await dialog.locator('.slot-heading strong').innerText(),'Mercredi');
+  assert.equal(await dialog.getByLabel('Début · heures').inputValue(),'8');
+  assert.equal(await dialog.getByLabel('Fin · heures').inputValue(),'20');
+  assert.equal(await dialog.locator('.choice[aria-pressed=true]').getAttribute('data-tone'),'home');
+  assert.equal(await dialog.locator('.slot,.marker,.now:visible').count(),0);
+  await dialog.locator('.cancel').click();
+  assert.equal(await dialog.locator('.bar strong').innerText(),'Mercredi');
+  await dialog.locator('.refresh').click();
+  await dialog.locator('.refresh:enabled').waitFor();
+  assert.equal(await dialog.locator('button.slot').count(),4);
+  await dialog.locator('.close').click();
+  await page.setViewportSize({width:320,height:660});
+  await row.locator('.segment[data-tone=night]').last().tap();
+  assert.equal(await dialog.getByLabel('Début · heures').inputValue(),'20');
+  assert.equal(await dialog.getByLabel('Début · minutes').inputValue(),'30');
+  assert.equal(await dialog.getByLabel('Fin · heures').inputValue(),'24');
+  await dialog.locator('.close').tap();
+  await row.locator('.segment[data-tone=gap]').tap();
+  assert.match(await dialog.locator('.slot-heading').innerText(),/Nouveau créneau/);
+  assert.equal(await dialog.getByLabel('Début · heures').inputValue(),'20');
+  assert.equal(await dialog.getByLabel('Fin · minutes').inputValue(),'30');
+  assert.equal(await page.evaluate(()=>calls.some(c=>c.type==='schedule/update')),false);
+});
+
+test('a stale overview never opens a different slot and the clock cannot intercept taps',{skip:!source},async t => {
+  const page = await dashboard(t);
+  await page.locator('[data-key=tab1]').click();
+  const row = page.locator('button.program').first();
+  const marker = row.locator('.marker');
+  const badge = page.locator('.axis .now');
+  assert.equal(await badge.innerText(),'00:30');
+  assert.equal(await marker.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+  const tapTime = async () => {
+    const box = await marker.boundingBox();
+    await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);
+  };
+  await tapTime();
+  await page.locator('dialog .slot-editor').waitFor();
+  await page.locator('dialog .close').tap();
+  await page.evaluate(()=>{ plan.tuesday[0].data.target='home'; });
+  await tapTime();
+  await page.getByText(/Planning modifié depuis/).waitFor();
+  assert.equal(await page.locator('dialog .slot-editor').count(),0);
+  assert.match(await page.locator('dialog .slot').innerText(),/Confort/);
+  assert.equal(await page.evaluate(()=>calls.some(c=>c.type==='schedule/update')),false);
+});
+
+test('one local clock stays within the scale and clears overlapping ticks after resize',{skip:!source},async t=>{
+  const page = await dashboard(t);
+  for (const [time,local] of [['23:00','00:00'],['11:00','12:00'],['14:12','15:12'],['22:59','23:59']]) {
+    await page.clock.setFixedTime(new Date('2026-12-07T'+time+':00Z'));
+    await page.locator('[data-key=tab1]').click();
+    assert.equal(await page.locator('.axis .now').innerText(),local);
+    for (const width of [320,980]) {
+      await page.setViewportSize({width,height:700});
+      const clear = await page.locator('.axis').evaluate(async el=>{
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        const axis = el.getBoundingClientRect();
+        const badge = el.querySelector('.now').getBoundingClientRect();
+        return badge.left >= axis.left-1 && badge.right <= axis.right+1 &&
+          [...el.querySelectorAll('.hour')].every(hour=>{
+            const rect = hour.getBoundingClientRect();
+            const overlaps = rect.left < badge.right+5 && rect.right > badge.left-5;
+            return overlaps === (getComputedStyle(hour).visibility==='hidden');
+          });
+      });
+      assert.ok(clear,local+' at '+width);
+    }
+  }
+});
+
 test('all views fit narrow screens, read-only schedules cannot be edited',{skip:!source},async t => {
   const page = await dashboard(t,false);
   for (const width of [320,390,500,700,980]) {
@@ -150,7 +321,7 @@ test('all views fit narrow screens, read-only schedules cannot be edited',{skip:
     }
   }
   await page.locator('[data-key=tab1]').click();
-  await page.locator('button.program').first().click();
+  await page.locator('button.program .segment').first().tap();
   await page.getByText('Créneaux en lecture seule').waitFor();
   assert.equal(await page.locator('.save,button.slot,.copy,.profile-editor').count(),0);
   assert.ok(await page.locator('.profiles').isEnabled());
@@ -159,8 +330,9 @@ test('all views fit narrow screens, read-only schedules cannot be edited',{skip:
   await page.locator('[data-key=tab2]').click();
   assert.ok(await page.locator('[data-key=profiles0]').isDisabled());
   await page.locator('[data-key=tab0]').click();
-  await page.locator('[data-key=room0]').click();
-  assert.equal(await page.locator('.apply').count(),0);
+  assert.ok(await page.locator('[data-key=room0]').isDisabled());
+  await page.evaluate(()=>{card.preview=false; card.editMode=true;});
+  assert.ok(await page.locator('[data-key=room0]').isDisabled());
 });
 
 test('non-admin profiles use only the room helper even if the schedule is unavailable',{skip:!source},async t => {

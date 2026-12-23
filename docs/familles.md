@@ -62,8 +62,8 @@ items:
     name: Bureau
 ```
 
-- **Consignes** affiche les valeurs réelles du thermostat. Tout utilisateur autorisé à piloter le thermostat peut ouvrir la ligne, ajuster la consigne, puis choisir **Appliquer**. Les limites et le pas viennent du thermostat. En mode manuel, **Reprendre Auto** exécute uniquement l’action facultative `resume_action` que vous configurez.
-- **Plannings** compare les pièces pour un jour donné ou affiche la semaine d’une seule pièce. L’heure suit le fuseau de Home Assistant. Appuyez sur une ligne pour ouvrir le jour correspondant dans l’éditeur de planning.
+- **Consignes** affiche les valeurs réelles du thermostat. Dans la colonne **Mesure**, l’humidité relative apparaît en petit sous la température quand le thermostat fournit `current_humidity`. Touchez la ligne d’une pièce, y compris sa mini-frise, pour ouvrir la fiche native du thermostat dans Home Assistant. Vous pouvez y régler la consigne selon vos droits. En mode manuel, le bouton **Reprendre Auto** apparaît sous la ligne si vous avez configuré `resume_action`. Seul ce bouton déclenche cette action.
+- **Plannings** compare les pièces pour un jour donné ou affiche la semaine d’une seule pièce. Touchez une plage colorée pour modifier directement ses horaires ou son profil si vous en avez les droits. Le nom de la pièce, le jour ou le chevron ouvre la liste des créneaux de la journée.
 - **Profils** compare les quatre températures, les vacances et le délai d’anticipation du retour. Sur téléphone, sélectionnez la colonne à comparer. Ouvrez la ligne pour modifier les profils de la pièce avec le même éditeur que sur **Signature Planning**. Tout utilisateur autorisé à modifier l’assistant Texte `profiles_entity` de la pièce peut enregistrer les profils en °C, même si le planning est en lecture seule ou indisponible. Les réglages de secours `temperature_*` sont ceux du planning individuel.
 
 Les champs après `entity` sont facultatifs. `order_entity` est une mémoire JSON en lecture seule pour la carte. Exemple d’ordre confirmé au format `mode;température` (ou `off` à l’arrêt).
@@ -150,7 +150,7 @@ temperature_night: 17
 temperature_away: 16
 ```
 
-Le trait vertical marque l’heure dans le fuseau de Home Assistant. Touchez un jour pour en lire les créneaux. Le résumé indique le profil prévu maintenant et le prochain changement de profil ou de plage, même après minuit. Une zone grise « Hors plage » correspond à un assistant inactif. L’automatisation décide alors de la consigne à appliquer.
+Une pastille affiche l’heure de Home Assistant au-dessus de la frise. Un trait fin indique sa position sur la ligne du jour. Touchez le nom d’un jour pour lire ses créneaux. Le résumé indique le profil prévu maintenant et le prochain changement de profil ou de plage, même après minuit. Une zone grise « Hors plage » correspond à un assistant inactif. L’automatisation décide alors de la consigne à appliquer.
 
 La carte lit `data.target` dans chaque créneau. Elle affiche les nombres en degrés et les profils `home` (Confort), `idle` (Éco), `night` (Nuit) et `away` (Absent). Les autres valeurs restent visibles telles quelles.
 
@@ -197,7 +197,8 @@ Pour retirer ce réglage, effacez la température **Vacances** et enregistrez. L
 
 Seuls les administrateurs peuvent modifier les créneaux d’un planning créé dans l’interface de Home Assistant. Les créneaux des plannings YAML restent en lecture seule pour tous. L’aperçu et le mode édition du tableau de bord bloquent aussi les changements de profils.
 
-- Touchez une plage, puis choisissez directement le profil sur sa tuile. **Fixe** permet de saisir une température ou de la régler avec les boutons − et +. Pour terminer à minuit, choisissez **24** dans **Fin**. Les minutes passent à **00**.
+- Touchez une plage sur la frise ou dans la liste pour ouvrir son éditeur. Une zone grise ouvre la création d’un créneau limité à cette période libre. Rien ne change avant de toucher **Enregistrer**.
+- Choisissez le profil sur sa tuile. **Fixe** permet de saisir une température ou de la régler avec les boutons − et +. Pour terminer à minuit, choisissez **24** dans **Fin**. Les minutes passent à **00**.
 - Chaque créneau créé ou modifié doit avoir un profil ou une température fixe. Les anciens créneaux sans `target` restent visibles. Choisissez leur profil avant de les modifier, de les diviser ou de les copier. Vous pouvez aussi les supprimer pour laisser la période libre.
 - Pour insérer Éco de 8 h à 17 h dans une journée Confort, réglez **Début** sur **08:00** et **Fin** sur **17:00**, puis touchez **Éco**. Avec **Garder Confort avant et après**, la frise affiche les trois créneaux avant l’enregistrement.
 - Si vous déplacez une seule limite commune, **Ajuster les créneaux voisins** déplace aussi la limite du créneau adjacent. Vous pouvez également diviser ou supprimer la plage sélectionnée après confirmation.
