@@ -1,0 +1,152 @@
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const {test} = require('node:test');
+const source = process.env.SIGNATURE_BUBBLE_SOURCE;
+const fixture = source && require(path.resolve(source,'styles/test/browser.cjs')).fixture;
+const loadBundle = require('../helpers/load-bundle.cjs');
+
+async function dashboard(t,admin=true) {
+  const page = await fixture(t,{prepare:null,viewport:{width:980,height:850},hasTouch:true,timezoneId:'America/New_York'});
+  page.setDefaultTimeout(4000);
+  await page.clock.setFixedTime(new Date('2026-12-07T23:30:00Z'));
+  await page.setContent('<!doctype html><style>body{margin:0}ha-icon{display:inline-block}</style><main></main>');
+  await loadBundle(page);
+  await page.evaluate(admin => {
+    const plan = window.plan = {id:'office_id',name:'Office',monday:[],tuesday:[
+      {from:'00:00',to:'24:00',data:{target:'idle',other:'keep'}}],wednesday:[],thursday:[],friday:[],saturday:[],sunday:[]};
+    const items = [{entity:'climate.office',name:'Bureau',schedule_entity:'schedule.office',
+      profiles_entity:'input_text.profiles',order_entity:'input_text.order',
+      resume_action:{action:'perform-action',perform_action:'script.resume'}},
+      {entity:'climate.second',name:'Chambre principale'}];
+    const states = {
+      'climate.office':{state:'heat',attributes:{temperature:20.5,current_temperature:19.1,
+        min_temp:5,max_temp:26,target_temp_step:.5,hvac_action:'heating'}},
+      'climate.second':{state:'unavailable',attributes:{temperature:19}},
+      'input_text.order':{state:JSON.stringify({order:'heat;20.5',profile:'home',source:'override',entity:'switch.any'})},
+      'switch.any':{state:'on',attributes:{friendly_name:'Lampe de travail'}},
+      'input_text.profiles':{state:JSON.stringify({home:20.5,idle:18.5,night:17,away:16,humidite:19,vacances:16,avance_h:2}),attributes:{max:100}},
+      'schedule.office':{state:'on',attributes:{editable:true,target:'idle'}},
+    };
+    const calls = window.calls = [];
+    document.addEventListener('hass-action',e => calls.push(e.detail.config.tap_action));
+    const card = window.card = document.createElement('signature-heating');
+    card.setConfig({type:'custom:signature-heating',items});
+    card.hass = {user:{is_admin:admin,id:'u'},connection:{},config:{time_zone:'Europe/Paris'},states,language:'fr',
+      async callWS(msg) {
+        calls.push(msg);
+        if (msg.type === 'call_service') return {response:{'schedule.office':structuredClone(plan)}};
+        if (msg.type === 'config/entity_registry/get') return {platform:'schedule',unique_id:plan.id,entity_id:'schedule.office'};
+        if (msg.type === 'schedule/list') return [structuredClone(plan)];
+        if (msg.type === 'schedule/update') {
+          const {schedule_id,type,...changes} = msg;
+          Object.assign(plan,changes);
+          return structuredClone(plan);
+        }
+        throw Error('Unexpected request');
+      },
+      async callService(domain,service,data) { calls.push({domain,service,data}); }
+    };
+    document.querySelector('main').append(card);
+  },admin);
+  await page.locator('.current .segment').first().waitFor();
+  return page;
+}
+
+test('setpoint, actual heating and cause are independent of planning and use native actions',{skip:!source},async t => {
+  const page = await dashboard(t);
+  const row = page.locator('[data-key=room0]');
+  assert.match(await row.innerText(),/Lampe de travail/);
+  assert.match(await row.innerText(),/Prévu · 18,5°/);
+  assert.equal(await page.locator('.flame').count(),1);
+  await row.click();
+  await page.locator('[data-key=up]').click();
+  await page.evaluate(() => {
+    const a=card.hass.states['climate.office'];
+    card.hass={...card.hass,states:{...card.hass.states,'climate.office':{...a,attributes:{...a.attributes,current_temperature:20}}}};
+  });
+  assert.equal(await page.locator('output').innerText(),'21 °C');
+  await page.locator('.apply').click();
+  assert.deepEqual(await page.evaluate(() => calls.at(-1)),{action:'perform-action',perform_action:'climate.set_temperature',
+    target:{entity_id:'climate.office'},data:{temperature:21}});
+  await page.evaluate(() => {
+    card.hass={...card.hass,states:{...card.hass.states,'input_text.order':{state:'{"order":"heat;20.5","manual":true}'}}};
+  });
+  await page.locator('.resume').click();
+  assert.equal(await page.evaluate(() => calls.at(-1).perform_action),'script.resume');
+  assert.equal(await page.evaluate(() => calls.filter(c => c.service==='get_schedule').length),1);
+  await page.locator('[data-key=room1]').click();
+  assert.equal(await page.locator('.apply').count(),0);
+});
+
+test('day comparison opens the selected day and the shared editors preserve unrelated data',{skip:!source},async t => {
+  const page = await dashboard(t);
+  await page.locator('[data-key=tab1]').click();
+  assert.equal(await page.locator('.days [aria-pressed=true]').innerText(),'Mar');
+  await page.locator('[data-key=day0]').click();
+  await page.locator('button.program').first().click();
+  await page.locator('.detail .bar').waitFor();
+  assert.match(await page.locator('.detail .bar').innerText(),/Lundi/);
+  await page.locator('dialog .close').click();
+  await page.locator('.room-picker').selectOption('0');
+  assert.equal(await page.locator('button.program').count(),7);
+  await page.locator('button.program').nth(1).click();
+  await page.locator('button.slot').first().click();
+  await page.locator('.choice[data-tone=night]').tap();
+  await page.locator('.save').click();
+  await page.locator('button.slot').first().waitFor();
+  await page.locator('dialog .close').click();
+  assert.deepEqual(await page.evaluate(() => plan.tuesday[0].data),{target:'night',other:'keep'});
+  assert.equal(await page.locator('button.program').nth(1).locator('.segment').getAttribute('data-tone'),'night');
+  await page.locator('[data-key=tab2]').click();
+  await page.locator('[data-key=profiles0]').click();
+  await page.locator('.profile-editor [data-tone=idle] .increase').click();
+  await page.locator('.save').click();
+  const write = await page.evaluate(() => calls.find(c => c.service==='set_value'));
+  assert.equal(write.data.entity_id,'input_text.profiles');
+  assert.equal(JSON.parse(write.data.value).idle,19);
+  assert.equal(JSON.parse(write.data.value).vacances,16);
+});
+
+test('all views fit narrow screens, read-only schedules cannot be edited',{skip:!source},async t => {
+  const page = await dashboard(t,false);
+  for (const width of [320,390,500,700,980]) {
+    await page.setViewportSize({width,height:800});
+    for (const tab of [0,1,2]) {
+      await page.locator('[data-key=tab'+tab+']').click();
+      assert.equal(await page.locator('ha-card').evaluate(el => el.scrollWidth <= el.clientWidth),true,width+' tab '+tab);
+    }
+  }
+  await page.locator('[data-key=profiles0]').click();
+  await page.getByText('Lecture seule').waitFor();
+  assert.equal(await page.locator('.save,button.slot,.profile-editor').count(),0);
+  await page.locator('dialog .close').click();
+  await page.evaluate(() => {card.preview=true;});
+  await page.locator('[data-key=tab0]').click();
+  await page.locator('[data-key=room0]').click();
+  assert.equal(await page.locator('.apply').count(),0);
+});
+
+test('the room editor filters helpers and keeps the optional order separate',{skip:!source},async t => {
+  const page = await dashboard(t);
+  const result = await page.evaluate(async () => {
+    customElements.define('ha-form',class extends HTMLElement {});
+    const editor = await customElements.get('signature-heating').getConfigElement();
+    editor.hass = card.hass;
+    editor.setConfig({type:'custom:signature-heating',items:[],name:'Heating'});
+    document.body.append(editor);
+    const root = editor.shadowRoot;
+    root.querySelector('[data-focus=add-item]').click();
+    const form = root.querySelector('ha-form');
+    const domains = Object.fromEntries(form.schema.filter(f=>f.selector.entity?.filter).map(f=>[f.name,f.selector.entity.filter[0].domain]));
+    let saved;
+    editor.addEventListener('config-changed',e => {saved=e.detail.config;});
+    form.dispatchEvent(new CustomEvent('value-changed',{detail:{value:{entity:'climate.test',order_entity:'input_text.order',
+      profiles_entity:'input_text.profiles',schedule_entity:'schedule.work',name:'Test'}}}));
+    return {domains,saved};
+  });
+  assert.equal(result.domains.entity,'climate');
+  assert.equal(result.domains.order_entity,'input_text');
+  assert.equal(result.domains.schedule_entity,'schedule');
+  assert.equal(result.saved.items[0].order_entity,'input_text.order');
+  assert.equal(result.saved.items[0].profiles_entity,'input_text.profiles');
+});

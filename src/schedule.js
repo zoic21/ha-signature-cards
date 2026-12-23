@@ -7,12 +7,12 @@ import {editProfiles,editSchedule,updateProfileLabels} from './schedule-edit.js'
 import {canEdit,clock,currentAndNext,dayLength,days,fetchSchedule,intervals,localTime,profiles,profileTemperature,readProfiles,saveSchedule} from './schedule-data.js';
 
 const views = new WeakMap();
-const names = [
+export const names = [
   ['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'],
   ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],
 ];
 const toWidth = n => (n/dayLength*100)+'%';
-const tone = block => {
+export const tone = block => {
   const target = block?.data?.target;
   return !block ? 'gap' : typeof target === 'number' ? 'fixed'
     : Object.hasOwn(profiles,target) ? target : 'custom';
@@ -51,6 +51,7 @@ function mount(root,config,rawConfig,hass) {
   };
 
   let data, week, selected, editing, pending, disposed, loading, timer, error, now, painted;
+  let initial = host.scheduleFocus;
   const style = node('style');
   text(style,scheduleStyles);
   const card = node('ha-card','schedule');
@@ -201,6 +202,15 @@ function mount(root,config,rawConfig,hass) {
         'Profiles unavailable. Showing fallback values.') : '');
     if (!show) return;
     if (selected == null || followToday) selected = now.day;
+    if (initial && !loading) {
+      const focus = initial;
+      initial = undefined;
+      if (days[focus.day]) selected = focus.day;
+      if (focus.profiles && editable() && config.profiles_entity && temperatures) {
+        editProfilesPanel();
+        return;
+      }
+    }
     // Keep the focused slot and the draft intact on thermostat-only updates.
     const key = [data,config,selected,now.day,Math.floor(now.time/60),!!editable(),entity,helper];
     if (painted && key.every((field,i) => field === painted[i])) return;
@@ -293,6 +303,7 @@ function mount(root,config,rawConfig,hass) {
             return;
           }
           setData(saved);
+          host.onWeekSaved?.(week);
           editing = false;
           paint();
         } catch {
