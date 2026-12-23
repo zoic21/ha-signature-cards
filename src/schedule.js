@@ -84,6 +84,19 @@ function iconButton(parent,cls,icon,caption,click) {
   return btn;
 }
 
+export function drawOrigin(badge,caption,pending,t) {
+  const label = badge.firstElementChild || node('span','origin-label',badge);
+  text(label,caption);
+  const clock = label.nextElementSibling;
+  if (!pending) return clock?.remove();
+  if (clock) return;
+  const indicator = node('span','confirmation',badge);
+  indicator.title = t('En attente de confirmation du thermostat','Awaiting thermostat confirmation');
+  indicator.setAttribute('role','img');
+  indicator.setAttribute('aria-label',indicator.title);
+  indicator.append(createIcon('mdi:clock-outline'));
+}
+
 export function scheduleError(parent,t,retry) {
   const error = node('div','read-error',parent);
   error.hidden = true;
@@ -265,7 +278,7 @@ function mount(root,config,rawConfig,hass) {
       const badge = originBadge({entity:config.climate_entity,order_entity:config.order_entity,
         automation_entity:config.automation_entity},hass.states ?? {},lang);
       const caption = badge?.caption || t('Origine indisponible','Source unavailable');
-      text(subtitle,caption);
+      drawOrigin(subtitle,caption,badge?.pending,t);
       subtitle.dataset.tone = badge?.tone || '';
       subtitle.title = t('Origine de la consigne','Setpoint source')+' · '+caption;
     } else {

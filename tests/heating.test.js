@@ -31,12 +31,12 @@ test('origins honor legacy and pending orders, resume, real manual divergence an
   const base = {order:'heat;20.5',manual:false,pending:false};
   for (const data of ['unknown','unavailable','{',base]) assert.equal(read(data).source,undefined);
   const forced = {...base,source:'override',profile:'home',entity:'switch.any'};
-  assert.deepEqual(read(forced),{source:'override',profile:'home',name:'Monitor'});
+  assert.deepEqual(read(forced),{source:'override',profile:'home',name:'Monitor',pending:false});
   assert.equal(read({...forced,manual:true}).source,'manual');
   assert.equal(read({...forced,resume:true}).source,'pending');
   states[item.entity].attributes.temperature = 18;
   assert.equal(read(forced).source,'manual');
-  assert.equal(read({...forced,pending:true}).source,'pending');
+  assert.deepEqual(read({...forced,pending:true}),{source:'override',profile:'home',name:'Monitor',pending:true});
   states[item.entity].state = 'off';
   assert.equal(read({order:'off',source:'window'}).source,'window');
   states[item.automation_entity].state = 'off';
@@ -74,13 +74,14 @@ test('the subtitle explains the actual order even for identical temperatures',()
   }
   assert.equal(badge({source:'override',entity:'switch.desk',profile:'home'}).tone,'home');
   assert.equal(badge({source:'schedule',profile:'home',manual:true}).tone,'manual');
-  assert.equal(badge({source:'schedule',profile:'home',pending:true}).tone,undefined);
+  assert.deepEqual(badge({source:'schedule',profile:'home',pending:true}),
+    {caption:'Planning · Confort',tone:'home',pending:true});
   assert.equal(badge({source:'vacation'}).tone,'vacances');
   assert.equal(badge({source:'humidity'}).tone,'humidite');
   const named = {source:'rule',rule:' Séchage du linge ',profile:'fixed'};
   assert.deepEqual(badge(named),{caption:'Séchage du linge',tone:'fixed'});
   assert.deepEqual(badge({...named,profile:'home'}),{caption:'Séchage du linge',tone:'home'});
-  assert.equal(caption({...named,pending:true}),'En attente · Séchage du linge');
+  assert.deepEqual(badge({...named,pending:true}),{caption:'Séchage du linge',tone:'fixed',pending:true});
   assert.equal(caption({...named,manual:true}),'Réglage manuel');
   assert.equal(caption({...named,resume:true}),'En attente');
   assert.equal(caption({...named,order:'heat;18'}),'Réglage manuel');
@@ -101,6 +102,34 @@ test('the subtitle explains the actual order even for identical temperatures',()
   assert.equal(caption({source:'unrecognized'}),'');
   states[item.entity].state = 'off';
   assert.equal(caption({source:'window',order:'off'}),'Fenêtre ouverte');
+});
+
+test('confirmation keeps the requested origin while the device reports its old target',() => {
+  const states = {
+    [item.entity]:{state:'heat',attributes:{temperature:17}},
+    [item.automation_entity]:{state:'on'},
+  };
+  const read = (data,lang=0) => {
+    states[item.order_entity] = {state:JSON.stringify({order:'heat;19',pending:true,...data})};
+    return originBadge(item,states,lang);
+  };
+  for (const [source,profile,caption] of [
+    ['schedule','idle','Planning · Éco'],['schedule','night','Planning · Nuit'],
+    ['anticipation','home','Retour anticipé · Confort'],['away','away','Mode Absent'],
+    ['night','night','Mode Nuit'],['vacation','vacances','Vacances'],['rule','fixed','Règle'],
+  ]) {
+    assert.deepEqual(read({source,profile}),{caption,tone:profile,pending:true});
+  }
+  assert.deepEqual(read({order:'off',source:'window',profile:'off'}),{caption:'Fenêtre ouverte',tone:'window',pending:true});
+  assert.deepEqual(read({profile:'home'},1),{caption:'Comfort',tone:'home',pending:true});
+  for (const data of [{},{source:'schedule',profile:'unknown'},{source:'unknown'},{profile:'constructor'}])
+    assert.deepEqual(read(data),{caption:'En attente',tone:undefined,pending:true});
+  const requested = {source:'schedule',profile:'home'};
+  assert.deepEqual(read({...requested,resume:true}),{caption:'En attente',tone:undefined});
+  assert.deepEqual(read({...requested,manual:true}),{caption:'Réglage manuel',tone:'manual'});
+  assert.deepEqual(read({...requested,pending:false}),{caption:'Réglage manuel',tone:'manual'});
+  states[item.automation_entity].state = 'off';
+  assert.deepEqual(read(requested),{caption:'Réglage manuel',tone:'manual'});
 });
 
 test('lead time needs an enabled vacation profile and follows half-hour limits',() => {

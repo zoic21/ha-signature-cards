@@ -3,14 +3,13 @@ import {createIcon,runAction} from './common.js';
 import {numericValue} from './appearance.js';
 import {numberFormatter} from './number-format.js';
 import {canEdit,currentAndNext,localTime,profileIcons,scheduledProfiles,profileTemperature,readProfiles} from './schedule-data.js';
-import {drawSegment,markTime,names,scheduleError,timeAxis,tone} from './schedule.js';
+import {drawOrigin,drawSegment,markTime,names,scheduleError,timeAxis,tone} from './schedule.js';
 import {openSchedule} from './schedule-dialog.js';
-import {available,leadTime,loadWeeks,origin,profileKeys,sources} from './heating-data.js';
+import {available,leadTime,loadWeeks,orderProfiles,origin,profileKeys,sources} from './heating-data.js';
 import {heatingStyles} from './heating-styles.js';
 
 const views = new WeakMap();
-const labels = {...scheduledProfiles,vacances:sources.vacation,avance_h:['Avance','Lead time'],
-  fixed:['Fixe','Fixed'],gap:['Hors plage','Outside schedule'],custom:['Autre','Other']};
+const labels = {...orderProfiles,avance_h:['Avance','Lead time'],gap:['Hors plage','Outside schedule'],custom:['Autre','Other']};
 const glyphs = ['tune-variant','calendar-week','thermometer'];
 const language = hass => (hass.locale?.language || hass.language || 'en').startsWith('fr') ? 0 : 1;
 
@@ -71,11 +70,10 @@ function mount(root,config,rawConfig,hass) {
       unit === '°C' ? profileTemperature(data,item,key) : undefined;
     const week = available(state(item.schedule_entity)) && weeks.get(item.schedule_entity);
     const heating = climate?.state !== 'off' && ['heating','preheating'].includes(attrs.hvac_action);
-    const {source,profile,name} = origin(item,hass.states);
-    const rule = source === 'schedule' && Object.hasOwn(labels,profile) ? label(profile)
+    const {source,profile,name,pending} = origin(item,hass.states);
+    const rule = (source === 'schedule' || source === 'pending') && Object.hasOwn(orderProfiles,profile) ? label(profile)
       : Object.hasOwn(sources,source) ? sources[source][lang] : '—';
-    const cause = source === 'pending' && name ? rule+' · '+name : name || rule;
-    return {item,climate,attrs,week,value,hasProfiles:!!data,heating,source,profile,origin:cause,name:roomName(item)};
+    return {item,climate,attrs,week,value,hasProfiles:!!data,heating,source,profile,pending,origin:name || rule,name:roomName(item)};
   }
 
   function showEditor(r,day,profiles=false,slot) {
@@ -164,7 +162,8 @@ function mount(root,config,rawConfig,hass) {
         flame.append(createIcon('mdi:fire'));
       }
       const reason = node('span','reason',row);
-      const badge = add(reason,'badge',r.origin);
+      const badge = node('span','badge',reason);
+      drawOrigin(badge,r.origin,r.pending,t);
       badge.dataset.source = r.source || '';
       badge.dataset.tone = r.profile || '';
       const planned = r.week ? expected(r,currentAndNext(r.week,now).active.block) : undefined;

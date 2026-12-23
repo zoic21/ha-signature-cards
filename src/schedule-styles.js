@@ -29,6 +29,9 @@ strong,.name,legend { font-size:var(--name-size); font-weight:var(--emphasis) }
 .header,.bar,.edit-footer,.slot-actions,.check { display:flex; align-items:center; gap:8px }
 .header { gap:6px; padding-inline-start:2px }
 .title { flex:1; min-width:0; margin-inline-start:4px }
+.badge,.title .origin { display:flex; align-items:center; gap:4px }
+.origin-label { min-width:0 }
+.confirmation { flex:none; display:flex; --mdc-icon-size:14px; width:var(--mdc-icon-size); height:var(--mdc-icon-size) }
 .icon,.icon-button { display:grid; place-items:center; width:36px; height:36px; border-radius:var(--signature-icon-border-radius,12px); flex:none }
 .icon { --mdc-icon-size:22px; background:var(--control); color:var(--ink) }
 .icon-button { color:var(--quiet); --mdc-icon-size:18px }
@@ -84,6 +87,8 @@ export const scheduleStyles = `${calendarStyles}
   font-weight:var(--emphasis); line-height:1.35;
   color:color-mix(in srgb,var(--tone,var(--quiet)) 27%,var(--ink));
   background:color-mix(in srgb,var(--tone,var(--quiet)) 22%,var(--surface));
+}
+.origin .origin-label {
   display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
 }
 .origin[data-tone=manual] { --tone:var(--pink-color,#c874a9) }
