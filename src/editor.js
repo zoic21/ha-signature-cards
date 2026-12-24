@@ -414,7 +414,7 @@ class SignatureCardEditor extends HTMLElement {
     form.hass = this._hass;
     form.schema = fields.map(entry => Array.isArray(entry) ? field(entry[0], this._language, entry[1]) : field(entry, this._language));
     const source = read();
-    const domain = cardKind(this._config) === 'heating' ? 'climate' : cardEntityDomains[cardKind(source)];
+    const domain = cardEntityDomains[cardKind(source)];
     for (const spec of form.schema) {
       if (spec.name === 'entity' && domain) spec.selector = {entity:{filter:[{domain}]}};
       if (spec.selector.icon && isTemplate(source[spec.name])) spec.selector = {text:{multiline:true}};

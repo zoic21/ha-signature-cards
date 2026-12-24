@@ -477,6 +477,37 @@ test('thermostat and cover badges follow the reported mode and toggle independen
   }
 });
 
+test('thermostat icon holds navigate once without toggling or opening a schedule', {skip:!source}, async t => {
+  const page = await dashboard(t);
+  const card = page.locator('signature-thermostat');
+  const automatic = 'switch.climate_manager_sejour_suivi_automatique';
+  const hold = {action:'navigate',navigation_path:'/climate-manager'};
+  for (const [variant,width] of [['dial',155],['ruler',420]]) {
+    await page.evaluate(({variant,width,automatic,hold}) => {
+      document.querySelector('main').style.width = width + 'px';
+      window.commands.length = window.actionTargets.length = 0;
+      window.mount({type:'custom:signature-thermostat',entity:'climate.lounge',name:'Séjour',variant,
+        schedule_entity:'schedule.legacy',hold_action:hold,automation_entity:automatic,mode_badge:{tap_action:{action:'toggle'}}});
+      window.state(automatic,'on',{});
+    },{variant,width,automatic,hold});
+    assert.equal(await card.locator('.open-schedule,dialog').count(),0);
+    const icon = await card.locator('.icon').boundingBox();
+    const x = icon.x + icon.width / 2, y = icon.y + icon.height / 2;
+    await page.mouse.click(x,y,{delay:650});
+    assert.deepEqual(await page.evaluate(() => window.commands),[hold]);
+    await page.mouse.click(x,y);
+    await card.locator('.name').click();
+    assert.deepEqual(await page.evaluate(() => window.commands),[hold,{action:'toggle'},{action:'more-info'}]);
+    assert.deepEqual(await page.evaluate(() => window.actionTargets.slice(1)),[automatic,'climate.lounge']);
+    await page.evaluate(id => window.state(id,'off',{}),automatic);
+    assert.equal(await card.locator('.mode-badge').textContent(),'M');
+    await page.evaluate(id => window.state(id,'unavailable',{}),automatic);
+    assert.equal(await card.locator('.mode-toggle').isVisible(),false);
+    await page.mouse.click(x,y,{delay:650});
+    assert.deepEqual(await page.evaluate(() => window.commands.slice(3)),[hold]);
+  }
+});
+
 test('circular thermostat stays half-width and shares the normal temperature and mode actions', {skip:!source}, async t => {
   const page = await dashboard(t,{hasTouch:true});
   const card = page.locator('signature-thermostat');

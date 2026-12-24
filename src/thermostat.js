@@ -9,32 +9,10 @@ import { mountModeBadge } from './mode-badge.js';
 import { mountThermostatClimate } from './thermostat-climate.js';
 import { mountThermostatDial } from './thermostat-dial.js';
 import { thermostatStyles } from './thermostat-styles.js';
-import { openSchedule } from './schedule-dialog.js';
 
 const views = new WeakMap();
 const unavailableStates = new Set(['unavailable', 'unknown']);
 const activeHeating = new Set(['heating', 'preheating']);
-
-function mountScheduleButton(root,row) {
-  const button = node('button','open-schedule',row);
-  button.append(createIcon('mdi:calendar-clock'));
-  button.setAttribute('aria-haspopup','dialog');
-  let dialog, config, hass, name;
-  function close() { dialog?.close(); }
-  button.addEventListener('click', event => {
-    event.stopPropagation();
-    if (!dialog) dialog = openSchedule(root,config,hass,name,button.title,{onClose:() => { dialog = undefined; }});
-  });
-  return {close,update(next,resolved,title,french) {
-    if (hass && hass.user?.id !== next.user?.id) close();
-    hass = next;
-    config = resolved;
-    name = title;
-    button.title = (french ? 'Ouvrir le planning' : 'Open schedule') + ' · ' + name;
-    button.setAttribute('aria-label',button.title);
-    dialog?.update(hass);
-  }};
-}
 
 function mount(root, config, rawConfig) {
   const host = root.host;
@@ -50,7 +28,6 @@ function mount(root, config, rawConfig) {
   const icon = createIcon('mdi:radiator');
   node('span', 'icon', iconBox).append(icon);
   const updateModeBadge = mountModeBadge(row, iconBox, host, config.mode_badge?.tap_action);
-  const schedule = config.schedule_entity ? mountScheduleButton(root,row) : null;
   const isDial = config.variant === 'dial';
   const body = isDial ? node('div', 'dial-controls', card) : card;
   const dial = isDial ? mountThermostatDial(body, stopEditing) : null;
@@ -160,7 +137,6 @@ function mount(root, config, rawConfig) {
     reported = available && supportsSingleTarget(entity) ? numericValue(attrs.temperature) : null;
 
     const name = String(config.name || attrs.friendly_name || id || 'Thermostat');
-    schedule?.update(hass, config, name, french);
     text(label, name);
     heading.disabled = !id;
     heading.setAttribute('aria-label', name);
@@ -214,7 +190,6 @@ function mount(root, config, rawConfig) {
   }
 
   return {rawConfig, isDial, card, update, dispose() {
-    schedule?.close();
     cancelPending();
     climate?.dispose();
   }};

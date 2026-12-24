@@ -162,6 +162,9 @@ test('the card picker opens and saves the dedicated editors', {skip:!source}, as
       openPage('appearance');
       fields.push(...fieldsHere());
       openPage('content');
+      if (entry.type === 'signature-thermostat' && root.querySelector('[data-focus="schedule"]')) {
+        throw Error('Unexpected planning editor');
+      }
       if (entry.type === 'signature-thermostat' || entry.type === 'signature-cover') {
         openPage('mode_badge');
         fields.push(...fieldsHere());
@@ -183,7 +186,7 @@ test('the card picker opens and saves the dedicated editors', {skip:!source}, as
   });
   assert.equal(observed.legacy,false);
   assert.deepEqual(observed.cards.map(card=>card.type),[
-    'compact','thermostat','schedule','heating','cover','gauge','details','humidifier','printer','square','room','panel','activities','header','navigation','weather','wind-rose','flow',
+    'compact','thermostat','cover','gauge','details','humidifier','printer','square','room','panel','activities','header','navigation','weather','wind-rose','flow',
     'hue',
   ].map(kind=>'signature-'+kind));
   for (const card of observed.cards) {
@@ -193,6 +196,9 @@ test('the card picker opens and saves the dedicated editors', {skip:!source}, as
   const lookup = kind => observed.cards.find(card=>card.type==='signature-'+kind);
   assert.ok(lookup('hue').fields.includes('mode'));
   assert.ok(lookup('thermostat').fields.includes('automation_entity'));
+  for (const field of ['schedule_entity','profiles_entity','order_entity','temperature_home']) {
+    assert.ok(!lookup('thermostat').fields.includes(field), field);
+  }
   assert.ok(lookup('cover').fields.includes('automation_entity'));
   assert.ok(lookup('cover').fields.includes('subtitle'));
   assert.ok(lookup('humidifier').fields.includes('light_entity'));

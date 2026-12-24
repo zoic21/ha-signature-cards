@@ -3,8 +3,6 @@ import {upgradeAppearance} from './appearance.js';
 export const cards = {
   compact: ['Compact', 'Compact', 'État et commandes sur une ligne.', 'State and controls on one line.'],
   thermostat: ['Thermostat', 'Thermostat', 'Consigne graduée et température de la pièce.', 'Graduated setpoint and room temperature.'],
-  schedule: ['Planning', 'Schedule', 'Semaine de chauffage et détail des créneaux par jour.', 'Weekly heating schedule with daily time slots.'],
-  heating: ['Chauffage', 'Heating', 'Consignes, plannings, profils et historique par pièce.', 'Setpoints, schedules, profiles and history by room.'],
   cover: ['Volet', 'Cover', 'Position graduée et commandes d’ouverture du volet.', 'Graduated position and cover controls.'],
   gauge: ['Jauge', 'Gauge', 'Mesure en lecture seule sur un cadran gradué.', 'Read-only measurement on a graduated dial.'],
   details: ['Détails', 'Details', 'Mesures et états en sections, avec des détails repliables.', 'Readings and states in sections, with collapsible details.'],
@@ -25,7 +23,7 @@ export const cards = {
 export const cardTag = kind => 'signature-' + kind.replaceAll('_', '-');
 const kindsByType = new Map(Object.keys(cards).map(kind => ['custom:' + cardTag(kind), kind]));
 export const cardKind = config => kindsByType.get(config?.type);
-export const cardEntityDomains = {thermostat:'climate', schedule:'schedule', cover:'cover', humidifier:'humidifier', printer:'sensor'};
+export const cardEntityDomains = {thermostat:'climate', cover:'cover', humidifier:'humidifier', printer:'sensor'};
 
 const entityId = id => typeof id === 'string' && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(id);
 
@@ -76,10 +74,6 @@ export function stubConfig(kind, hass, entities = [], fallback = []) {
       }
       return {sub_buttons};
     }
-    case 'heating': {
-      const entity = domain('climate');
-      return {items:entity ? [{entity}] : []};
-    }
     case 'activities': {
       const entity = domain('media_player') ?? ids[0];
       return {items: entity ? [{entity}] : []};
@@ -109,16 +103,6 @@ export function validateConfig(config, expectedKind = cardKind(config)) {
   if (config.entity && !entityId(config.entity)) throw Error('Signature Cards: invalid entity.');
   const domain = cardEntityDomains[kind];
   if (domain && config.entity && !config.entity.startsWith(domain + '.')) throw Error(`Signature Cards: a ${domain} entity is required.`);
-  if (kind === 'heating') {
-    const domains = {entity:'climate',schedule_entity:'schedule',profiles_entity:'input_text',
-      order_entity:'input_text',automation_entity:'automation'};
-    if (!Array.isArray(config.items) || config.items.some(item => !item?.entity ||
-        Object.entries(domains).some(([field,prefix]) => item[field] != null &&
-          (!entityId(item[field]) || !item[field].startsWith(prefix+'.'))) ||
-        (item.profiles_entity && item.profiles_entity === item.order_entity))) {
-      throw Error('Signature Cards: each heating room needs a climate entity and distinct, valid optional helpers.');
-    }
-  }
   if (kind === 'humidifier' && config.light_entity && (!entityId(config.light_entity) || !config.light_entity.startsWith('light.'))) {
     throw Error('Signature Cards: the optional light must be a light entity.');
   }
@@ -132,24 +116,10 @@ export function validateConfig(config, expectedKind = cardKind(config)) {
       throw Error('Signature Cards: AMS trays must be a list of entities.');
     }
   }
-  if (['thermostat','cover','schedule'].includes(kind) && config.automation_entity && !entityId(config.automation_entity)) {
+  if (['thermostat','cover'].includes(kind) && config.automation_entity && !entityId(config.automation_entity)) {
     throw Error('Signature Cards: invalid automation entity.');
   }
-  if (['schedule','thermostat'].includes(kind) && config.profiles_entity &&
-      (!entityId(config.profiles_entity) || !config.profiles_entity.startsWith('input_text.'))) {
-    throw Error('Signature Cards: optional input_text profiles entity expected.');
-  }
-  if (['schedule','thermostat'].includes(kind) && config.order_entity &&
-      (!entityId(config.order_entity) || !config.order_entity.startsWith('input_text.') || config.order_entity === config.profiles_entity)) {
-    throw Error('Signature Cards: last order requires an input_text distinct from the profiles helper.');
-  }
-  if (kind === 'schedule' && config.climate_entity && (!entityId(config.climate_entity) || !config.climate_entity.startsWith('climate.'))) {
-    throw Error('Signature Cards: optional climate entity expected.');
-  }
   if (kind === 'thermostat') {
-    if (config.schedule_entity && (!entityId(config.schedule_entity) || !config.schedule_entity.startsWith('schedule.'))) {
-      throw Error('Signature Cards: optional schedule entity expected.');
-    }
     if (config.mode_entity && !entityId(config.mode_entity)) throw Error('Signature Cards: invalid mode entity.');
     if (config.climate_controls != null && typeof config.climate_controls !== 'boolean') {
       throw Error('Signature Cards: climate controls must be a boolean.');

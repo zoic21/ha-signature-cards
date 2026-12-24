@@ -25,7 +25,12 @@ export function mountModeBadge(row, iconBox, host, action) {
       const change = french ? 'Basculer le mode' : 'Switch mode';
       toggle.setAttribute('aria-label', `${label} · ${change}`);
       toggle.title = toggle.getAttribute('aria-label');
-      bindActions(toggle, hass, host, config.automation_entity || config.entity, {tap_action:action});
+      // The toggle covers the icon. Keep thermostat navigation there without
+      // redirecting a device command to the automatic-mode entity.
+      const navigate = config.type === 'custom:signature-thermostat' && config.hold_action?.action === 'navigate';
+      bindActions(toggle, hass, host, config.automation_entity || config.entity, {
+        tap_action:action, hold_action:navigate ? config.hold_action : undefined,
+      });
     }
   };
 }

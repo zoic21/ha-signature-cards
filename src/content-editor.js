@@ -3,13 +3,10 @@ import {node, text} from './card-dom.js';
 import {cards, validSectionItem} from './cards.js';
 import {createIcon} from './common.js';
 import {contentEditorStyles} from './editor-styles.js';
-import {profileFields} from './schedule-data.js';
 
 const views = {
   content:['Contenu','Content'], section:['Section','Section'], row:['Ligne','Row'],
   setpoint:['Consigne','Setpoint'], modes:['Modes','Modes'], mode:['Mode','Mode'],
-  schedule:['Planning','Schedule'],
-  profileTemps:['Températures de secours (facultatif)','Fallback temperatures (optional)'],
   headerActions:['Appui sur l’en-tête','Header actions'], format:['Format de la valeur','Value format'],
   backAppearance:['Retour à l’apparence','Back to appearance'],
   back:['Retour au contenu','Back to content'],
@@ -19,7 +16,7 @@ const views = {
   navigate:['Navigation','Navigate'], 'perform-action':['Action personnalisée','Custom action'],
 };
 const icons = {
-  compact:'view-agenda-outline', thermostat:'thermostat', schedule:'calendar-clock', heating:'radiator', cover:'window-shutter', gauge:'gauge',
+  compact:'view-agenda-outline', thermostat:'thermostat', cover:'window-shutter', gauge:'gauge',
   details:'format-list-bulleted', humidifier:'air-humidifier', printer:'printer-3d', square:'square-outline', room:'floor-plan',
   panel:'view-dashboard-outline', activities:'play-circle-outline', header:'page-layout-header',
   navigation:'navigation-outline', weather:'weather-partly-cloudy', wind_rose:'compass-outline',
@@ -96,9 +93,9 @@ export class ContentEditor {
       }
       else {
         this.overview(main);
-        const showPin = ['compact','header','panel','thermostat','schedule','heating','cover','humidifier'].includes(kind) || this.config.pin != null;
+        const showPin = ['compact','header','panel','thermostat','cover','humidifier'].includes(kind) || this.config.pin != null;
         const showReactions = ['header','navigation'].includes(kind) || this.config.reactions != null;
-        const showActions = !['details','navigation','activities','schedule','heating'].includes(kind);
+        const showActions = !['details','navigation','activities'].includes(kind);
         if (showActions || showPin || showReactions) {
           const links = node('div','content-list',main);
           if (showActions) {
@@ -131,16 +128,7 @@ export class ContentEditor {
 
   overview(main) {
     if (this.kind === 'details') this.detailsList(main);
-    else if (this.kind === 'schedule') this.scheduleForm(main);
     else this.thermostatList(main);
-  }
-
-  scheduleForm(main) {
-    const fields = this.kind === 'schedule'
-      ? ['entity','climate_entity','profiles_entity','order_entity','automation_entity']
-      : ['schedule_entity','profiles_entity','order_entity'];
-    this.rootForm(main,fields,{entity:this.t('schedule')});
-    this.rootForm(this.host._details(main,this.t('profileTemps'),'profileTemps'),profileFields);
   }
 
   pageForm(main,page) {
@@ -150,7 +138,6 @@ export class ContentEditor {
       case 'mode': this.modeForm(main); break;
       case 'modes': this.rootForm(main,['mode_entity','mode_state']); break;
       case 'setpoint': this.rootForm(main,['entity',variants,'climate_controls'],{entity:'Thermostat'}); break;
-      case 'schedule': this.scheduleForm(main); break;
       case 'actions': case 'headerActions':
         this.rootForm(main,[...actionFields,
           ...(['panel','gauge'].includes(this.kind) ? ['value_tap_action'] : [])]);
@@ -249,7 +236,6 @@ export class ContentEditor {
   thermostatList(main) {
     const list = node('div','content-list',main);
     this.link(list,this.t('setpoint'),{page:'setpoint'},() => this.t(this.config.variant === 'dial' ? 'dial' : 'ruler'));
-    this.link(list,this.t('schedule'),{page:'schedule'},() => this.itemTitle({entity:this.config.schedule_entity},''));
     this.link(list,this.t('mode_badge'),{page:'mode_badge'},() =>
       this.actionSummary(this.config.mode_badge?.tap_action) ||
       this.itemTitle({entity:this.config.automation_entity},this.config.mode_badge?.state ? this.t('computed') : ''));
