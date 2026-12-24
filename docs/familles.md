@@ -8,8 +8,6 @@ Pour convertir une carte Signature 1.x, repérez son ancien `layout`. Si elle co
 | --- | --- | --- |
 | Signature Compact | `custom:signature-compact` | `compact` ou absence de `layout` |
 | Signature Thermostat | `custom:signature-thermostat` | Ajout ultérieur |
-| Signature Planning | `custom:signature-schedule` | Ajout ultérieur |
-| Signature Chauffage | `custom:signature-heating` | Ajout ultérieur |
 | Signature Volet | `custom:signature-cover` | Ajout ultérieur |
 | Signature Humidificateur | `custom:signature-humidifier` | Ajout ultérieur |
 | Signature Imprimante 3D | `custom:signature-printer` | Ajout ultérieur |
@@ -24,7 +22,7 @@ Pour convertir une carte Signature 1.x, repérez son ancien `layout`. Si elle co
 | Signature Flux | `custom:signature-flow` | `flow` |
 | Signature Hue | `custom:signature-hue` | `preset: hue` |
 
-Les 18 éditeurs s’ouvrent sur **Contenu**. Touchez une activité, une destination, un sous-bouton, une mesure ou un emplacement de flux pour modifier ses réglages. **Apparence** regroupe les réglages visuels de la carte. Pour ouvrir une vue ou une popup depuis un sous-bouton, donnez-lui un nom ou une icône et configurez son appui. L’entité est facultative. Pour modifier un ensemble avancé, comme une planche d’illustrations, ouvrez **Afficher l’éditeur de code** sur la même carte.
+Les 17 éditeurs s’ouvrent sur **Contenu**. Touchez une activité, une destination, un sous-bouton, une mesure ou un emplacement de flux pour modifier ses réglages. **Apparence** regroupe les réglages visuels de la carte. Pour ouvrir une vue ou une popup depuis un sous-bouton, donnez-lui un nom ou une icône et configurez son appui. L’entité est facultative. Pour modifier un ensemble avancé, comme une planche d’illustrations, ouvrez **Afficher l’éditeur de code** sur la même carte.
 
 ## Tuiles et équipements
 
@@ -40,55 +38,6 @@ name: Humidité
 icon: mdi:water-percent
 ```
 
-### Chauffage
-
-Ajoutez **Signature Chauffage** pour comparer les pièces. Dans **Contenu**, ajoutez une pièce par thermostat. Le thermostat suffit pour afficher la température mesurée, la consigne et l’état de chauffe communiqué par l’appareil.
-
-```yaml
-type: custom:signature-heating
-name: Chauffage
-items:
-  - entity: climate.lab_lounge
-    name: Salon
-    icon: mdi:sofa-outline
-    schedule_entity: schedule.lab_lounge
-    profiles_entity: input_text.lab_lounge_profiles
-    order_entity: input_text.lab_lounge_order
-    automation_entity: automation.lab_lounge
-    resume_action:
-      action: perform-action
-      perform_action: script.lab_lounge_resume
-  - entity: climate.lab_office
-    name: Bureau
-```
-
-- **Consignes** affiche les valeurs réelles du thermostat. Dans la colonne **Mesure**, l’humidité relative apparaît en petit sous la température quand le thermostat fournit `current_humidity`. Touchez la ligne d’une pièce, y compris sa mini-frise, pour ouvrir la fiche native du thermostat dans Home Assistant. Vous pouvez y régler la consigne selon vos droits. En mode manuel, le bouton **Reprendre Auto** apparaît sous la ligne si vous avez configuré `resume_action`. Seul ce bouton déclenche cette action.
-- **Plannings** compare les pièces pour un jour donné ou affiche la semaine d’une seule pièce. Chaque ouverture de l’onglet relit les plannings en conservant le jour et la pièce sélectionnés. Si une lecture échoue, **Réessayer** recharge uniquement les plannings manquants. Touchez une plage colorée pour modifier directement ses horaires ou son profil si vous en avez les droits. Le nom de la pièce, le jour ou le chevron ouvre la liste des créneaux de la journée.
-- **Profils** compare les températures par pièce. Les en-têtes reprennent les icônes de l’éditeur et les températures suivent la couleur du profil. La feuille distingue **Éco** du parasol de **Vacances**. La colonne **Avance** reste grise et indique le délai d’anticipation du retour en heures. Sur téléphone, sélectionnez la colonne à comparer. Ouvrez la ligne pour modifier les profils de la pièce avec le même éditeur que sur **Signature Planning**. Tout utilisateur autorisé à modifier l’assistant Texte `profiles_entity` de la pièce peut enregistrer les profils en °C, même si le planning est en lecture seule ou indisponible. Les réglages de secours `temperature_*` sont ceux du planning individuel.
-- **Historique** compare les cycles de chauffe des pièces sur les **6 dernières heures**, les **24 dernières heures** (par défaut) ou les **7 derniers jours**. Touchez une pièce pour afficher la température mesurée, la consigne en pointillés et les périodes de chauffe. L’humidité est visible par défaut en bleu clair, sur une échelle en pourcentage à droite, lorsque le thermostat la fournit. Touchez les libellés pour masquer ou réafficher les courbes. La flèche de retour et le sélecteur de pièce conservent la période choisie.
-
-L’onglet lit l’historique des thermostats enregistré par Home Assistant (Recorder). Le temps de chauffe correspond aux états `heating` et `preheating` de l’attribut `hvac_action`. Les périodes sans état connu sont hachurées dans la vue d’ensemble et exclues du calcul du pourcentage. Ces durées indiquent l’activité déclarée par chaque thermostat et ne mesurent pas la consommation d’énergie.
-
-Pour les courbes détaillées, chargez la ressource [Statistics Graph Chart Card](https://github.com/cataseven/Statistics-Graph-Chart-Card) dans Home Assistant (version testée 2026.12.3). Sans cette ressource, les bandes de chauffe et les durées restent disponibles. Aucun capteur supplémentaire ni changement de configuration de la carte n’est nécessaire.
-
-Les champs après `entity` sont facultatifs. `order_entity` est une mémoire JSON en lecture seule pour la carte. Exemple d’ordre confirmé au format `mode;température` (ou `off` à l’arrêt).
-
-```json
-{"order":"heat;20.5","manual":false,"pending":false,"source":"override","profile":"home","entity":"switch.lab_occupancy"}
-```
-
-Une automatisation peut indiquer le nom de la règle appliquée dans le champ `rule` du dernier ordre.
-
-```json
-{"order":"heat;19","manual":false,"pending":false,"source":"rule","profile":"fixed","rule":"Séchage du linge"}
-```
-
-La pastille de la pièce et celle du planning affichent alors **Séchage du linge**, avec la couleur du profil demandé ou celle d’une température fixe. Si le nom manque ou est vide, la pastille affiche **Règle**. Le planning prévu reste visible.
-
-Pendant la confirmation (`pending: true`), une petite horloge apparaît à droite du profil demandé ou du nom de la règle. La colonne **Consigne** continue d’afficher la valeur renvoyée par le thermostat. L’horloge disparaît dès que l’automatisation confirme l’ordre. Si l’ordre ne précise ni profil ni origine exploitable, la carte affiche **En attente** avec l’horloge. Une reprise automatique différée (`resume: true`) affiche **En attente** sans horloge.
-
-La source peut être `schedule`, `rule`, `override`, `humidity`, `window`, `away`, `night`, `vacation`, `anticipation` ou `manual`. Un forçage peut préciser l’entité à nommer. `manual` et la désactivation de l’automatisation indiquent le mode manuel. Un ordre confirmé qui diverge de l’appareil indique une reprise manuelle. Si une ancienne mémoire ne précise pas l’origine d’une consigne conforme, la colonne affiche un tiret. Les cartes Thermostat et Planning existantes restent utilisables séparément.
-
 ### Thermostat
 
 La carte affiche la consigne au-dessus de la température actuelle. Réglez la consigne avec le curseur gradué ou les boutons − et +. Les bornes, le pas et l’unité viennent de Home Assistant. Appuyez sur le nom pour ouvrir la fiche de l’équipement, notamment pour régler une plage de températures. Le champ facultatif `automation_entity` affiche un badge A ou M selon l’état d’une entité de mode automatique.
@@ -97,13 +46,16 @@ La carte affiche la consigne au-dessus de la température actuelle. Réglez la c
 type: custom:signature-thermostat
 entity: climate.lab_lounge
 name: Séjour
-automation_entity: input_boolean.lab_lounge_auto
-schedule_entity: schedule.lab_lounge
-profiles_entity: input_text.lounge_heating_profiles
-order_entity: input_text.lab_lounge_order
+hold_action:
+  action: navigate
+  navigation_path: /climate-manager
+automation_entity: switch.climate_manager_sejour_suivi_automatique
+mode_badge:
+  tap_action:
+    action: toggle
 ```
 
-Dans **Contenu → Planning**, choisissez un assistant Planning de Home Assistant. Un bouton calendrier apparaît à droite du nom sur la réglette et sur le cadran. Il ouvre **Signature Planning** sans quitter la vue ni changer la consigne. Les créneaux sont chargés à l’ouverture. Retirez `schedule_entity` pour masquer le bouton.
+Avec Climate Manager, adaptez l’identifiant de l’interrupteur **Suivi automatique** à la pièce. Dans cet exemple, un appui sur le nom ouvre la fiche du thermostat et un appui sur la pastille bascule entre Auto et Manuel. Un appui long ouvre le panneau Climate Manager, réservé aux administrateurs. Les plannings et les profils se règlent dans ce panneau. Vous pouvez retirer les anciens champs `schedule_entity`, `profiles_entity`, `order_entity` et les températures de secours du YAML.
 
 Dans **Contenu**, ouvrez **Consigne** et choisissez **Cadran circulaire** (`variant: dial`) pour régler la consigne en tournant le curseur ou avec les boutons − et +. Le cadran affiche la consigne au-dessus de la température actuelle. Sur les cartes étroites, les boutons se placent aux coins inférieurs du cadran. La réglette reste la variante par défaut.
 
@@ -138,82 +90,6 @@ mode_buttons:
 ```
 
 La carte occupe par défaut une demi-largeur dans une vue Sections.
-
-### Planning
-
-Le bouton calendrier du thermostat ouvre directement le détail du jour sous les sept frises. Vous pouvez aussi ajouter **Signature Planning** à votre tableau de bord. Seul l’assistant `schedule` est nécessaire. Le thermostat facultatif indique sa consigne actuelle dans l’en-tête. Le programme peut prévoir une autre température si une automatisation applique une dérogation.
-
-```yaml
-type: custom:signature-schedule
-entity: schedule.lab_lounge
-name: Séjour
-climate_entity: climate.lab_lounge
-profiles_entity: input_text.lounge_heating_profiles
-order_entity: input_text.lab_lounge_order
-automation_entity: input_boolean.lab_lounge_auto
-temperature_home: 21
-temperature_idle: 19
-temperature_night: 17
-temperature_away: 16
-```
-
-Une pastille affiche l’heure de Home Assistant au-dessus de la frise. Un trait fin indique sa position sur la ligne du jour. Touchez le nom d’un jour pour lire ses créneaux. Le résumé indique le profil prévu maintenant et le prochain changement de profil ou de plage, même après minuit. Une zone grise « Hors plage » correspond à un assistant inactif. L’automatisation décide alors de la consigne à appliquer.
-
-La carte lit `data.target` dans chaque créneau. Elle affiche les nombres en degrés et les profils `home` (Confort), `idle` (Éco), `night` (Nuit) et `away` (Absent). Les autres valeurs restent visibles telles quelles.
-
-Le profil **Humidité** a été retiré du tableau, des éditeurs et des choix de nouveaux créneaux. Un ancien créneau `humidite` reste lisible et peut conserver sa cible quand vous modifiez ses horaires. La carte continue de lire `temperature_humide` et préserve la clé `humidite` déjà présente dans l’assistant lors d’un enregistrement. Les anciens ordres `source: humidity` gardent leur libellé.
-
-### Origine de la consigne
-
-Sous le nom de la pièce, la pastille indique la raison de la consigne et reprend la couleur du profil demandé. **Planning · Nuit** indique que le créneau a choisi le profil Nuit. **Mode Nuit** indique que le mode de la maison l’a imposé. Une petite horloge accompagne le libellé pendant la confirmation de l’ordre. **Prévu maintenant** reste le programme de la semaine, y compris pendant un réglage manuel, un forçage ou les vacances.
-
-Dans **Contenu → Planning** du thermostat, choisissez **Dernier ordre** (`order_entity`), le même assistant Texte que dans **Signature Chauffage**. La carte le consulte en lecture seule. Gardez-le distinct de `profiles_entity`. La fenêtre reprend aussi l’entité du mode automatique du thermostat, si elle est renseignée. Depuis **Signature Chauffage**, la fenêtre utilise directement les réglages de la pièce.
-
-Sur une carte **Signature Planning** indépendante, indiquez aussi `climate_entity` et, si nécessaire, `automation_entity`. Sans thermostat ou sans `order_entity`, le sous-titre habituel reste affiché. Si la mémoire configurée ne permet pas d’identifier la raison, la carte affiche **Origine indisponible**. Une correspondance de température avec un profil ne suffit pas à en déduire la cause.
-
-### Températures partagées avec le chauffage
-
-Dans **Contenu → Planning**, le champ facultatif **Profils de chauffage** associe un assistant Texte à la pièce. Dans Signature Planning, il est accessible directement dans le contenu. Configurez la même entité `profiles_entity` sur les deux cartes et dans une automatisation qui lit ce format. Les plannings continuent à stocker le nom du profil ou une température fixe.
-
-```json
-{"home":21,"idle":19,"night":17,"away":16}
-```
-
-- Créez un assistant Texte dédié à la pièce, de longueur maximale 255, sans valeur initiale. Gardez-le distinct de toute mémoire de commande. Les températures sont en °C, de 10 à 25 par pas de 0,5.
-- En l’absence d’une valeur valide, la carte utilise le champ correspondant parmi `temperature_home`, `temperature_idle`, `temperature_night` et `temperature_away`. Alignez ces valeurs de secours avec celles du blueprint. Sans assistant configuré, la carte conserve son fonctionnement habituel.
-- Dans le planning, touchez **Profils** à côté du jour. Réglez les quatre températures puis touchez **Enregistrer**. Le premier enregistrement remplit un assistant vide. La carte envoie uniquement `input_text.set_value`. Les autres clés JSON sont conservées. Si le texte est illisible ou si l’entité est indisponible, la carte bloque l’écriture.
-- Une modification s’applique à tous les créneaux utilisant ce profil dans la pièce. L’automatisation décide de la consigne à envoyer. Les créneaux **Fixe** gardent leur valeur.
-
-### Vacances et anticipation par pièce
-
-Dans **Planning → Profils**, renseignez directement la température **Vacances** de la pièce, de 10 à 25 °C par pas de 0,5 °C. Un champ vide conserve le profil Absent. Le premier appui sur **+** propose 17 °C au maximum, sans dépasser la température du profil Absent.
-
-L’anticipation apparaît dès que la température est valide. Elle se règle de 0 à 24 h par pas de 30 min. La carte propose 2 h pour une nouvelle consigne. Avec **0 h**, la pièce garde la consigne Vacances jusqu’au retour prévu.
-
-La carte enregistre deux clés facultatives dans le même assistant Texte. Les six valeurs ci-dessous tiennent dans 100 caractères.
-
-```json
-{"home":21,"idle":19,"night":17,"away":18,"vacances":17,"avance_h":2.5}
-```
-
-Le blueprint de chauffage détermine quand appliquer le profil. Dans cet exemple, si la maison est en mode Absent et que la date de retour est dans le futur, la pièce passe à 17 °C puis reprend son planning 2 h 30 avant le retour. Sans date de retour valide dans le futur, le profil Absent reste applicable.
-
-Pour retirer ce réglage, effacez la température **Vacances** et enregistrez. La carte retire `vacances` et `avance_h` de l’assistant de cette pièce. Les autres profils et les créneaux de la semaine restent inchangés.
-
-### Édition des créneaux
-
-Seuls les administrateurs peuvent modifier les créneaux d’un planning créé dans l’interface de Home Assistant. Les créneaux des plannings YAML restent en lecture seule pour tous. L’aperçu et le mode édition du tableau de bord bloquent aussi les changements de profils.
-
-- Touchez une plage sur la frise ou dans la liste pour ouvrir son éditeur. Une zone grise ouvre la création d’un créneau limité à cette période libre. Rien ne change avant de toucher **Enregistrer**.
-- Choisissez le profil sur sa tuile. **Fixe** permet de saisir une température ou de la régler avec les boutons − et +. Pour terminer à minuit, choisissez **24** dans **Fin**. Les minutes passent à **00**.
-- Chaque créneau créé ou modifié doit avoir un profil ou une température fixe. Les anciens créneaux sans `target` restent visibles. Choisissez leur profil avant de les modifier, de les diviser ou de les copier. Vous pouvez aussi les supprimer pour laisser la période libre.
-- Pour insérer Éco de 8 h à 17 h dans une journée Confort, réglez **Début** sur **08:00** et **Fin** sur **17:00**, puis touchez **Éco**. Avec **Garder Confort avant et après**, la frise affiche les trois créneaux avant l’enregistrement.
-- Si vous déplacez une seule limite commune, **Ajuster les créneaux voisins** déplace aussi la limite du créneau adjacent. Vous pouvez également diviser ou supprimer la plage sélectionnée après confirmation.
-- Touchez **+** sur une période libre pour ajouter un créneau. Pour couvrir la nuit, créez un créneau jusqu’à minuit et un autre le lendemain.
-- Le bouton de copie remplace les créneaux des jours sélectionnés par ceux du jour affiché. La frise montre le résultat avant enregistrement.
-- **Enregistrer** relit le planning avant de mettre à jour l’assistant natif. Si quelqu’un a modifié le planning entre-temps, la carte conserve votre brouillon et bloque l’enregistrement. Touchez **Annuler** pour abandonner le brouillon et charger la dernière version. Si la lecture échoue, touchez **Réessayer**. Un changement du créneau actif peut provoquer une reprise automatique selon vos règles.
-
-La carte utilise les commandes WebSocket de l’interface Home Assistant pour les assistants modifiables. Si le planning ne peut pas être associé à son identifiant interne, la carte tente une lecture avec `schedule.get_schedule`. Elle ne commande jamais le thermostat et ne remplace aucune automatisation.
 
 ### Volet
 

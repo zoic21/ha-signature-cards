@@ -2,8 +2,6 @@ import {sameFormatters} from './value.js';
 import {watchControlVisibility} from './visibility.js';
 import { renderCompact, disposeCompact } from "./compact.js";
 import { renderThermostat, disposeThermostat } from "./thermostat.js";
-import { renderHeating, disposeHeating } from "./heating.js";
-import { renderSchedule, disposeSchedule } from "./schedule.js";
 import { renderCover, disposeCover } from "./cover.js";
 import { renderHumidifier, disposeHumidifier } from "./humidifier.js";
 import { renderPrinter, disposePrinter, printerDeviceEntities } from "./printer.js";
@@ -28,10 +26,10 @@ import { normalizeCardConfig, cards, cardTag, stubConfig, validateConfig, gridOp
 const renderers = {compact:renderCompact, square:renderSquare, thermostat:renderThermostat, cover:renderCover, humidifier:renderHumidifier, printer:renderPrinter, gauge:renderGauge, details:renderDetails, activities:renderActivities,
   room:renderRoom, panel:renderPanel, header:renderHeader, navigation:renderNavigation,
   weather:renderWeather, wind_rose:renderWindRose, flow:renderFlow,
-  hue:renderHue, schedule:renderSchedule, heating:renderHeating};
+  hue:renderHue};
 const disposers = {compact:disposeCompact, thermostat:disposeThermostat, cover:disposeCover, humidifier:disposeHumidifier, printer:disposePrinter, activities:disposeActivities, room:disposeTiles, panel:disposeTiles,
   header:disposeStructure, navigation:disposeStructure, weather:disposeWeather, wind_rose:disposeWindRose,
-  flow:disposeFlow, hue:disposeEquipment, schedule:disposeSchedule, heating:disposeHeating};
+  flow:disposeFlow, hue:disposeEquipment};
 const validEntity = id => typeof id === "string" && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(id);
 
 // Conditional thresholds can refer to an entity even when the key is named "above" or "below".
@@ -124,8 +122,6 @@ class SignatureCard extends HTMLElement {
       return size + (this._config?.mode_buttons?.length ? 1 : 0);
     }
     if (kind === 'gauge') return 4 + (this._config?.sections?.length ?? 0);
-    if (kind === 'heating') return 3 + (this._config?.items?.length ?? 0);
-    if (kind === 'schedule') return 9;
     if (kind === 'details') return 1 + (this._config?.sections?.length ?? 0);
     if (kind === 'cover') return this._config?.variant === 'illustrated' ? 4 : 2;
     return ({square:2,room:2,panel:3,wind_rose:4,flow:5})[kind] ?? 1;

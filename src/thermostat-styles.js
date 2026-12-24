@@ -1,28 +1,9 @@
-import {dialogStyles} from './schedule-styles.js';
 import { graduatedTileStyles } from './graduated-tile-styles.js';
 import { dialScaleStyles } from './dial-scale.js';
 
 const framedStep = 'ha-card:is([data-dial], :has(> .climate-footer:not([hidden]))) .step';
 
 export const thermostatStyles = graduatedTileStyles + dialScaleStyles + `
-.heading-row:has(.open-schedule) { grid-template-columns:minmax(0,1fr) auto; align-items:center }
-.open-schedule {
-  width:36px; align-self:stretch; min-height:30px; border-radius:var(--signature-icon-border-radius,10px);
-  display:grid; place-items:center; color:var(--quiet); --mdc-icon-size:18px;
-}
-.open-schedule:active { background:var(--control-surface) }
-${dialogStyles}
-@container (max-width:180px) {
-  .heading-row:has(.open-schedule) .heading { padding-inline:1px; gap:5px }
-  .open-schedule { width:30px; --mdc-icon-size:16px }
-  .heading-row:has(.open-schedule) .mode-toggle { width:34px }
-}
-@container (max-width:165px) {
-  ha-card[data-dial]:has(.open-schedule) { padding-inline:7px }
-  .heading-row:has(.open-schedule) .icon { width:25px; height:25px; --mdc-icon-size:15px }
-  .heading-row:has(.open-schedule) .name { font-size:min(var(--signature-name-font-size,14px),clamp(12px,8.5cqi,14px)) }
-  .heading-row:has(.open-schedule) .mode-toggle { width:30px }
-}
 ha-card {
   --heating-tone:light-dark(#a64239,#ec9382); --cooling-tone:light-dark(#26679d,#8fbfe4);
   --control-surface:color-mix(in srgb,var(--ink) 4%,var(--surface));
